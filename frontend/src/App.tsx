@@ -12,6 +12,7 @@ import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-route
 import { AuthProvider, useAuth } from './auth/AuthContext';
 import { FeaturesProvider, useFeatures } from './auth/FeaturesContext';
 import { FeaturesPage } from './pages/FeaturesPage';
+import { ClassListsPage } from './pages/ClassListsPage';
 import { Layout } from './components/Layout';
 import { DashboardPage } from './pages/DashboardPage';
 import { StudentsPage } from './pages/StudentsPage';
@@ -70,6 +71,7 @@ export const App: React.FC = () => (
         <Route path="/" element={<RequireAuth><Layout /></RequireAuth>}>
           <Route index element={<RequireRoles roles={['ADMIN', 'DIRECTEUR', 'COMPTABLE']}><DashboardPage /></RequireRoles>} />
           <Route path="students" element={<RequireRoles roles={['ADMIN', 'DIRECTEUR', 'COMPTABLE', 'ENSEIGNANT', 'PARENT']}><StudentsPage /></RequireRoles>} />
+          <Route path="class-lists" element={<RequireFeature feature="classLists"><RequireRoles roles={['ADMIN', 'DIRECTEUR', 'COMPTABLE', 'ENSEIGNANT']}><ClassListsPage /></RequireRoles></RequireFeature>} />
           <Route path="quran-circles" element={<RequireFeature feature="quranCircles"><RequireRoles roles={['ADMIN', 'DIRECTEUR']}><QuranCirclesPage /></RequireRoles></RequireFeature>} />
           <Route path="notifications" element={<RequireFeature feature="whatsapp"><RequireRoles roles={['ADMIN', 'DIRECTEUR', 'COMPTABLE']}><NotificationsPage /></RequireRoles></RequireFeature>} />
           <Route path="boarding" element={<RequireFeature feature="boarding"><RequireRoles roles={['ADMIN', 'DIRECTEUR', 'SURVEILLANT_INTERNAT']}><BoardingPage /></RequireRoles></RequireFeature>} />

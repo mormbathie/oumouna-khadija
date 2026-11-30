@@ -25,7 +25,7 @@ const moneyFields=new Set(['monthlyTuition','registrationFee','amount','paidAmou
 const priority=['matricule','invoiceNumber','paymentNumber','refundNumber','name','firstName','lastName','title','code','date','paymentDate','refundedOn','departedOn','day','enrollmentDate','status','amount','paidAmount','balance'];
 const technical=(f:ExportField)=>f.isId||f.name.endsWith('Id')||['billingKey','requestKey','storageKey'].includes(f.name);
 const styleHeader={font:{name:'Calibri',size:11,bold:true,color:{argb:'FFFFFFFF'}},fill:{type:'pattern' as const,pattern:'solid' as const,fgColor:{argb:green}},alignment:{vertical:'middle' as const,wrapText:true}};
-function banner(sheet:ExcelJS.Worksheet,end:number,title:string,subtitle:string,imageId:number){
+export function banner(sheet:ExcelJS.Worksheet,end:number,title:string,subtitle:string,imageId:number){
  sheet.addImage(imageId,{tl:{col:.1,row:.1},ext:{width:76,height:76}});
  for(const [row,text,height] of [[1,'INSTITUT OUMOUNA KHADIJA',30],[2,'Parcelles Assainies, Unité 25 — Dakar',22],[3,'77 433 05 08 / 70 707 43 64 · oumounakhadidja21@gmail.com',22],[4,title,30]] as const){sheet.mergeCells(row,2,row,end);const cell=sheet.getCell(row,2);cell.value=text;cell.font={name:'Calibri',size:row===1?15:row===4?17:10,bold:row===1||row===4,color:{argb:row===4?emerald:row===1?green:muted}};cell.alignment={vertical:'middle',wrapText:true};sheet.getRow(row).height=height;}
  sheet.mergeCells(5,1,5,end);sheet.getCell('A5').value=subtitle;sheet.getCell('A5').font={name:'Calibri',size:10,color:{argb:muted},italic:true};sheet.getRow(5).height=28;sheet.getCell('A5').alignment={wrapText:true,vertical:'middle'};
@@ -39,6 +39,8 @@ function excelValue(field:ExportField,value:any){
  if(field.kind==='enum')return ENUM_LABELS[field.type]?.[value] || value;
  return value;
 }
+/** Adds the school logo to a workbook; returns its image id for banner(). */
+export function schoolLogo(wb:ExcelJS.Workbook){ return wb.addImage({buffer:readFileSync(join(__dirname,'assets','school-logo.png')) as any,extension:'png'}); }
 export async function styledWorkbook(tables:ExportTable[],when=new Date()){
  const wb=new ExcelJS.Workbook();wb.creator='Institut Oumouna Khadija';wb.title='Données scolaires — Institut Oumouna Khadija';wb.subject='Export administratif';wb.company='Institut Oumouna Khadija';wb.created=when;wb.modified=when;
  const logo=wb.addImage({buffer:readFileSync(join(__dirname,'assets','school-logo.png')) as any,extension:'png'});

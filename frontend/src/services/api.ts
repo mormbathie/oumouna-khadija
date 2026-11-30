@@ -129,6 +129,13 @@ export const featuresApi = {
   set: (key: string, enabled: boolean) => api.put<FeatureInfo[]>(`/features/${encodeURIComponent(key)}`, { enabled }).then((r) => r.data),
 };
 
+export type ClassListParams = { classId?: string; sort?: string; gender?: string; regime?: string; columns?: string };
+export const classListsApi = {
+  columns: () => api.get<{ columns: { key: string; label: string }[]; defaults: string[] }>('/class-lists/columns').then((r) => r.data),
+  lists: (params: ClassListParams) => api.get('/class-lists', { params }).then((r) => r.data),
+  export: (params: ClassListParams) => api.get('/class-lists/export', { params, responseType: 'blob' }).then((r) => r.data as Blob),
+};
+
 export const dashboardApi = {
   getSummary: (params?: {mode?:string;start?:string;end?:string}) => api.get('/dashboard/summary', {params}).then((r) => r.data),
 };

@@ -5,6 +5,7 @@ export type FeatureDefinition = { key: string; label: string; description: strin
 
 export const FEATURES: FeatureDefinition[] = [
   { key: 'quranCircles', category: 'Scolarité', label: 'Halkhas coraniques', description: 'Groupes coraniques des élèves et affectation groupée.', defaultEnabled: true },
+  { key: 'classLists', category: 'Scolarité', label: 'Listes nominatives', description: 'Listes des élèves par classe, à l’écran, imprimées ou en Excel.', defaultEnabled: true },
   { key: 'grades', category: 'Scolarité', label: 'Notes et bulletins', description: 'Saisie des notes et bulletins trimestriels.', defaultEnabled: true },
   { key: 'attendance', category: 'Présences', label: 'Présences des élèves', description: 'Appel en classe et scan des QR codes.', defaultEnabled: true },
   { key: 'staffAttendance', category: 'Présences', label: 'Pointage des enseignants', description: 'Badges et pointage des arrivées et départs du personnel.', defaultEnabled: true },
