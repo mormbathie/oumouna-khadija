@@ -1,5 +1,5 @@
 import { findOrCreateParent } from '../parents/parent-identity';
-import { schoolFees, schoolOptions, validatePersonalOptions, validateProgramAge, validateOptionsForClass, registrationAdjustment, registrationSnapshot } from '../school/school-options';
+import { feeBreakdown, schoolFees, schoolOptions, validatePersonalOptions, validateProgramAge, validateOptionsForClass, registrationAdjustment, registrationSnapshot } from '../school/school-options';
 import { Injectable, NotFoundException, BadRequestException, ConflictException, ForbiddenException } from '@nestjs/common';
 import { DocumentsService } from '../documents/documents.service';
 import { PrismaService } from '../prisma/prisma.service';
@@ -162,7 +162,7 @@ export class StudentsService {
       late: attendanceGroups.find((group) => group.status === 'LATE')?._count._all || 0,
       excused: attendanceGroups.find((group) => group.status === 'EXCUSED')?._count._all || 0,
     };
-    return { ...student, actionHistory, attendanceSummary, calculatedFees: student.enrollments[0] ? schoolFees(student, student.enrollments[0].classroom) : null };
+    return { ...student, actionHistory, attendanceSummary, calculatedFees: student.enrollments[0] ? feeBreakdown({ ...student, registrationKind: student.enrollments[0].registrationKind === 'RENEWAL' ? 'RENEWAL' : 'NEW' }, student.enrollments[0].classroom) : null };
   }
 
   async getPhoto(id: string, requester: any) {
@@ -426,7 +426,8 @@ export class StudentsService {
     const options = schoolOptions(data);
     validateOptionsForClass(options, classroom);
     const requestedKind = data.registrationKind === 'RENEWAL' ? 'RENEWAL' : 'NEW';
-    const fees = schoolFees({ ...options, registrationKind: requestedKind }, classroom);
+    const gender = ['MALE', 'FEMALE'].includes(data.gender) ? data.gender : undefined;
+    const fees = feeBreakdown({ ...options, gender, registrationKind: requestedKind }, classroom);
     if (!data.studentId) return fees;
     const current = await this.prisma.student.findUnique({ where: { id: data.studentId }, include: {
       enrollments: { where: { academicYear: { isCurrent: true } }, take: 1, include: { classroom: true } },
@@ -437,7 +438,7 @@ export class StudentsService {
     if (invoices.length > 1) throw new BadRequestException('Plusieurs factures d’inscription existent : faites vérifier le dossier.');
     const invoice = invoices[0];
     const registrationKind = data.registrationKind === 'RENEWAL' ? 'RENEWAL' : enrollment?.registrationKind === 'RENEWAL' ? 'RENEWAL' : 'NEW';
-    const currentFees = schoolFees({ ...options, registrationKind }, classroom);
+    const currentFees = feeBreakdown({ ...options, gender: gender ?? current.gender, registrationKind }, classroom);
     const currentProfile = { ...current, registrationKind: enrollment?.registrationKind === 'RENEWAL' ? 'RENEWAL' as const : 'NEW' as const };
     const adjustment = enrollment && invoice ? registrationAdjustment(currentProfile, { ...currentProfile, ...options, registrationKind }, enrollment.classroom, classroom, invoice) : null;
     const projectedAmount = adjustment ? adjustment.registrationFee - Number(invoice?.discountAmount || 0) : null;

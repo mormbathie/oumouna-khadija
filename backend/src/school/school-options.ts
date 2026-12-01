@@ -28,10 +28,40 @@ export function validateProgramAge(_program: string | null | undefined, birth: s
 }
 export const optionTariffs = { elementaryRegistration: 160000, supplies: 0, karateRegistration: 0, karateMonthly: 4000, snack: 10000, kimono: 10000, fullDayRegistration: 43000, elementaryFullDaySupplement: 0, fullDayMonthly: 12000, transport: { 1: 12000, 2: 6000, 3: 6000 } as Record<number, number> };
 export const TRANSPORT_TRIPS: Record<number, string> = { 1: 'Aller-retour', 2: 'Aller seulement', 3: 'Retour seulement' };
-export type FeeOptions = { fullDay?: boolean; supplies?: boolean; karate?: boolean; eveningClasses?: boolean; hairCare?: boolean; pharmacyKit?: boolean; transportZone?: number | null; registrationKind?: 'NEW' | 'RENEWAL' };
+export type FeeOptions = { gender?: string | null; fullDay?: boolean; supplies?: boolean; karate?: boolean; eveningClasses?: boolean; hairCare?: boolean; pharmacyKit?: boolean; transportZone?: number | null; registrationKind?: 'NEW' | 'RENEWAL' };
 export type FeeClass = { level?: string; program?: string | null; registrationFee: number; reenrollmentFee?: number; monthlyTuition: number };
 export const elementaryClass = (classroom: FeeClass) => classroom.program === 'ELEMENTARY' || ['CI','CP','CE1','CE2','CM1','CM2'].includes(classroom.level || '');
+// ── Fee grid: the school's price list per programme, edited by the administrator ──
+// A programme with grid lines is billed from them; otherwise the class amounts below apply.
+export type FeeKind = 'REGISTRATION' | 'RENEWAL' | 'MONTHLY';
+export type FeeGridLine = { program: string; kind: FeeKind; label: string; amount: number; mode: 'INCLUDED' | 'OPTIONAL'; gender?: string | null; optionKey?: string | null; sortOrder?: number };
+export const FEE_KINDS: FeeKind[] = ['REGISTRATION', 'RENEWAL', 'MONTHLY'];
+export const OPTION_KEYS = ['transport', 'eveningClasses', 'supplies', 'karate', 'hairCare', 'pharmacyKit'] as const;
+let feeGrid: FeeGridLine[] = [];
+export function setFeeGrid(lines: FeeGridLine[]) { feeGrid = [...lines].sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0)); }
+export const gridFor = (program?: string | null) => feeGrid.filter(line => line.program === program);
+const optionSelected = (student: FeeOptions, key?: string | null) => key === 'transport' ? Boolean(student.transportZone) : Boolean(key && (student as any)[key]);
+
+/** Lines billed to this pupil for one kind of fee, or null when the programme has no grid for it. */
+export function feeLines(student: FeeOptions, classroom: FeeClass, kind: FeeKind) {
+  const lines = gridFor(classroom.program).filter(line => line.kind === kind);
+  if (!lines.length) return null;
+  return lines
+    .filter(line => (!line.gender || line.gender === student.gender) && (line.mode === 'INCLUDED' || optionSelected(student, line.optionKey)))
+    .map(line => {
+      // A one-way trip (outbound or return only) costs half of the round trip.
+      const oneWay = line.optionKey === 'transport' && student.transportZone && student.transportZone !== 1;
+      return { label: oneWay ? `${line.label} (${TRANSPORT_TRIPS[student.transportZone!].toLowerCase()})` : line.label,
+        amount: oneWay ? Math.round(line.amount / 2) : line.amount, included: line.mode === 'INCLUDED' };
+    });
+}
+
 export function validateOptionsForClass(student: FeeOptions, classroom?: FeeClass | null) {
+  // With a fee grid, only the options listed for the programme are billed; others are ignored.
+  if (classroom && gridFor(classroom.program).length) {
+    if (student.fullDay) throw new BadRequestException('L’option journée continue n’est pas proposée.');
+    return;
+  }
   if (!classroom) {
     if (student.karate || student.supplies || student.fullDay) throw new BadRequestException('Choisissez une classe pour ces options.');
     return;
@@ -44,6 +74,24 @@ export function validatePersonalOptions(student: FeeOptions & { gender?: string 
   if (student.hairCare && student.gender !== 'FEMALE') throw new BadRequestException('L’option soins capillaires et tresses est réservée aux filles.');
 }
 export function schoolFees(student: FeeOptions, classroom: FeeClass) {
+  const total = (lines: { amount: number }[] | null) => lines ? lines.reduce((sum, line) => sum + line.amount, 0) : null;
+  const gridRegistration = total(feeLines(student, classroom, student.registrationKind === 'RENEWAL' ? 'RENEWAL' : 'REGISTRATION'));
+  const gridMonthly = total(feeLines(student, classroom, 'MONTHLY'));
+  const legacy = legacySchoolFees(student, classroom);
+  return { registrationFee: gridRegistration ?? legacy.registrationFee, monthlyTuition: gridMonthly ?? legacy.monthlyTuition };
+}
+
+/** Detailed lines for display and printing (falls back to the class amounts without a grid). */
+export function feeBreakdown(student: FeeOptions, classroom: FeeClass) {
+  const fees = schoolFees(student, classroom);
+  const registrationKind: FeeKind = student.registrationKind === 'RENEWAL' ? 'RENEWAL' : 'REGISTRATION';
+  return { ...fees,
+    registrationLines: feeLines(student, classroom, registrationKind) ?? [{ label: registrationKind === 'RENEWAL' ? 'Réinscription' : 'Inscription', amount: fees.registrationFee, included: true }],
+    monthlyLines: feeLines(student, classroom, 'MONTHLY') ?? [{ label: 'Mensualité', amount: fees.monthlyTuition, included: true }] };
+}
+
+/** Former computation from the class amounts and fixed option prices (programmes without a grid). */
+export function legacySchoolFees(student: FeeOptions, classroom: FeeClass) {
   const registrationBase = student.registrationKind === 'RENEWAL' ? (classroom.reenrollmentFee ?? 60000) : classroom.registrationFee;
   const transport = optionTariffs.transport[student.transportZone || 0] || 0;
   const snack = student.eveningClasses && classroom.program === 'PRESCHOOL' ? optionTariffs.snack : 0;
@@ -70,6 +118,8 @@ export function registrationAdjustment(current: FeeOptions, next: FeeOptions, pr
   } else {
     billed = { fullDay: Boolean(current.fullDay && invoice.amount === optionTariffs.fullDayRegistration), supplies: false, karate: false, transportZone: null };
   }
+  // The pupil's sex can decide some grid lines (e.g. hair care for girls).
+  billed.gender = next.gender ?? current.gender;
   const after = { ...billed };
   for (const key of ['fullDay','supplies','karate','eveningClasses','hairCare','pharmacyKit','transportZone','registrationKind'] as const) {
     if ((current[key] || false) !== (next[key] || false)) (after as any)[key] = next[key] ?? (key === 'transportZone' ? null : false);

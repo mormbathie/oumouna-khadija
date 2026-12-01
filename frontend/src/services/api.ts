@@ -136,6 +136,12 @@ export const classListsApi = {
   export: (params: ClassListParams) => api.get('/class-lists/export', { params, responseType: 'blob' }).then((r) => r.data as Blob),
 };
 
+export type FeeLine = { id?: string; program?: string; kind: 'REGISTRATION' | 'RENEWAL' | 'MONTHLY'; label: string; amount: number; mode: 'INCLUDED' | 'OPTIONAL'; gender?: string | null; optionKey?: string | null };
+export const feeGridApi = {
+  list: () => api.get<{ programs: string[]; optionKeys: string[]; lines: FeeLine[] }>('/fee-grid').then((r) => r.data),
+  save: (program: string, lines: FeeLine[]) => api.put<{ programs: string[]; optionKeys: string[]; lines: FeeLine[] }>(`/fee-grid/${program}`, { lines }).then((r) => r.data),
+};
+
 export const dashboardApi = {
   getSummary: (params?: {mode?:string;start?:string;end?:string}) => api.get('/dashboard/summary', {params}).then((r) => r.data),
 };

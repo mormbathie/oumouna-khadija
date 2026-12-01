@@ -1,12 +1,32 @@
+import { useEffect, useState } from 'react';
 import { t } from '../i18n';
 import { SchoolHeader } from '../components/SchoolHeader';
 import { programs, money, itemLabels } from '../config/school';
 import { printSchoolInformation, schoolNotes } from '../utils/schoolDocuments';
+import { includedTotal, linesFor, loadFeeGrid, FEE_KIND_LABELS } from '../config/feeGrid';
+import type { FeeLine } from '../services/api';
+
+const KINDS: FeeLine['kind'][] = ['REGISTRATION', 'RENEWAL', 'MONTHLY'];
+
+/** School information and fees, read from the price list set by the administrator. */
 export function SchoolInformationPage() {
+  const [grid, setGrid] = useState<FeeLine[]>([]);
+  useEffect(() => { loadFeeGrid().then(setGrid).catch(() => setGrid([])); }, []);
   return <div className="mx-auto max-w-6xl space-y-6">
-    <div className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-8"><SchoolHeader title={t('School information and fees')} year="2026/2027"/><div className="mt-5 flex justify-end"><button onClick={printSchoolInformation} className="rounded-lg bg-amber-700 px-4 py-2.5 text-sm font-semibold text-white">{t('Print school information')}</button></div></div>
-    <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{programs.map(p=><article key={p.id} className="rounded-2xl border border-slate-200 bg-white p-5"><h3 className="text-lg font-bold text-amber-950">{t(p.label)}</h3><p className="mt-1 text-sm text-slate-500">{t(p.hours)}</p><dl className="mt-4 space-y-2 rounded-xl bg-amber-50 p-3 text-sm"><div className="flex justify-between gap-3"><dt>{t('Initial amount')}</dt><dd className="font-bold">{money(p.registrationFee)}</dd></div><div className="flex justify-between gap-3"><dt>{t('Monthly tuition')}</dt><dd className="font-bold">{money(p.monthlyTuition)}</dd></div></dl>{p.fees.length>1 && <details className="mt-3 text-xs"><summary className="cursor-pointer font-semibold text-amber-800">{t('Initial amount breakdown')}</summary><dl className="mt-2 space-y-1">{p.fees.map(([label,n])=><div key={label} className="flex justify-between"><dt>{t(label)}</dt><dd>{money(n)}</dd></div>)}</dl></details>}{p.extraSupplies && <p className="mt-3 rounded-lg bg-amber-50 p-2 text-xs text-amber-900">{t('Elementary supplies are charged in addition to the initial amount.')} {money(p.extraSupplies)}</p>}<h4 className="mt-4 text-xs font-bold uppercase text-slate-500">{t('Required items')}</h4><ul className="mt-2 space-y-1 text-sm text-slate-600">{p.requiredItems.map(i=><li key={i}>✓ {t(itemLabels[i])}</li>)}</ul></article>)}</div>
-    <section className="grid gap-4 rounded-2xl border border-slate-200 bg-white p-5 sm:grid-cols-3"><div><h3 className="font-bold">Transport</h3><p className="mt-2 text-sm text-slate-600">12 000 F/{t('month')}</p></div><div><h3 className="font-bold">Taekwondo</h3><p className="mt-2 text-sm text-slate-600">{t('Kimono')} : 10 000 F<br/>4 000 F/{t('month')}</p></div><div><h3 className="font-bold">Goûter</h3><p className="mt-2 text-sm text-slate-600">10 000 F/{t('month')}</p></div></section>
-    <section className="rounded-2xl border border-amber-200 bg-amber-50 p-5"><h3 className="font-bold text-amber-950">{t('Important information')}</h3><ul className="mt-3 space-y-2 text-sm text-amber-900">{schoolNotes().map(note=><li key={note}>• {t(note)}</li>)}<li>• {t('Two diapers are required for children aged two.')}</li></ul></section>
+    <div className="rounded-2xl border border-stone-200 bg-white p-5 sm:p-8"><SchoolHeader title={t('School information and fees')} year="2026/2027"/><div className="mt-5 flex justify-end"><button onClick={() => void printSchoolInformation()} className="rounded-lg bg-amber-700 px-4 py-2.5 text-sm font-semibold text-white">{t('Print school information')}</button></div></div>
+    <div className="grid gap-4 lg:grid-cols-2">{programs.map(p => {
+      const has = linesFor(grid, p.id).length > 0;
+      return <article key={p.id} className="rounded-2xl border border-stone-200 bg-white p-5">
+        <h3 className="text-lg font-bold text-amber-950">{t(p.label)}</h3><p className="mt-1 text-sm text-stone-500">{t(p.hours)}</p>
+        {!has ? <p className="mt-3 text-sm text-stone-400">Tarifs non renseignés.</p> : KINDS.map(kind => { const lines = linesFor(grid, p.id, kind); if (!lines.length) return null;
+          const boys = includedTotal(lines, 'MALE'), girls = includedTotal(lines, 'FEMALE');
+          return <div key={kind} className="mt-4">
+            <p className="text-xs font-bold uppercase tracking-wide text-stone-500">{FEE_KIND_LABELS[kind]}</p>
+            <ul className="mt-1 divide-y divide-stone-100 text-sm">{lines.map(line => <li key={line.label + (line.gender || '')} className="flex justify-between gap-3 py-1"><span>{line.label}{line.mode === 'OPTIONAL' ? <span className="text-stone-400"> · option</span> : ''}{line.gender === 'FEMALE' ? <span className="text-stone-400"> · filles</span> : line.gender === 'MALE' ? <span className="text-stone-400"> · garçons</span> : ''}</span><span className="tabular-nums">{money(line.amount)}</span></li>)}</ul>
+            <p className="mt-1 flex justify-between rounded-lg bg-amber-50 px-2 py-1.5 text-sm font-bold"><span>Total{boys !== girls ? ' garçons / filles' : ''}</span><span>{boys !== girls ? `${money(boys)} / ${money(girls)}` : money(boys)}</span></p>
+          </div>; })}
+        <p className="mt-4 text-xs text-stone-500">{t('Required items')} : {p.requiredItems.map(item => t(itemLabels[item])).join(', ')}</p>
+      </article>; })}</div>
+    <section className="rounded-2xl border border-amber-200 bg-amber-50 p-5"><h3 className="font-bold text-amber-950">{t('Important information')}</h3><ul className="mt-3 space-y-2 text-sm text-amber-900">{schoolNotes().map(note => <li key={note}>• {t(note)}</li>)}<li>• Transport : aller seul ou retour seul à moitié prix.</li></ul></section>
   </div>;
 }

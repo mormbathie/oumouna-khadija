@@ -719,3 +719,20 @@ model FeatureFlag {
   updatedByName String?
   updatedAt     DateTime @updatedAt
 }
+
+// School price list per programme (registration, renewal, monthly), edited from the interface.
+model FeeGridItem {
+  id        String   @id @default(uuid())
+  program   String
+  kind      String   // REGISTRATION, RENEWAL, MONTHLY
+  label     String
+  amount    Int
+  mode      String   // INCLUDED (always billed) or OPTIONAL (chosen per pupil)
+  gender    String?  // MALE / FEMALE when the line only concerns boys or girls
+  optionKey String?  // transport, eveningClasses, supplies, karate, hairCare, pharmacyKit
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([program, kind])
+}
