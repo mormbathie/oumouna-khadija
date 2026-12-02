@@ -40,11 +40,12 @@ export const StudentsPage: React.FC = () => {
   const { user } = useAuth();
   const roles = (user?.roles || []).map((role) => role.toUpperCase());
   const manager = roles.includes('ADMIN') || roles.includes('DIRECTEUR');
-  const isDirector = roles.includes('DIRECTEUR');
+  // The administrator can do everything the director and the accountant do (discounts, refunds).
+  const isDirector = roles.includes('DIRECTEUR') || roles.includes('ADMIN');
   const isAdmin = roles.includes('ADMIN');
   const { isEnabled } = useFeatures();
   const halkhas = isEnabled('quranCircles');
-  const isAccountant = roles.includes('COMPTABLE');
+  const isAccountant = roles.includes('COMPTABLE') || roles.includes('ADMIN');
   const canRegister = manager || roles.includes('COMPTABLE');
   const canSeeFinances = manager || (!roles.includes('ENSEIGNANT') && (roles.includes('COMPTABLE') || roles.includes('PARENT')));
   const parentPortal = roles.includes('PARENT') && !roles.some((role) => ['ADMIN', 'DIRECTEUR', 'COMPTABLE', 'ENSEIGNANT'].includes(role));

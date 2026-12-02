@@ -518,7 +518,7 @@ export class StudentsService {
   }
 
   async refundRegistrationDiscount(studentId: string, data: { invoiceId?: string; refundedOn?: string; paymentMethod?: PaymentMethod; recipient?: string; requestKey?: string }, actor: ActingUser) {
-    if (!actor?.roles?.includes('COMPTABLE')) throw new ForbiddenException('Cette action est réservée au comptable.');
+    if (!actor?.roles?.some(role => ['COMPTABLE', 'ADMIN'].includes(role))) throw new ForbiddenException('Cette action est réservée au comptable ou à l’administrateur.');
     const author = actorStamp(actor);
     const invoiceId = String(data.invoiceId || '').trim();
     const recipient = String(data.recipient || '').trim();

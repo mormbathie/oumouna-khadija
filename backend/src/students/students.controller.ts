@@ -46,14 +46,14 @@ export class StudentsController {
   }
 
   @Put(':id/registration-discount')
-  @Roles('DIRECTEUR')
+  @Roles('DIRECTEUR', 'ADMIN')
   @ApiOperation({ summary: 'Accorder, modifier ou retirer une réduction sur une facture d’inscription' })
   async applyRegistrationDiscount(@Param('id') id: string, @Body() body: any, @CurrentUser() actor: any) {
     return this.studentsService.applyRegistrationDiscount(id, body, actor);
   }
 
   @Post(':id/registration-discount/refund')
-  @Roles('COMPTABLE')
+  @Roles('COMPTABLE', 'ADMIN')
   @ApiOperation({ summary: 'Enregistrer la remise au parent du trop-perçu approuvé par la direction' })
   async refundRegistrationDiscount(@Param('id') id: string, @Body() body: any, @CurrentUser() actor: any) {
     return this.studentsService.refundRegistrationDiscount(id, body, actor);

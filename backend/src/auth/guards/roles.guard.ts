@@ -22,6 +22,11 @@ export class RolesGuard implements CanActivate {
       throw new ForbiddenException('Permissions insuffisantes pour cette ressource.');
     }
 
+    // The administrator has access to every feature of every role.
+    if (user.roles.some((role: string) => role.toUpperCase() === 'ADMIN')) {
+      return true;
+    }
+
     const hasRole = () =>
       user.roles.some((role: string) => requiredRoles.includes(role.toUpperCase()));
 
