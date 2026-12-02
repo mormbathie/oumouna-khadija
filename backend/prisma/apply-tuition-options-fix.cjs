@@ -5,7 +5,7 @@ const { syncOpenTuition } = require('../dist/src/finances/tuition-sync');
 // One-off (2026-12-02): December preschool monthly invoices were generated before the pupils'
 // options (transport, canteen, snack…) were updated, and the update did not reprice them.
 // Open preschool monthly invoices from December 2026 are recomputed from the current options;
-// an approved discount keeps its amount and a month paid beyond the new amount is left untouched.
+// invoices with an approved discount and months paid beyond the new amount are left untouched.
 const prisma = new PrismaClient();
 const NAME = '20261202_preschool_tuition_from_current_options';
 const FROM_MONTH = '2026-12';

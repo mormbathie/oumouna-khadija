@@ -5,8 +5,9 @@ export const currentBillingMonth = (now = new Date()) => now.toISOString().slice
 
 /**
  * Brings the pupil's open monthly invoices (current month and later) in line with the pupil's
- * current options. An approved discount keeps its amount. A month already paid beyond the new
- * amount is left as billed: lowering it would need a refund, which is an accounting decision.
+ * current options. An invoice with an approved discount is never touched: the discount was decided
+ * on that amount. A month already paid beyond the new amount is left as billed (a refund is an
+ * accounting decision).
  */
 export async function syncOpenTuition(tx: Prisma.TransactionClient, params: {
   studentId: string; academicYearId: string; profile: FeeOptions; classroom: FeeClass; fromMonth?: string;
@@ -20,12 +21,13 @@ export async function syncOpenTuition(tx: Prisma.TransactionClient, params: {
   const kept: string[] = [];
   for (const invoice of invoices) {
     const discount = Number(invoice.discountAmount || 0);
-    const amount = Math.max(0, grossAmount - discount);
+    if (discount > 0) { kept.push(invoice.invoiceNumber); continue; }
+    const amount = grossAmount;
     if (amount === invoice.amount) continue;
     if (amount < invoice.paidAmount) { kept.push(invoice.invoiceNumber); continue; }
     const balance = amount - invoice.paidAmount;
     await tx.invoice.update({ where: { id: invoice.id }, data: {
-      amount, balance, ...(discount > 0 || invoice.grossAmount != null ? { grossAmount } : {}),
+      amount, balance, ...(invoice.grossAmount != null ? { grossAmount } : {}),
       status: balance <= 0 ? InvoiceStatus.PAID : invoice.paidAmount > 0 ? InvoiceStatus.PARTIAL : InvoiceStatus.UNPAID,
     } });
     await tx.businessAudit.create({ data: {
