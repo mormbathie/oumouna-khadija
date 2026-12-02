@@ -7,14 +7,16 @@ import { FINANCIAL_PDF, SCHOOL_MAIL } from './mail.tokens';
 import { AuthModule } from '../auth/auth.module';
 import { FinanceControlController } from './finance-control.controller';
 import { FinanceControlService } from './finance-control.service';
+import { MonthlyBillingController } from './monthly-billing.controller';
+import { MonthlyBillingService } from './monthly-billing.service';
 import { Module } from '@nestjs/common';
 import { FinancesService } from './finances.service';
 import { FinancesController } from './finances.controller';
 
 @Module({
   imports: [AuthModule],
-  controllers: [RefundsController, FinancesController, FinanceControlController],
-  providers: [RefundsService, RegistrationReportService, FinancesService, FinanceControlService, SchoolMailService, FinancialPdfService,
+  controllers: [RefundsController, FinancesController, FinanceControlController, MonthlyBillingController],
+  providers: [MonthlyBillingService, RefundsService, RegistrationReportService, FinancesService, FinanceControlService, SchoolMailService, FinancialPdfService,
     { provide: SCHOOL_MAIL, useExisting: SchoolMailService }, { provide: FINANCIAL_PDF, useExisting: FinancialPdfService }],
   exports: [FinancesService],
 })

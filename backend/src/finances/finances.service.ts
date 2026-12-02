@@ -341,6 +341,7 @@ export class FinancesService {
         const unknownLegacy = await tx.invoice.findFirst({ where: { studentId: student.id, academicYearId, type: InvoiceType.TUITION, billingMonth: null, cancelledAt: null } });
         if (unknownLegacy) { skip('LEGACY_MONTH_UNKNOWN'); result.rows.push({ studentId: student.id, name, action: 'SKIP', reason: 'LEGACY_MONTH_UNKNOWN', invoiceNumber: unknownLegacy.invoiceNumber }); continue; }
         const amount = schoolFees(student, classroom).monthlyTuition;
+        if (amount <= 0) { skip('NO_MONTHLY_FEE'); result.rows.push({ studentId: student.id, name, action: 'SKIP', reason: 'NO_MONTHLY_FEE' }); continue; }
         result.rows.push({ studentId: student.id, name, action: data.preview ? 'CREATE_PREVIEW' : 'CREATED', amount });
         if (!data.preview) {
           await tx.invoice.create({ data: {

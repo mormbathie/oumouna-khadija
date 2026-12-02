@@ -13,6 +13,7 @@ import { AuthProvider, useAuth } from './auth/AuthContext';
 import { FeaturesProvider, useFeatures } from './auth/FeaturesContext';
 import { FeaturesPage } from './pages/FeaturesPage';
 import { ClassListsPage } from './pages/ClassListsPage';
+import { CashbookPage } from './pages/CashbookPage';
 import { Layout } from './components/Layout';
 import { DashboardPage } from './pages/DashboardPage';
 import { StudentsPage } from './pages/StudentsPage';
@@ -80,6 +81,7 @@ export const App: React.FC = () => (
           <Route path="parents" element={<RequireRoles roles={['ADMIN', 'DIRECTEUR', 'COMPTABLE']}><ParentsPage /></RequireRoles>} />
           <Route path="kimono" element={<RequireFeature feature="activities"><RequireRoles roles={['ADMIN','DIRECTEUR','COMPTABLE']}><ActivityPaymentsPage category="KIMONO" /></RequireRoles></RequireFeature>} />
           <Route path="karate" element={<RequireFeature feature="activities"><RequireRoles roles={['ADMIN','DIRECTEUR','COMPTABLE']}><ActivityPaymentsPage category="KARATE" /></RequireRoles></RequireFeature>} />
+          <Route path="cashbook" element={<RequireFeature feature="cashbook"><RequireRoles roles={['ADMIN', 'DIRECTEUR', 'COMPTABLE']}><CashbookPage /></RequireRoles></RequireFeature>} />
           <Route path="refunds" element={<RequireRoles roles={['ADMIN', 'DIRECTEUR', 'COMPTABLE']}><RefundsPage /></RequireRoles>} />
           <Route path="finance-control" element={<RequireRoles roles={['ADMIN', 'DIRECTEUR', 'COMPTABLE']}><FinanceControlPage /></RequireRoles>} />
           <Route path="registration-report" element={<RequireRoles roles={['ADMIN','DIRECTEUR','COMPTABLE']}><RegistrationReportPage /></RequireRoles>} />

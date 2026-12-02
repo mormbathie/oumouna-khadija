@@ -16,6 +16,8 @@ export const FEATURES: FeatureDefinition[] = [
   { key: 'boarding.leaves', parent: 'boarding', category: 'Internat', label: 'Sorties et visites', description: 'Sorties autorisées, retours et visites des parents.', defaultEnabled: true },
   { key: 'boarding.health', parent: 'boarding', category: 'Internat', label: 'Santé (infirmerie)', description: 'Passages à l’infirmerie et soins donnés.', defaultEnabled: true },
   { key: 'boarding.pocketMoney', parent: 'boarding', category: 'Internat', label: 'Argent de poche', description: 'Dépôts et retraits d’argent de poche des internes.', defaultEnabled: true },
+  { key: 'autoTuition', category: 'Comptabilité', label: 'Mensualités automatiques', description: 'Chaque fin de mois (le 30 par défaut), génère les mensualités du mois suivant pour toutes les classes.', defaultEnabled: true },
+  { key: 'cashbook', category: 'Comptabilité', label: 'Dépenses et autres mouvements', description: 'Registre des dépenses et des autres entrées d’argent, avec catégories et champs personnalisés.', defaultEnabled: true },
   { key: 'activities', category: 'Comptabilité', label: 'Taekwondo et kimonos', description: 'Mensualités de taekwondo et ventes de kimonos.', defaultEnabled: true },
   { key: 'dataTransfer', category: 'Administration', label: 'Import / export Excel', description: 'Export complet et import de données au format Excel ou CSV.', defaultEnabled: true },
 ];

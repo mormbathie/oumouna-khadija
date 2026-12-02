@@ -21,7 +21,8 @@ import {
   Mail,
   MessageCircle,
 } from 'lucide-react';
-import { financesApi, classesApi, studentsApi, notificationsApi } from '../services/api';
+import { financesApi, classesApi, studentsApi, notificationsApi, monthlyBillingApi } from '../services/api';
+import { MonthlyBillingPanel, SKIP_REASONS } from '../components/MonthlyBillingPanel';
 import { printPaymentReceipt } from '../utils/receipt';
 import { WhatsAppModal } from '../components/WhatsAppLinks';
 import { useFeatures } from '../auth/FeaturesContext';
@@ -132,6 +133,8 @@ export const FinancesPage: React.FC = () => {
   const [batchDueDate, setBatchDueDate] = useState(dakarToday);
   const [batchPreview,setBatchPreview]=useState<any>(null);
   const [batchBusy,setBatchBusy]=useState(false);
+  const [billingRefresh,setBillingRefresh]=useState(0);
+  const canBillAll=hasRole(['ADMIN','DIRECTEUR']);
   const [legacyInvoices,setLegacyInvoices]=useState<any[]|null>(null);
   const [legacySelection,setLegacySelection]=useState<Record<string,string>>({});
   const [legacyReason,setLegacyReason]=useState('');
@@ -237,6 +240,13 @@ export const FinancesPage: React.FC = () => {
     e.preventDefault();
     setBatchBusy(true);
     try {
+      if(batchClassId==='ALL'){
+        if(!batchPreview){setBatchPreview({all:true,...await monthlyBillingApi.generate({billingMonth:batchMonth,dueDate:batchDueDate,preview:true})});return;}
+        const res=await monthlyBillingApi.generate({billingMonth:batchMonth,dueDate:batchDueDate});
+        const failed=(res.classes||[]).filter((row:any)=>row.error);
+        alert(res.message+(failed.length?`\n\nClasses en erreur (à relancer) :\n${failed.map((row:any)=>`${row.name} : ${row.error}`).join('\n')}`:''));
+        setBatchPreview(null);setBillingRefresh(value=>value+1);loadFinances();return;
+      }
       if(!batchPreview){const preview=await financesApi.generateBatch({classroomId:batchClassId,billingMonth:batchMonth,dueDate:batchDueDate,academicYearId:yearFilter||undefined,preview:true});setBatchPreview(preview);return;}
       const res = await financesApi.generateBatch({
         classroomId: batchClassId,
@@ -245,7 +255,7 @@ export const FinancesPage: React.FC = () => {
         academicYearId:yearFilter||undefined,
       });
       alert(res.message);
-      setShowBatchModal(false);
+      setShowBatchModal(false);setBatchPreview(null);setBillingRefresh(value=>value+1);
       loadFinances();
     } catch (err: any) {
       alert(t("Error: {0}", [err.response?.data?.message||err.message]));
@@ -663,7 +673,7 @@ export const FinancesPage: React.FC = () => {
       {/* Modal: Générer Mensualités de Classe */}
       {showBatchModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
-          <div className="bg-white rounded-2xl shadow-2xl max-w-md w-full">
+          <div className="bg-white rounded-2xl shadow-2xl max-w-lg w-full max-h-[92vh] overflow-y-auto">
             <div className="p-6 border-b border-slate-100 flex items-center justify-between">
               <div>
                 <h3 className="font-bold text-base text-slate-800">{t("Batch Tuition Invoices")}</h3>
@@ -675,6 +685,7 @@ export const FinancesPage: React.FC = () => {
             </div>
 
             <form onSubmit={handleGenerateBatch} className="p-6 space-y-4 text-xs">
+              <MonthlyBillingPanel isAdmin={hasRole(['ADMIN'])} refreshKey={billingRefresh}/>
               <div>
                 <label className="font-medium text-slate-700 block mb-1">{t("Selected class *")}</label>
                 <select
@@ -683,7 +694,7 @@ export const FinancesPage: React.FC = () => {
                   onChange={(e) => {setBatchClassId(e.target.value);setBatchPreview(null);}}
                   className="w-full p-2.5 border border-slate-200 rounded-lg focus:ring-2 focus:ring-amber-500"
                 >
-                  <option value="">Choisir une classe</option>{classes.filter(c=>!yearFilter||c.academicYearId===yearFilter).map((c) => (
+                  <option value="">Choisir une classe</option>{canBillAll&&<option value="ALL">★ Toutes les classes de l’année en cours</option>}{classes.filter(c=>!yearFilter||c.academicYearId===yearFilter).map((c) => (
                     <option key={c.id} value={c.id}>
                       {c.name} {t("- Monthly tuition:")}{c.monthlyTuition.toLocaleString()} {t("FCFA")}</option>
                   ))}
@@ -712,7 +723,8 @@ export const FinancesPage: React.FC = () => {
                 />
               </div>
 
-              {batchPreview&&<div className="rounded-xl border bg-slate-50 p-3 text-sm"><p className="font-bold">Aperçu avant confirmation</p><p>{batchPreview.rows.filter((r:any)=>r.action==='CREATE_PREVIEW').length} facture(s) à créer · {batchPreview.skippedCount} ignorée(s)</p>{Object.entries(batchPreview.reasons||{}).map(([reason,count])=><p key={reason} className="text-xs">{reason} : {String(count)}</p>)}<div className="mt-2 max-h-32 overflow-y-auto text-xs">{batchPreview.rows.map((row:any)=><p key={row.studentId}>{row.name} — {row.action==='CREATE_PREVIEW'?`${row.amount.toLocaleString(locale())} FCFA`:row.reason}</p>)}</div></div>}
+              {batchPreview?.all&&<div className="rounded-xl border bg-slate-50 p-3 text-sm"><p className="font-bold">Aperçu avant confirmation — {batchPreview.label}</p><p><b>{batchPreview.toCreateCount}</b> mensualité(s) à créer dans {batchPreview.classCount} classe(s) · {batchPreview.skippedCount} élève(s) ignoré(s)</p>{Object.entries(batchPreview.reasons||{}).map(([reason,count])=><p key={reason} className="text-xs text-slate-600">{String(count)} {SKIP_REASONS[reason]||reason}</p>)}<div className="mt-2 max-h-40 overflow-y-auto text-xs">{batchPreview.classes.map((row:any)=><p key={row.id} className={row.error?'text-rose-700':''}>{row.name} — {row.error?row.error:`${row.toCreate} à créer (${Number(row.amount||0).toLocaleString(locale())} FCFA)${row.skipped?` · ${row.skipped} ignoré(s)`:''}`}</p>)}</div></div>}
+              {batchPreview&&!batchPreview.all&&<div className="rounded-xl border bg-slate-50 p-3 text-sm"><p className="font-bold">Aperçu avant confirmation</p><p>{batchPreview.rows.filter((r:any)=>r.action==='CREATE_PREVIEW').length} facture(s) à créer · {batchPreview.skippedCount} ignorée(s)</p>{Object.entries(batchPreview.reasons||{}).map(([reason,count])=><p key={reason} className="text-xs">{String(count)} {SKIP_REASONS[reason]||reason}</p>)}<div className="mt-2 max-h-32 overflow-y-auto text-xs">{batchPreview.rows.map((row:any)=><p key={row.studentId}>{row.name} — {row.action==='CREATE_PREVIEW'?`${row.amount.toLocaleString(locale())} FCFA`:SKIP_REASONS[row.reason]||row.reason}</p>)}</div></div>}
               <div className="pt-3 border-t border-slate-100 flex justify-end space-x-3">
                 <button
                   type="button"

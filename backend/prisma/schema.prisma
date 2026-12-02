@@ -74,62 +74,62 @@ enum Term {
 }
 
 model AccountProfile {
-  keycloakId String @id
-  user User @relation(fields: [keycloakId], references: [keycloakId], onDelete: Cascade)
-  details Json?
-  photo Bytes?
-  photoMime String?
-  updatedAt DateTime @updatedAt
+  keycloakId String   @id
+  user       User     @relation(fields: [keycloakId], references: [keycloakId], onDelete: Cascade)
+  details    Json?
+  photo      Bytes?
+  photoMime  String?
+  updatedAt  DateTime @updatedAt
 }
 
 model User {
-  profile AccountProfile?
-  id          String   @id @default(uuid())
-  keycloakId  String?  @unique
-  email       String   @unique
-  username    String?  @unique
-  firstName   String
-  lastName    String
-  role        Role     @default(ENSEIGNANT)
-  phone       String?
-  mustChangePassword Boolean @default(false)
+  profile            AccountProfile?
+  id                 String          @id @default(uuid())
+  keycloakId         String?         @unique
+  email              String          @unique
+  username           String?         @unique
+  firstName          String
+  lastName           String
+  role               Role            @default(ENSEIGNANT)
+  phone              String?
+  mustChangePassword Boolean         @default(false)
   // Parent account created from a parent record (sign-in with the phone number).
   // One account per parent is enforced by the application and by the unique Keycloak username;
   // no unique index here: `prisma db push` refuses to add one to an existing table at startup.
-  parentId    String?
-  parent      Parent?  @relation("ParentAccount", fields: [parentId], references: [id], onDelete: SetNull)
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  parentId           String?
+  parent             Parent?         @relation("ParentAccount", fields: [parentId], references: [id], onDelete: SetNull)
+  createdAt          DateTime        @default(now())
+  updatedAt          DateTime        @updatedAt
 
-  classrooms  Classroom[] @relation("TeacherClasses")
+  classrooms       Classroom[]       @relation("TeacherClasses")
   staffAttendances StaffAttendance[]
-  staffCard StaffQrCard?
+  staffCard        StaffQrCard?
 
   @@index([parentId])
 }
 
 model StaffQrCard {
   teacherId String @id
-  teacher User   @relation(fields: [teacherId], references: [id], onDelete: Cascade)
-  token String   @unique
+  teacher   User   @relation(fields: [teacherId], references: [id], onDelete: Cascade)
+  token     String @unique
 }
 
 model StaffAttendance {
-  id          String           @id @default(uuid())
-  teacherId   String
-  teacher     User             @relation(fields: [teacherId], references: [id], onDelete: Cascade)
-  date        DateTime
-  status      AttendanceStatus @default(PRESENT)
-  checkInAt   DateTime?
-  checkOutAt  DateTime?
-  minutesLate Int              @default(0)
-  checkInById String?
-  checkInByName String?
-  checkOutById String?
+  id             String           @id @default(uuid())
+  teacherId      String
+  teacher        User             @relation(fields: [teacherId], references: [id], onDelete: Cascade)
+  date           DateTime
+  status         AttendanceStatus @default(PRESENT)
+  checkInAt      DateTime?
+  checkOutAt     DateTime?
+  minutesLate    Int              @default(0)
+  checkInById    String?
+  checkInByName  String?
+  checkOutById   String?
   checkOutByName String?
-  reason      String?
-  createdAt   DateTime         @default(now())
-  updatedAt   DateTime         @updatedAt
+  reason         String?
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
 
   @@unique([teacherId, date])
   @@index([date, status])
@@ -143,20 +143,20 @@ model SchoolHoliday {
 }
 
 model SchoolCalendarSettings {
-  id          Int      @id @default(1)
-  restDays    String   @default("0,6")
-  startTime   String   @default("08:00")
-  timeZone    String   @default("Africa/Dakar")
-  updatedAt   DateTime @updatedAt
+  id        Int      @id @default(1)
+  restDays  String   @default("0,6")
+  startTime String   @default("08:00")
+  timeZone  String   @default("Africa/Dakar")
+  updatedAt DateTime @updatedAt
 }
 
 model AcademicYear {
-  id          String      @id @default(uuid())
-  name        String      @unique // e.g. "2026-2027"
-  startDate   DateTime
-  endDate     DateTime
-  isCurrent   Boolean     @default(true)
-  createdAt   DateTime    @default(now())
+  id        String   @id @default(uuid())
+  name      String   @unique // e.g. "2026-2027"
+  startDate DateTime
+  endDate   DateTime
+  isCurrent Boolean  @default(true)
+  createdAt DateTime @default(now())
 
   classrooms  Classroom[]
   enrollments Enrollment[]
@@ -166,95 +166,95 @@ model AcademicYear {
 }
 
 model Classroom {
-  id              String        @id @default(uuid())
-  name            String        // e.g. "CI A", "CP B", "CM2"
-  level           String        // "CI", "CP", "CE1", "CE2", "CM1", "CM2"
-  capacity        Int           @default(30)
+  id              String       @id @default(uuid())
+  name            String // e.g. "CI A", "CP B", "CM2"
+  level           String // "CI", "CP", "CE1", "CE2", "CM1", "CM2"
+  capacity        Int          @default(30)
   program         String?
-  monthlyTuition  Float         @default(25000)
-  registrationFee Float         @default(50000)
-  reenrollmentFee Float         @default(60000)
+  monthlyTuition  Float        @default(25000)
+  registrationFee Float        @default(50000)
+  reenrollmentFee Float        @default(60000)
   academicYearId  String
-  academicYear    AcademicYear  @relation(fields: [academicYearId], references: [id], onDelete: Cascade)
+  academicYear    AcademicYear @relation(fields: [academicYearId], references: [id], onDelete: Cascade)
   teacherId       String?
-  teacher         User?         @relation("TeacherClasses", fields: [teacherId], references: [id])
-  createdAt       DateTime      @default(now())
-  updatedAt       DateTime      @updatedAt
+  teacher         User?        @relation("TeacherClasses", fields: [teacherId], references: [id])
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
 
-  enrollments     Enrollment[]
-  grades          Grade[]
-  reportCards     ReportCard[]
-  attendances     Attendance[]
+  enrollments Enrollment[]
+  grades      Grade[]
+  reportCards ReportCard[]
+  attendances Attendance[]
 }
 
 model Parent {
-  id          String    @id @default(uuid())
-  firstName   String
-  lastName    String
-  phone       String
-  email       String?
-  address     String?
-  profession  String?
-  relation    String?   @default("Parent") // "Père", "Mère", "Tuteur"
-  whatsappPhone  String?            // Numéro WhatsApp si différent du téléphone principal
-  whatsappOptOut Boolean @default(false) // Le parent ne souhaite pas recevoir de messages WhatsApp
-  accounts    User[]    @relation("ParentAccount")
-  createdAt   DateTime  @default(now())
-  updatedAt   DateTime  @updatedAt
+  id             String   @id @default(uuid())
+  firstName      String
+  lastName       String
+  phone          String
+  email          String?
+  address        String?
+  profession     String?
+  relation       String?  @default("Parent") // "Père", "Mère", "Tuteur"
+  whatsappPhone  String? // Numéro WhatsApp si différent du téléphone principal
+  whatsappOptOut Boolean  @default(false) // Le parent ne souhaite pas recevoir de messages WhatsApp
+  accounts       User[]   @relation("ParentAccount")
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
 
-  students    Student[]
+  students      Student[]
   guardianships StudentGuardian[]
-  documents   ParentDocument[]
+  documents     ParentDocument[]
 }
 
 model Student {
-  departure StudentDeparture?
-  id            String        @id @default(uuid())
+  departure               StudentDeparture?
+  id                      String            @id @default(uuid())
   duplicateOverrideReason String?
-  matricule     String        @unique // e.g. "OS-2026-0001"
-  schoolMatricule String?     // Matricule historique attribué par l'école
-  schoolEntryDate DateTime?   // Date historique d'entrée dans l'établissement (distincte de createdAt)
-  firstName     String
-  lastName      String
-  dateOfBirth   DateTime
-  placeOfBirth  String?
-  originClass   String?
-  quranLevel    String?
-  quranCircle   String?       // Halkha coranique, indépendante de la classe scolaire
-  isBoarder     Boolean       @default(false) // Régime : interne (dort à l'internat) ou externe
-  gender        Gender
-  address       String?
-  transportZone Int?
-  supplies        Boolean       @default(false)
-  fullDay       Boolean       @default(false)
-  karate        Boolean       @default(false)
-  eveningClasses Boolean      @default(false)
-  hairCare      Boolean       @default(false)
-  pharmacyKit   Boolean       @default(false)
-  emergencyContactName String?
-  emergencyContactPhone String?
-  healthNotes String?
-  schoolItemsProvided String?
-  bloodGroup    String?
-  photoUrl      String?
-  status        StudentStatus @default(ACTIVE)
-  parentId      String?
-  parent        Parent?       @relation(fields: [parentId], references: [id], onDelete: SetNull)
-  guardians     StudentGuardian[]
-  createdById   String?
-  createdByName String?
-  createdByRole String?
-  updatedById   String?
-  updatedByName String?
-  createdAt     DateTime      @default(now())
-  updatedAt     DateTime      @updatedAt
+  matricule               String            @unique // e.g. "OS-2026-0001"
+  schoolMatricule         String? // Matricule historique attribué par l'école
+  schoolEntryDate         DateTime? // Date historique d'entrée dans l'établissement (distincte de createdAt)
+  firstName               String
+  lastName                String
+  dateOfBirth             DateTime
+  placeOfBirth            String?
+  originClass             String?
+  quranLevel              String?
+  quranCircle             String? // Halkha coranique, indépendante de la classe scolaire
+  isBoarder               Boolean           @default(false) // Régime : interne (dort à l'internat) ou externe
+  gender                  Gender
+  address                 String?
+  transportZone           Int?
+  supplies                Boolean           @default(false)
+  fullDay                 Boolean           @default(false)
+  karate                  Boolean           @default(false)
+  eveningClasses          Boolean           @default(false)
+  hairCare                Boolean           @default(false)
+  pharmacyKit             Boolean           @default(false)
+  emergencyContactName    String?
+  emergencyContactPhone   String?
+  healthNotes             String?
+  schoolItemsProvided     String?
+  bloodGroup              String?
+  photoUrl                String?
+  status                  StudentStatus     @default(ACTIVE)
+  parentId                String?
+  parent                  Parent?           @relation(fields: [parentId], references: [id], onDelete: SetNull)
+  guardians               StudentGuardian[]
+  createdById             String?
+  createdByName           String?
+  createdByRole           String?
+  updatedById             String?
+  updatedByName           String?
+  createdAt               DateTime          @default(now())
+  updatedAt               DateTime          @updatedAt
 
-  enrollments   Enrollment[]
-  invoices      Invoice[]
-  grades        Grade[]
-  reportCards   ReportCard[]
-  attendances   Attendance[]
-  documents     StudentDocument[]
+  enrollments       Enrollment[]
+  invoices          Invoice[]
+  grades            Grade[]
+  reportCards       ReportCard[]
+  attendances       Attendance[]
+  documents         StudentDocument[]
   boardingBed       BoardingBed?
   boardingLeaves    BoardingLeave[]
   boardingVisits    BoardingVisit[]
@@ -282,171 +282,170 @@ model StudentGuardian {
 }
 
 model Enrollment {
-  id              String        @id @default(uuid())
-  studentId       String
-  student         Student       @relation(fields: [studentId], references: [id], onDelete: Cascade)
-  classroomId     String
-  classroom       Classroom     @relation(fields: [classroomId], references: [id], onDelete: Cascade)
-  academicYearId  String
-  academicYear    AcademicYear  @relation(fields: [academicYearId], references: [id], onDelete: Cascade)
-  enrollmentDate  DateTime      @default(now())
+  id               String       @id @default(uuid())
+  studentId        String
+  student          Student      @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  classroomId      String
+  classroom        Classroom    @relation(fields: [classroomId], references: [id], onDelete: Cascade)
+  academicYearId   String
+  academicYear     AcademicYear @relation(fields: [academicYearId], references: [id], onDelete: Cascade)
+  enrollmentDate   DateTime     @default(now())
   registrationKind String       @default("NEW") // NEW ou RENEWAL
-  status          String        @default("REGISTERED") // REGISTERED, CANCELLED
-  remarks         String?
+  status           String       @default("REGISTERED") // REGISTERED, CANCELLED
+  remarks          String?
   registeredById   String?
   registeredByName String?
   registeredByRole String?
-  createdAt       DateTime      @default(now())
+  createdAt        DateTime     @default(now())
 
   @@unique([studentId, academicYearId])
 }
 
 model Subject {
   id          String   @id @default(uuid())
-  name        String   // "Français", "Mathématiques", "Éveil / Science", etc.
+  name        String // "Français", "Mathématiques", "Éveil / Science", etc.
   code        String   @unique
   coefficient Float    @default(1.0)
-  level       String?  // optionnel si spécifique au niveau
+  level       String? // optionnel si spécifique au niveau
   createdAt   DateTime @default(now())
 
-  grades      Grade[]
+  grades Grade[]
 }
 
 model Grade {
-  id              String        @id @default(uuid())
-  studentId       String
-  student         Student       @relation(fields: [studentId], references: [id], onDelete: Cascade)
-  subjectId       String
-  subject         Subject       @relation(fields: [subjectId], references: [id], onDelete: Cascade)
-  classroomId     String
-  classroom       Classroom     @relation(fields: [classroomId], references: [id], onDelete: Cascade)
-  academicYearId  String
-  academicYear    AcademicYear  @relation(fields: [academicYearId], references: [id], onDelete: Cascade)
-  term            Term
-  score           Float         // Note obtenue (e.g. 16.5)
-  maxScore        Float         @default(20.0) // Sur 10 ou sur 20
-  coefficient     Float         @default(1.0)
-  examType        String        @default("DEVOIR") // "DEVOIR", "COMPOSITION", "INTERRO"
-  date            DateTime      @default(now())
-  remarks         String?
-  createdAt       DateTime      @default(now())
+  id             String       @id @default(uuid())
+  studentId      String
+  student        Student      @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  subjectId      String
+  subject        Subject      @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  classroomId    String
+  classroom      Classroom    @relation(fields: [classroomId], references: [id], onDelete: Cascade)
+  academicYearId String
+  academicYear   AcademicYear @relation(fields: [academicYearId], references: [id], onDelete: Cascade)
+  term           Term
+  score          Float // Note obtenue (e.g. 16.5)
+  maxScore       Float        @default(20.0) // Sur 10 ou sur 20
+  coefficient    Float        @default(1.0)
+  examType       String       @default("DEVOIR") // "DEVOIR", "COMPOSITION", "INTERRO"
+  date           DateTime     @default(now())
+  remarks        String?
+  createdAt      DateTime     @default(now())
 }
 
 model ReportCard {
-  id              String        @id @default(uuid())
+  id              String       @id @default(uuid())
   studentId       String
-  student         Student       @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  student         Student      @relation(fields: [studentId], references: [id], onDelete: Cascade)
   classroomId     String
-  classroom       Classroom     @relation(fields: [classroomId], references: [id], onDelete: Cascade)
+  classroom       Classroom    @relation(fields: [classroomId], references: [id], onDelete: Cascade)
   academicYearId  String
-  academicYear    AcademicYear  @relation(fields: [academicYearId], references: [id], onDelete: Cascade)
+  academicYear    AcademicYear @relation(fields: [academicYearId], references: [id], onDelete: Cascade)
   term            Term
-  overallAverage  Float         // Moyenne générale de l'élève (sur 20)
+  overallAverage  Float // Moyenne générale de l'élève (sur 20)
   totalScore      Float?
   totalMaxScore   Float?
   totalCoeff      Float?
-  rank            Int?          // Rang dans la classe
-  classAverage    Float?        // Moyenne générale de la classe
-  minAverage      Float?        // Plus basse moyenne
-  maxAverage      Float?        // Plus forte moyenne
-  appreciation    String?       // "Très Bien", "Félicitations", etc.
+  rank            Int? // Rang dans la classe
+  classAverage    Float? // Moyenne générale de la classe
+  minAverage      Float? // Plus basse moyenne
+  maxAverage      Float? // Plus forte moyenne
+  appreciation    String? // "Très Bien", "Félicitations", etc.
   teacherRemarks  String?
   directorRemarks String?
-  generatedAt     DateTime      @default(now())
+  generatedAt     DateTime     @default(now())
 
   @@unique([studentId, classroomId, academicYearId, term])
 }
 
 model Invoice {
-  id              String        @id @default(uuid())
-  invoiceNumber   String        @unique // e.g. "FAC-2026-0001"
-  studentId       String
-  student         Student       @relation(fields: [studentId], references: [id], onDelete: Cascade)
-  academicYearId  String
-  academicYear    AcademicYear  @relation(fields: [academicYearId], references: [id], onDelete: Cascade)
-  title           String        // e.g. "Inscription 2026-2027", "Mensualité Octobre"
-  type            InvoiceType   @default(TUITION)
-  amount          Float
-  grossAmount     Float?
-  discountAmount  Float         @default(0)
-  discountType    String?
-  discountReason  String?
-  discountApprovedAt DateTime?
-  discountApprovedById String?
+  id                     String        @id @default(uuid())
+  invoiceNumber          String        @unique // e.g. "FAC-2026-0001"
+  studentId              String
+  student                Student       @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  academicYearId         String
+  academicYear           AcademicYear  @relation(fields: [academicYearId], references: [id], onDelete: Cascade)
+  title                  String // e.g. "Inscription 2026-2027", "Mensualité Octobre"
+  type                   InvoiceType   @default(TUITION)
+  amount                 Float
+  grossAmount            Float?
+  discountAmount         Float         @default(0)
+  discountType           String?
+  discountReason         String?
+  discountApprovedAt     DateTime?
+  discountApprovedById   String?
   discountApprovedByName String?
-  discountRefundDue Float @default(0)
-  discountRefundedAmount Float @default(0)
-  discountRefundedAt DateTime?
-  discountRefundedById String?
+  discountRefundDue      Float         @default(0)
+  discountRefundedAmount Float         @default(0)
+  discountRefundedAt     DateTime?
+  discountRefundedById   String?
   discountRefundedByName String?
-  paidAmount      Float         @default(0)
-  balance         Float
-  dueDate         DateTime
-  status          InvoiceStatus @default(UNPAID)
-  createdById     String?
-  createdByName   String?
-  createdByRole   String?
-  createdAt       DateTime      @default(now())
-  updatedAt       DateTime      @updatedAt
+  paidAmount             Float         @default(0)
+  balance                Float
+  dueDate                DateTime
+  status                 InvoiceStatus @default(UNPAID)
+  createdById            String?
+  createdByName          String?
+  createdByRole          String?
+  createdAt              DateTime      @default(now())
+  updatedAt              DateTime      @updatedAt
 
-  cancelledAt     DateTime?
-  cancellationReason String?
-  cancelledById   String?
-  cancelledByName String?
-  cancelledByRole String?
+  cancelledAt         DateTime?
+  cancellationReason  String?
+  cancelledById       String?
+  cancelledByName     String?
+  cancelledByRole     String?
   registrationOptions String?
-  category        String?
-  billingKey      String?       @unique
+  category            String?
+  billingKey          String?   @unique
   // Structured accounting period for monthly tuition (YYYY-MM). Legacy rows stay null.
-  billingMonth    String?
+  billingMonth        String?
   // Unique only while the monthly invoice is active; cancellation clears this key.
-  tuitionPeriodKey String?       @unique
-  payments        Payment[]
+  tuitionPeriodKey    String?   @unique
+  payments            Payment[]
 
   @@index([academicYearId, type, billingMonth])
 }
 
 model Payment {
-  refunds Refund[]
-  id            String        @id @default(uuid())
-  paymentNumber String        @unique // e.g. "REC-2026-0001"
-  invoiceId     String
-  invoice       Invoice       @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
-  amount        Float
-  paymentDate   DateTime      @default(now())
-  paymentMethod PaymentMethod @default(CASH)
-  reference     String?       // Numéro transaction Wave / Chèque
-  receivedBy    String?       // Nom de l'agent ou comptable
-  receivedById  String?
-  receivedByRole String?
-  cancelledAt     DateTime?
+  refunds            Refund[]
+  id                 String        @id @default(uuid())
+  paymentNumber      String        @unique // e.g. "REC-2026-0001"
+  invoiceId          String
+  invoice            Invoice       @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  amount             Float
+  paymentDate        DateTime      @default(now())
+  paymentMethod      PaymentMethod @default(CASH)
+  reference          String? // Numéro transaction Wave / Chèque
+  receivedBy         String? // Nom de l'agent ou comptable
+  receivedById       String?
+  receivedByRole     String?
+  cancelledAt        DateTime?
   cancellationReason String?
-  cancelledById   String?
-  cancelledByName String?
-  cancelledByRole String?
-  notes         String?
-  createdAt     DateTime      @default(now())
+  cancelledById      String?
+  cancelledByName    String?
+  cancelledByRole    String?
+  notes              String?
+  createdAt          DateTime      @default(now())
 }
 
 model Attendance {
-  id          String           @id @default(uuid())
-  studentId   String
-  student     Student          @relation(fields: [studentId], references: [id], onDelete: Cascade)
-  classroomId String
-  classroom   Classroom        @relation(fields: [classroomId], references: [id], onDelete: Cascade)
-  date        DateTime         @default(now())
-  status      AttendanceStatus @default(PRESENT)
-  reason      String?
-  justified   Boolean          @default(false)
-  checkInAt   DateTime?
-  checkInById String?
+  id            String           @id @default(uuid())
+  studentId     String
+  student       Student          @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  classroomId   String
+  classroom     Classroom        @relation(fields: [classroomId], references: [id], onDelete: Cascade)
+  date          DateTime         @default(now())
+  status        AttendanceStatus @default(PRESENT)
+  reason        String?
+  justified     Boolean          @default(false)
+  checkInAt     DateTime?
+  checkInById   String?
   checkInByName String?
-  remarks     String?
-  createdAt   DateTime         @default(now())
+  remarks       String?
+  createdAt     DateTime         @default(now())
 
   @@unique([studentId, classroomId, date])
 }
-
 
 model StudentDocument {
   id           String   @id @default(uuid())
@@ -477,102 +476,106 @@ model ParentDocument {
 }
 
 model BusinessAudit {
-  id String @id @default(uuid())
-  action String
-  entityId String
-  actorId String
+  id        String   @id @default(uuid())
+  action    String
+  entityId  String
+  actorId   String
   actorName String
   actorRole String
-  reason String?
-  details String
+  reason    String?
+  details   String
   createdAt DateTime @default(now())
+
   @@index([entityId, createdAt])
 }
 
 model CashClosing {
-  id String @id @default(uuid())
-  day String @unique
+  id           String   @id @default(uuid())
+  day          String   @unique
   expectedCash Float
-  countedCash Float
-  difference Float
-  summary String
-  notes String?
-  actorId String
-  actorName String
-  actorRole String
-  createdAt DateTime @default(now())
+  countedCash  Float
+  difference   Float
+  summary      String
+  notes        String?
+  actorId      String
+  actorName    String
+  actorRole    String
+  createdAt    DateTime @default(now())
 }
 
 model PaymentReminder {
-  id String @id @default(uuid())
-  invoiceId String
-  billingKey String @unique
-  status String @default("SENDING")
-  actorId String
-  actorName String
-  actorRole String
-  error String?
-  createdAt DateTime @default(now())
-  sentAt DateTime?
+  id         String    @id @default(uuid())
+  invoiceId  String
+  billingKey String    @unique
+  status     String    @default("SENDING")
+  actorId    String
+  actorName  String
+  actorRole  String
+  error      String?
+  createdAt  DateTime  @default(now())
+  sentAt     DateTime?
+
   @@index([invoiceId, createdAt])
 }
 
 model PaymentInstallment {
-  id String @id @default(uuid())
-  invoiceId String
-  dueDate DateTime
-  amount Float
+  id             String   @id @default(uuid())
+  invoiceId      String
+  dueDate        DateTime
+  amount         Float
   basePaidAmount Float
-  createdAt DateTime @default(now())
+  createdAt      DateTime @default(now())
+
   @@index([invoiceId, dueDate])
 }
 
 model RegistrationCounter {
-  year Int @id
+  year  Int @id
   value Int
 }
 
 // Independent configuration; no existing school or financial rows are changed.
 model StaffDoorBadge {
-  id Int @id @default(1)
-  enabled Boolean @default(false)
-  token String
-  latitude Float?
-  longitude Float?
-  radiusMeters Int @default(100)
-  updatedAt DateTime @updatedAt
+  id           Int      @id @default(1)
+  enabled      Boolean  @default(false)
+  token        String
+  latitude     Float?
+  longitude    Float?
+  radiusMeters Int      @default(100)
+  updatedAt    DateTime @updatedAt
 }
 
 // Additive ledgers: original invoices and payments remain unchanged.
 model StudentDeparture {
-  id String @id @default(uuid())
-  studentId String @unique
-  student Student @relation(fields: [studentId], references: [id], onDelete: Restrict)
+  id         String   @id @default(uuid())
+  studentId  String   @unique
+  student    Student  @relation(fields: [studentId], references: [id], onDelete: Restrict)
   departedOn DateTime @db.Date
-  reason String
-  requestKey String @unique
-  actorId String
-  actorName String
-  actorRole String
-  createdAt DateTime @default(now())
+  reason     String
+  requestKey String   @unique
+  actorId    String
+  actorName  String
+  actorRole  String
+  createdAt  DateTime @default(now())
 }
 
 model Refund {
-  id String @id @default(uuid())
-  refundNumber String @unique
-  paymentId String
-  payment Payment @relation(fields: [paymentId], references: [id], onDelete: Restrict)
-  amount Int
-  refundedOn DateTime @db.Date
+  id            String        @id @default(uuid())
+  refundNumber  String        @unique
+  paymentId     String
+  payment       Payment       @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+  amount        Int
+  refundedOn    DateTime      @db.Date
   paymentMethod PaymentMethod
-  reason String
-  recipient String
-  mode String
-  requestKey String @unique
-  actorId String
-  actorName String
-  actorRole String
-  createdAt DateTime @default(now())
+  reason        String
+  recipient     String
+  mode          String
+  requestKey    String        @unique
+  actorId       String
+  actorName     String
+  actorRole     String
+  createdAt     DateTime      @default(now())
+
   @@index([paymentId, createdAt])
   @@index([refundedOn])
 }
@@ -581,8 +584,8 @@ model Refund {
 // a pre-filled text (free wa.me link); the staff member sends it from the school's phone.
 model WhatsAppMessageLog {
   id             String   @id @default(uuid())
-  kind           String   // ABSENCE, LATE, PAYMENT, REMINDER, ANNOUNCEMENT
-  referenceId    String?  // Attendance, payment or invoice concerned; announcement batch
+  kind           String // ABSENCE, LATE, PAYMENT, REMINDER, ANNOUNCEMENT
+  referenceId    String? // Attendance, payment or invoice concerned; announcement batch
   studentId      String?
   parentId       String?
   recipientPhone String
@@ -606,7 +609,7 @@ model BoardingRoom {
   id             String        @id @default(uuid())
   name           String        @unique
   building       String?
-  gender         Gender?       // null = mixte
+  gender         Gender? // null = mixte
   supervisorName String?
   notes          String?
   createdAt      DateTime      @default(now())
@@ -631,7 +634,7 @@ model BoardingLeave {
   id               String    @id @default(uuid())
   studentId        String
   student          Student   @relation(fields: [studentId], references: [id], onDelete: Cascade)
-  kind             String    // WEEKEND, HOLIDAY, MEDICAL, FAMILY, OTHER
+  kind             String // WEEKEND, HOLIDAY, MEDICAL, FAMILY, OTHER
   departedAt       DateTime
   expectedReturnAt DateTime
   returnedAt       DateTime?
@@ -670,7 +673,7 @@ model BoardingRollCall {
   studentId String
   student   Student  @relation(fields: [studentId], references: [id], onDelete: Cascade)
   date      DateTime @db.Date
-  status    String   // PRESENT, ABSENT, ON_LEAVE, SICK
+  status    String // PRESENT, ABSENT, ON_LEAVE, SICK
   notes     String?
   actorId   String
   actorName String
@@ -724,15 +727,78 @@ model FeatureFlag {
 model FeeGridItem {
   id        String   @id @default(uuid())
   program   String
-  kind      String   // REGISTRATION, RENEWAL, MONTHLY
+  kind      String // REGISTRATION, RENEWAL, MONTHLY
   label     String
   amount    Int
-  mode      String   // INCLUDED (always billed) or OPTIONAL (chosen per pupil)
-  gender    String?  // MALE / FEMALE when the line only concerns boys or girls
-  optionKey String?  // transport, eveningClasses, supplies, karate, hairCare, pharmacyKit
+  mode      String // INCLUDED (always billed) or OPTIONAL (chosen per pupil)
+  gender    String? // MALE / FEMALE when the line only concerns boys or girls
+  optionKey String? // transport, eveningClasses, supplies, karate, hairCare, pharmacyKit
   sortOrder Int      @default(0)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   @@index([program, kind])
+}
+
+// Small key/value settings edited from the interface (e.g. the day monthly tuition is generated).
+model AppSetting {
+  key           String   @id
+  value         String
+  updatedByName String?
+  updatedAt     DateTime @updatedAt
+}
+
+// One row per "all classes" monthly tuition generation, automatic (end of month) or manual.
+model TuitionBillingRun {
+  id           String    @id @default(uuid())
+  billingMonth String // YYYY-MM billed
+  trigger      String // AUTO or MANUAL
+  autoKey      String?   @unique // AUTO:YYYY-MM, so the automatic run happens once per month
+  status       String // RUNNING, DONE, FAILED
+  classCount   Int       @default(0)
+  createdCount Int       @default(0)
+  skippedCount Int       @default(0)
+  details      Json?
+  error        String?
+  actorName    String
+  createdAt    DateTime  @default(now())
+  finishedAt   DateTime?
+
+  @@index([billingMonth])
+}
+
+// Cash book: expenses and other money in/out, grouped in categories with their own form fields.
+model CashbookCategory {
+  id        String          @id @default(uuid())
+  name      String
+  direction String // OUT (expense) or IN (income)
+  fields    Json            @default("[]") // [{ key, label, type: text|number|date|select, required, options[] }]
+  archived  Boolean         @default(false)
+  sortOrder Int             @default(0)
+  createdAt DateTime        @default(now())
+  updatedAt DateTime        @updatedAt
+  entries   CashbookEntry[]
+}
+
+model CashbookEntry {
+  id                 String           @id @default(uuid())
+  number             String           @unique // DEP-2026-XXXXXX or ENT-2026-XXXXXX
+  categoryId         String
+  category           CashbookCategory @relation(fields: [categoryId], references: [id])
+  direction          String // copied from the category at entry time
+  amount             Int
+  date               DateTime
+  label              String
+  paymentMethod      String // CASH, WAVE, ORANGE_MONEY, BANK, CHECK, OTHER
+  details            Json             @default("[]") // snapshot [{ key, label, value }] of the category fields
+  createdById        String
+  createdByName      String
+  createdByRole      String
+  createdAt          DateTime         @default(now())
+  cancelledAt        DateTime?
+  cancellationReason String?
+  cancelledByName    String?
+
+  @@index([date])
+  @@index([categoryId])
 }

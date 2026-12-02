@@ -18,6 +18,7 @@ import { BoardingModule } from './boarding/boarding.module';
 import { FeaturesModule } from './features/features.module';
 import { ClassListsModule } from './class-lists/class-lists.module';
 import { FeeGridModule } from './fee-grid/fee-grid.module';
+import { CashbookModule } from './cashbook/cashbook.module';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 
@@ -45,6 +46,7 @@ import { AppService } from './app.service';
     NotificationsModule,
     BoardingModule,
     ClassListsModule,
+    CashbookModule,
   ],
   controllers: [AppController],
   providers: [AppService],
