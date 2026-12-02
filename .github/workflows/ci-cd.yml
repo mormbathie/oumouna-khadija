@@ -85,6 +85,8 @@ jobs:
           node test/fee-grid.cjs
           node test/monthly-billing.cjs
           node test/cashbook.cjs
+          node test/ape.cjs
+          node test/preschool.cjs
           TEST_DATABASE_URL="$DATABASE_URL" node test/additive-financial-patch.cjs
       - name: Verify deployment rollback scenarios
         working-directory: .

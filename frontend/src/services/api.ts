@@ -165,6 +165,31 @@ export const cashbookApi = {
   export: (params: CashQuery) => api.get('/cashbook/export', { params, responseType: 'blob' }).then((r) => r.data as Blob),
 };
 
+export const apeApi = {
+  summary: (academicYearId?: string) => api.get('/ape', { params: { academicYearId } }).then((r) => r.data),
+  setAmount: (academicYearId: string, amount: number) => api.put('/ape/amount', { academicYearId, amount }).then((r) => r.data),
+  contribute: (data: { parentId: string; academicYearId: string; amount: number; paidOn: string; paymentMethod: string; note?: string }) => api.post('/ape/contributions', data).then((r) => r.data),
+  cancelContribution: (id: string, reason: string) => api.post(`/ape/contributions/${id}/cancel`, { reason }).then((r) => r.data),
+  createEntry: (data: { direction: 'IN' | 'OUT'; label: string; amount: number; date: string; paymentMethod: string; note?: string }) => api.post('/ape/entries', data).then((r) => r.data),
+  cancelEntry: (id: string, reason: string) => api.post(`/ape/entries/${id}/cancel`, { reason }).then((r) => r.data),
+  export: (academicYearId?: string) => api.get('/ape/export', { params: { academicYearId }, responseType: 'blob' }).then((r) => r.data as Blob),
+};
+
+export const preschoolApi = {
+  pupils: (params: { classroomId?: string; section?: string } = {}) => api.get('/preschool/pupils', { params }).then((r) => r.data),
+  board: (date?: string, classroomId?: string) => api.get('/preschool/pickups/board', { params: { date, classroomId } }).then((r) => r.data),
+  logPickup: (data: { studentId: string; pickupPersonId?: string; parent?: boolean; personName?: string; relation?: string; note?: string }) => api.post('/preschool/pickups', data).then((r) => r.data),
+  persons: (studentId: string) => api.get(`/preschool/pickup-persons/${studentId}`).then((r) => r.data),
+  createPerson: (data: any) => api.post('/preschool/pickup-persons', data).then((r) => r.data),
+  updatePerson: (id: string, data: any) => api.patch(`/preschool/pickup-persons/${id}`, data).then((r) => r.data),
+  diary: (date: string, classroomId?: string) => api.get('/preschool/diary', { params: { date, classroomId } }).then((r) => r.data),
+  saveDiary: (date: string, entries: any[]) => api.put('/preschool/diary', { date, entries }).then((r) => r.data),
+  forParent: () => api.get('/preschool/parent').then((r) => r.data),
+  updateHealth: (studentId: string, data: any) => api.put(`/preschool/health/${studentId}`, data).then((r) => r.data),
+  healthLogs: (studentId?: string) => api.get('/preschool/health-logs', { params: { studentId } }).then((r) => r.data),
+  createHealthLog: (data: any) => api.post('/preschool/health-logs', data).then((r) => r.data),
+};
+
 export const dashboardApi = {
   getSummary: (params?: {mode?:string;start?:string;end?:string}) => api.get('/dashboard/summary', {params}).then((r) => r.data),
 };

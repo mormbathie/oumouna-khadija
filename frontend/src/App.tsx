@@ -14,6 +14,8 @@ import { FeaturesProvider, useFeatures } from './auth/FeaturesContext';
 import { FeaturesPage } from './pages/FeaturesPage';
 import { ClassListsPage } from './pages/ClassListsPage';
 import { CashbookPage } from './pages/CashbookPage';
+import { ApePage } from './pages/ApePage';
+import { PreschoolPage } from './pages/PreschoolPage';
 import { Layout } from './components/Layout';
 import { DashboardPage } from './pages/DashboardPage';
 import { StudentsPage } from './pages/StudentsPage';
@@ -47,7 +49,7 @@ const RequireAuth: React.FC<{ children: React.ReactNode }> = ({ children }) => {
 const RequireRoles: React.FC<{ roles: string[]; children: React.ReactNode }> = ({ roles, children }) => {
   const { hasRole } = useAuth();
   if (hasRole(roles)) return <>{children}</>;
-  return <Navigate to={hasRole(['PARENT']) ? '/parent-portal' : hasRole(['SURVEILLANT_INTERNAT']) ? '/boarding' : hasRole(['ENSEIGNANT']) ? '/students' : '/'} replace />;
+  return <Navigate to={hasRole(['PARENT']) ? '/parent-portal' : hasRole(['SURVEILLANT_INTERNAT']) ? '/boarding' : hasRole(['ASSOCIATION_PARENTS']) ? '/ape' : hasRole(['ENSEIGNANT']) ? '/students' : '/'} replace />;
 };
 
 // Shown when the administrator switched the module off (direct link, bookmark).
@@ -59,7 +61,7 @@ const RequireFeature: React.FC<{ feature: string; children: React.ReactNode }> =
 
 const HomeByRole: React.FC = () => {
   const { hasRole } = useAuth();
-  const destination = hasRole(['SURVEILLANT_INTERNAT']) ? '/boarding' : hasRole(['CONTROLEUR_PRESENCE']) ? '/attendance/scan' : hasRole(['PARENT']) ? '/parent-portal' : hasRole(['ENSEIGNANT']) ? '/students' : '/';
+  const destination = hasRole(['SURVEILLANT_INTERNAT']) ? '/boarding' : hasRole(['ASSOCIATION_PARENTS']) && !hasRole(['ADMIN', 'DIRECTEUR', 'COMPTABLE']) ? '/ape' : hasRole(['CONTROLEUR_PRESENCE']) ? '/attendance/scan' : hasRole(['PARENT']) ? '/parent-portal' : hasRole(['ENSEIGNANT']) ? '/students' : '/';
   return <Navigate to={destination} replace />;
 };
 
@@ -81,6 +83,8 @@ export const App: React.FC = () => (
           <Route path="parents" element={<RequireRoles roles={['ADMIN', 'DIRECTEUR', 'COMPTABLE']}><ParentsPage /></RequireRoles>} />
           <Route path="kimono" element={<RequireFeature feature="activities"><RequireRoles roles={['ADMIN','DIRECTEUR','COMPTABLE']}><ActivityPaymentsPage category="KIMONO" /></RequireRoles></RequireFeature>} />
           <Route path="karate" element={<RequireFeature feature="activities"><RequireRoles roles={['ADMIN','DIRECTEUR','COMPTABLE']}><ActivityPaymentsPage category="KARATE" /></RequireRoles></RequireFeature>} />
+          <Route path="preschool" element={<RequireFeature feature="preschool"><RequireRoles roles={['ADMIN', 'DIRECTEUR', 'ENSEIGNANT', 'CONTROLEUR_PRESENCE']}><PreschoolPage /></RequireRoles></RequireFeature>} />
+          <Route path="ape" element={<RequireFeature feature="ape"><RequireRoles roles={['ADMIN', 'DIRECTEUR', 'ASSOCIATION_PARENTS']}><ApePage /></RequireRoles></RequireFeature>} />
           <Route path="cashbook" element={<RequireFeature feature="cashbook"><RequireRoles roles={['ADMIN', 'DIRECTEUR', 'COMPTABLE']}><CashbookPage /></RequireRoles></RequireFeature>} />
           <Route path="refunds" element={<RequireRoles roles={['ADMIN', 'DIRECTEUR', 'COMPTABLE']}><RefundsPage /></RequireRoles>} />
           <Route path="finance-control" element={<RequireRoles roles={['ADMIN', 'DIRECTEUR', 'COMPTABLE']}><FinanceControlPage /></RequireRoles>} />

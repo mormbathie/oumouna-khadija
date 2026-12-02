@@ -24,6 +24,7 @@ const roleOptions = [
   { value: 'PARENT', label: 'Parent' },
   { value: 'CONTROLEUR_PRESENCE', label: t("Attendance officer") },
   { value: 'SURVEILLANT_INTERNAT', label: t("Boarding supervisor") },
+  { value: 'ASSOCIATION_PARENTS', label: 'Association des parents (APE)' },
 ];
 
 function errorMessage(error: any) {

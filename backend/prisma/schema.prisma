@@ -23,6 +23,7 @@ enum Role {
   PARENT
   CONTROLEUR_PRESENCE
   SURVEILLANT_INTERNAT
+  ASSOCIATION_PARENTS
 }
 
 enum Gender {
@@ -202,9 +203,10 @@ model Parent {
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
 
-  students      Student[]
-  guardianships StudentGuardian[]
-  documents     ParentDocument[]
+  students         Student[]
+  guardianships    StudentGuardian[]
+  documents        ParentDocument[]
+  apeContributions ApeContribution[]
 }
 
 model Student {
@@ -234,6 +236,8 @@ model Student {
   emergencyContactName    String?
   emergencyContactPhone   String?
   healthNotes             String?
+  allergies               String?
+  medicalTreatment        String?
   schoolItemsProvided     String?
   bloodGroup              String?
   photoUrl                String?
@@ -261,6 +265,10 @@ model Student {
   boardingRollCalls BoardingRollCall[]
   boardingHealth    BoardingHealthLog[]
   pocketMoney       PocketMoneyEntry[]
+  pickupPersons     PickupPerson[]
+  pickupLogs        PickupLog[]
+  preschoolDiary    PreschoolDiary[]
+  preschoolHealth   PreschoolHealthLog[]
 
   @@index([schoolMatricule])
   @@index([quranCircle])
@@ -801,4 +809,126 @@ model CashbookEntry {
 
   @@index([date])
   @@index([categoryId])
+}
+
+// ── Preschool (petite, moyenne et grande section) ──────────────────────────────────
+
+// People allowed to collect a preschool child at the end of the day.
+model PickupPerson {
+  id            String      @id @default(uuid())
+  studentId     String
+  student       Student     @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  fullName      String
+  relation      String
+  phone         String?
+  idNumber      String?
+  notes         String?
+  active        Boolean     @default(true)
+  createdByName String
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+  logs          PickupLog[]
+
+  @@index([studentId])
+}
+
+// Who actually collected the child, and when. A person not on the list is recorded with a reason.
+model PickupLog {
+  id             String        @id @default(uuid())
+  studentId      String
+  student        Student       @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  pickupPersonId String?
+  pickupPerson   PickupPerson? @relation(fields: [pickupPersonId], references: [id], onDelete: SetNull)
+  personName     String
+  relation       String?
+  authorized     Boolean
+  note           String?
+  pickedUpAt     DateTime      @default(now())
+  actorId        String
+  actorName      String
+  createdAt      DateTime      @default(now())
+
+  @@index([studentId, pickedUpAt])
+  @@index([pickedUpAt])
+}
+
+// Daily notebook between the class and the family (one page per child and per day).
+model PreschoolDiary {
+  id         String   @id @default(uuid())
+  studentId  String
+  student    Student  @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  date       DateTime
+  meal       String? // ALL, MOST, LITTLE, NOTHING
+  nap        String? // YES, SHORT, NO
+  mood       String? // HAPPY, CALM, TIRED, UPSET
+  activities String?
+  health     String?
+  message    String? // message to the parents
+  actorId    String
+  actorName  String
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@unique([studentId, date])
+  @@index([date])
+}
+
+model PreschoolHealthLog {
+  id             String   @id @default(uuid())
+  studentId      String
+  student        Student  @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  occurredAt     DateTime
+  reason         String
+  care           String?
+  medication     String?
+  parentNotified Boolean  @default(false)
+  actorId        String
+  actorName      String
+  createdAt      DateTime @default(now())
+
+  @@index([studentId, occurredAt])
+}
+
+// ── Parents' association (APE): its own cash, separate from the school's ─────────
+
+// A family's yearly contribution payment (the amount due per family is an AppSetting per school year).
+model ApeContribution {
+  id                 String    @id @default(uuid())
+  number             String    @unique // APE-2026-XXXXXX
+  parentId           String?
+  parent             Parent?   @relation(fields: [parentId], references: [id], onDelete: SetNull)
+  parentName         String
+  academicYearId     String
+  amount             Int
+  paidOn             DateTime
+  paymentMethod      String
+  note               String?
+  actorId            String
+  actorName          String
+  createdAt          DateTime  @default(now())
+  cancelledAt        DateTime?
+  cancellationReason String?
+  cancelledByName    String?
+
+  @@index([academicYearId, parentId])
+}
+
+// Other money of the association: expenses (OUT) and other income (IN).
+model ApeEntry {
+  id                 String    @id @default(uuid())
+  number             String    @unique
+  direction          String // IN or OUT
+  label              String
+  amount             Int
+  date               DateTime
+  paymentMethod      String
+  note               String?
+  actorId            String
+  actorName          String
+  createdAt          DateTime  @default(now())
+  cancelledAt        DateTime?
+  cancellationReason String?
+  cancelledByName    String?
+
+  @@index([date])
 }

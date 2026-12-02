@@ -45,6 +45,10 @@
       {
         "name": "SURVEILLANT_INTERNAT",
         "description": "Gestion de l’internat : chambres, appel du soir, sorties, santé"
+      },
+      {
+        "name": "ASSOCIATION_PARENTS",
+        "description": "Bureau de l’association des parents d’élèves : cotisations et caisse de l’APE"
       }
     ]
   },

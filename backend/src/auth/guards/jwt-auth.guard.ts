@@ -29,7 +29,7 @@ export class JwtAuthGuard extends AuthGuard('jwt') {
     const allowed = (request.method === 'GET' && path === '/api/auth/me') ||
       (request.method === 'POST' && path === '/api/users/me/password');
     const roles: string[] = (request.user?.roles || []).map((role: string) => role.toUpperCase());
-    const staff = roles.some(role => ['ADMIN', 'DIRECTEUR', 'COMPTABLE', 'ENSEIGNANT', 'CONTROLEUR_PRESENCE', 'SURVEILLANT_INTERNAT'].includes(role));
+    const staff = roles.some(role => ['ADMIN', 'DIRECTEUR', 'COMPTABLE', 'ENSEIGNANT', 'CONTROLEUR_PRESENCE', 'SURVEILLANT_INTERNAT', 'ASSOCIATION_PARENTS'].includes(role));
     if (roles.includes('PARENT') && !staff && this.features && !this.features.isEnabled('parentPortal') && path !== '/api/auth/me') {
       throw new ForbiddenException({ code: 'FEATURE_DISABLED', feature: 'parentPortal', message: 'L’espace parents est momentanément fermé par l’école.' });
     }

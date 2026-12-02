@@ -19,6 +19,8 @@ import { FeaturesModule } from './features/features.module';
 import { ClassListsModule } from './class-lists/class-lists.module';
 import { FeeGridModule } from './fee-grid/fee-grid.module';
 import { CashbookModule } from './cashbook/cashbook.module';
+import { ApeModule } from './ape/ape.module';
+import { PreschoolModule } from './preschool/preschool.module';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 
@@ -47,6 +49,8 @@ import { AppService } from './app.service';
     BoardingModule,
     ClassListsModule,
     CashbookModule,
+    ApeModule,
+    PreschoolModule,
   ],
   controllers: [AppController],
   providers: [AppService],

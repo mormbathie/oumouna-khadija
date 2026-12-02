@@ -1,12 +1,14 @@
 import { useEffect, useState } from 'react';
-import { CalendarCheck, FileText, GraduationCap, Receipt, UserRound } from 'lucide-react';
-import api, { studentsApi } from '../services/api';
+import { BookHeart, CalendarCheck, FileText, GraduationCap, Receipt, UserRound } from 'lucide-react';
+import api, { preschoolApi, studentsApi } from '../services/api';
+import { useFeatures } from '../auth/FeaturesContext';
+import { MEALS, MOODS, NAPS } from './PreschoolPage';
 import { printInvoice, printSchoolDocument, escapeHtml } from '../utils/schoolDocuments';
 import { printPaymentReceipt } from '../utils/receipt';
 import { money } from '../config/school';
 import { useAuth } from '../auth/AuthContext';
 
-type Tab = 'invoices' | 'attendance' | 'grades' | 'documents';
+type Tab = 'invoices' | 'attendance' | 'grades' | 'documents' | 'diary';
 const tabs: { id: Tab; label: string; icon: typeof Receipt }[] = [
   { id: 'invoices', label: 'Factures et reçus', icon: Receipt },
   { id: 'attendance', label: 'Présences', icon: CalendarCheck },
@@ -24,6 +26,8 @@ const button = 'inline-flex items-center gap-1 rounded-lg border border-stone-20
 
 export function ParentPortalPage() {
   const { user } = useAuth();
+  const { isEnabled } = useFeatures();
+  const [preschool, setPreschool] = useState<Record<string, any>>({});
   const [children, setChildren] = useState<any[]>([]);
   const [student, setStudent] = useState<any>(null);
   const [tab, setTab] = useState<Tab>('invoices');
@@ -40,7 +44,10 @@ export function ParentPortalPage() {
       .then(rows => { setChildren(rows); if (rows.length === 1) void select(rows[0].id); })
       .catch(e => setError(e.response?.data?.message || 'Chargement impossible.'))
       .finally(() => setLoading(false));
+    if (isEnabled('preschool') && isEnabled('preschool.diary')) preschoolApi.forParent().then((rows: any[]) => setPreschool(Object.fromEntries(rows.map(row => [row.id, row])))).catch(() => undefined);
   }, []);
+  const notebook = student ? preschool[student.id] : null;
+  const shownTabs = notebook ? [...tabs, { id: 'diary' as Tab, label: 'Cahier de liaison', icon: BookHeart }] : tabs;
   const download = async (doc: any) => {
     try {
       const response = await api.get(`/parent-portal/students/${student.id}/documents/${doc.id}`, { responseType: 'blob' });
@@ -73,7 +80,7 @@ export function ParentPortalPage() {
     {student && <section className="space-y-4">
       <div className="flex items-center gap-2 text-stone-800"><UserRound className="h-5 w-5 text-[#8a7330]"/><h3 className="text-lg font-bold">{student.firstName} {student.lastName}</h3></div>
       <nav className="flex gap-1 overflow-x-auto rounded-xl border border-stone-200 bg-white p-1 shadow-sm">
-        {tabs.map(({ id, label, icon: Icon }) => <button key={id} type="button" onClick={() => setTab(id)}
+        {shownTabs.map(({ id, label, icon: Icon }) => <button key={id} type="button" onClick={() => setTab(id)}
           className={`flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold ${tab === id ? 'bg-[#30331f] text-white' : 'text-stone-600 hover:bg-stone-100'}`}><Icon className="h-4 w-4"/>{label}</button>)}
       </nav>
       <div className="rounded-2xl border border-stone-200 bg-white p-4 shadow-sm sm:p-5">
@@ -96,6 +103,18 @@ export function ParentPortalPage() {
           </div>)}</div>}
           <ul className="divide-y divide-stone-100">{student.grades?.map((row: any) => <li key={row.id} className="flex items-center justify-between py-2 text-sm"><span>{row.subject?.name}<span className="block text-xs text-stone-500">{termLabels[row.term] || row.term}</span></span><b className="text-stone-900">{row.score}/{row.maxScore}</b></li>)}</ul>
           {!student.grades?.length && !student.reportCards?.length && <p className="text-sm text-stone-500">Aucune note pour le moment.</p>}
+        </div>}
+
+        {tab === 'diary' && notebook && <div className="space-y-4">
+          {notebook.persons.length > 0 && <div className="rounded-xl bg-emerald-50 p-3 text-sm text-emerald-900"><b>Personnes autorisées à récupérer {student.firstName} :</b> vous-même, {notebook.persons.map((p: any) => `${p.fullName} (${p.relation})`).join(', ')}.</div>}
+          {notebook.pickups.length > 0 && <p className="text-xs text-stone-500">Dernière sortie : {new Date(notebook.pickups[0].pickedUpAt).toLocaleString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })} avec {notebook.pickups[0].personName}.</p>}
+          <ul className="space-y-2">{notebook.diary.map((page: any) => <li key={page.date} className="rounded-xl border border-stone-200 p-3 text-sm">
+            <p className="font-semibold capitalize text-stone-900">{new Date(page.date).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' })}</p>
+            <p className="mt-1 flex flex-wrap gap-1.5 text-xs">{[MEALS[page.meal], NAPS[page.nap], MOODS[page.mood]].filter(Boolean).map(label => <span key={label} className="rounded-full bg-pink-50 px-2 py-0.5 font-semibold text-pink-800">{label}</span>)}</p>
+            {page.activities && <p className="mt-1 text-stone-700">Activités : {page.activities}</p>}
+            {page.health && <p className="text-rose-700">Santé : {page.health}</p>}
+            {page.message && <p className="mt-1 rounded-lg bg-amber-50 p-2 text-amber-900">« {page.message} » — {page.actorName}</p>}
+          </li>)}{!notebook.diary.length && <p className="text-sm text-stone-500">Le cahier de liaison est encore vide.</p>}</ul>
         </div>}
 
         {tab === 'documents' && <div className="flex flex-wrap gap-2">{student.documents?.map((doc: any) => <button key={doc.id} onClick={() => void download(doc)} className={button}><FileText className="h-4 w-4"/>{doc.originalName}</button>)}{!student.documents?.length && <p className="text-sm text-stone-500">Aucun document disponible.</p>}</div>}

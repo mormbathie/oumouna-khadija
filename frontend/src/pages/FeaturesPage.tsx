@@ -3,7 +3,7 @@ import { ToggleRight } from 'lucide-react';
 import { featuresApi } from '../services/api';
 import type { FeatureInfo } from '../services/api';
 
-const order = ['Scolarité', 'Présences', 'Familles', 'Internat', 'Comptabilité', 'Administration'];
+const order = ['Scolarité', 'Présences', 'Familles', 'Internat', 'Préscolaire', 'Comptabilité', 'Administration'];
 
 function Switch({ checked, disabled, onChange, label }: { checked: boolean; disabled?: boolean; onChange: () => void; label: string }) {
   return <button type="button" role="switch" aria-checked={checked} aria-label={label} disabled={disabled} onClick={onChange}
