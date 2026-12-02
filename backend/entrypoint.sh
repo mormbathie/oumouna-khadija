@@ -20,6 +20,7 @@ node prisma/apply-class-fees.cjs
 node prisma/apply-snack-registration-fix.cjs
 node prisma/apply-boarder-flag.cjs
 node prisma/apply-fee-grid.cjs
+node prisma/apply-tuition-options-fix.cjs
 
 echo "ℹ️  Les données de démonstration ne sont jamais rejouées au démarrage."
 echo "   Pour une base locale vide, lancez le seed manuellement depuis backend/."

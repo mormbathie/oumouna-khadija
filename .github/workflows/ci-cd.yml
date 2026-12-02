@@ -84,6 +84,7 @@ jobs:
           node test/class-lists.cjs
           node test/fee-grid.cjs
           node test/monthly-billing.cjs
+          node test/tuition-options.cjs
           node test/cashbook.cjs
           node test/ape.cjs
           node test/preschool.cjs

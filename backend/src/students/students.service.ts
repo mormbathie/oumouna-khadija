@@ -1,4 +1,5 @@
 import { findOrCreateParent } from '../parents/parent-identity';
+import { syncOpenTuition } from '../finances/tuition-sync';
 import { feeBreakdown, schoolFees, schoolOptions, validatePersonalOptions, validateProgramAge, validateOptionsForClass, registrationAdjustment, registrationSnapshot } from '../school/school-options';
 import { Injectable, NotFoundException, BadRequestException, ConflictException, ForbiddenException } from '@nestjs/common';
 import { DocumentsService } from '../documents/documents.service';
@@ -682,6 +683,14 @@ export class StudentsService {
           await tx.enrollment.upsert({ where: { studentId_academicYearId: { studentId: id, academicYearId: classroom.academicYearId } },
             update: { classroomId: classroom.id, registrationKind, status: 'REGISTERED', registeredById: author.id, registeredByName: author.name, registeredByRole: author.role },
             create: { studentId: id, classroomId: classroom.id, academicYearId: classroom.academicYearId, registrationKind, status: 'REGISTERED', registeredById: author.id, registeredByName: author.name, registeredByRole: author.role } });
+        }
+        // Monthly options (transport, canteen, snack…) or a class change also reprice the open monthly invoices.
+        const monthlyKeys = ['transportZone', 'supplies', 'eveningClasses', 'hairCare', 'pharmacyKit', 'karate', 'gender'] as const;
+        const monthlyChanged = (Boolean(data.classroomId) && data.classroomId !== enrollment?.classroomId)
+          || monthlyKeys.some(key => data[key] !== undefined && ((current as any)[key] || null) !== ((next as any)[key] || null));
+        if (monthlyChanged && classroom) {
+          await syncOpenTuition(tx, { studentId: id, academicYearId: classroom.academicYearId, profile: next, classroom, actor: author,
+            reason: 'Mensualité recalculée après modification des options ou de la classe de l’élève.' });
         }
         await tx.businessAudit.create({ data: {
           action: 'STUDENT_UPDATED', entityId: id,
