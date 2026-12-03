@@ -41,21 +41,21 @@ const { currentBillingMonth } = require('../dist/src/finances/tuition-sync');
     let rows = await after();
     assert.equal(rows[past.id].amount, 24000, 'a past month is not repriced');
     assert.deepEqual([rows[current.id].amount, rows[current.id].balance, rows[current.id].status], [36000, 36000, 'UNPAID']);
-    assert.deepEqual([rows[next.id].grossAmount, rows[next.id].discountAmount, rows[next.id].amount], [24000, 4000, 20000], 'a discounted invoice is never touched');
-    assert.equal(await db.businessAudit.count({ where: { action: 'TUITION_OPTIONS_ADJUSTED', entityId: { in: [current.id, next.id] } } }), 1);
+    assert.deepEqual([rows[next.id].grossAmount, rows[next.id].discountAmount, rows[next.id].amount], [36000, 4000, 32000], 'the gross follows the options and the approved discount is kept');
+    assert.equal(await db.businessAudit.count({ where: { action: 'TUITION_OPTIONS_ADJUSTED', entityId: { in: [current.id, next.id] } } }), 2);
 
     // A partly paid month follows the new amount; a month paid beyond it is left as billed.
     await db.invoice.update({ where: { id: current.id }, data: { paidAmount: 30000, balance: 6000, status: 'PARTIAL' } });
     await students.update(student.id, { transportZone: null }, admin);
     rows = await after();
     assert.equal(rows[current.id].amount, 36000, 'paid beyond the new amount: unchanged');
-    assert.equal(rows[next.id].amount, 20000, 'discounted invoice still untouched');
+    assert.equal(rows[next.id].amount, 20000, '24 000 - 4 000');
 
     // Unrelated edits do not touch invoices.
     const before = await db.businessAudit.count({ where: { action: 'TUITION_OPTIONS_ADJUSTED', entityId: { in: [current.id, next.id] } } });
     await students.update(student.id, { address: 'Dakar' }, admin);
     assert.equal(await db.businessAudit.count({ where: { action: 'TUITION_OPTIONS_ADJUSTED', entityId: { in: [current.id, next.id] } } }), before);
-    console.log('PASS: changing monthly options reprices the open monthly invoices, leaving discounted and settled months untouched');
+    console.log('PASS: changing monthly options reprices the open monthly invoices, keeping approved discounts and settled months');
   } finally {
     const invoices = await db.invoice.findMany({ where: { studentId: { in: ids.students } }, select: { id: true } });
     await db.businessAudit.deleteMany({ where: { entityId: { in: [...invoices.map(i => i.id), ...ids.students] } } });
