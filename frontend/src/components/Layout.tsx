@@ -5,7 +5,7 @@ import { school } from '../config/school';
 import { t } from "../i18n/index";
 import React, { useState, useEffect, useRef } from 'react';
 import { NavLink, Outlet, useNavigate, useLocation } from 'react-router-dom';
-import { LogOut, Shield, Menu, X, Search } from 'lucide-react';
+import { LogOut, Shield, Menu, X, Search, ChevronDown } from 'lucide-react';
 import { CommandPalette } from './CommandPalette';
 import { useFeatures } from '../auth/FeaturesContext';
 import { useAuth } from '../auth/AuthContext';
@@ -74,6 +74,13 @@ export const Layout: React.FC = () => {
     .map(to => navItems.find(item => item.to === to)).filter((item): item is typeof navItems[number] => Boolean(item)).slice(0, 4);
   const currentPage = navItems.find(item => item.to === pathname);
   const currentGroup = groups.find(group => group.items.some(item => item.to === pathname));
+  // Dropdown categories in the sidebar: the current page's category opens by itself; the choice is remembered.
+  const [openGroups, setOpenGroups] = useState<string[]>(() => {
+    try { const saved = JSON.parse(localStorage.getItem('school_sidebar_groups') || 'null'); return Array.isArray(saved) ? saved : []; } catch { return []; }
+  });
+  const saveOpenGroups = (next: string[]) => { setOpenGroups(next); try { localStorage.setItem('school_sidebar_groups', JSON.stringify(next)); } catch { /* Preference is optional. */ } };
+  const toggleGroup = (id: string) => saveOpenGroups(openGroups.includes(id) ? openGroups.filter(item => item !== id) : [...openGroups, id]);
+  useEffect(() => { if (currentGroup && !openGroups.includes(currentGroup.id)) saveOpenGroups([...openGroups, currentGroup.id]); }, [currentGroup?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const paletteItems = groups.flatMap(group => group.items.map(item => ({ to: item.to, label: item.label, group: t(group.label), icon: item.icon })));
   useEffect(() => {
     setMobileMenuOpen(false);
@@ -100,12 +107,20 @@ export const Layout: React.FC = () => {
           {!sidebarCollapsed && <div className="min-w-0"><h1 className="text-base font-black leading-tight tracking-wide">{school.shortName}</h1><p className="mt-1 text-[9px] font-bold uppercase tracking-[.18em] text-amber-300">{school.tagline}</p></div>}
         </div>
         <nav aria-label={t('Navigation principale')} className={`hide-scrollbar min-h-0 flex-1 overflow-y-auto py-2 ${sidebarCollapsed ? 'px-2' : 'px-3'}`}>
-          {groups.map((group, index) => <section key={group.id} aria-labelledby={`desktop-category-${group.id}`} className={index ? 'mt-2 border-t border-white/5 pt-2' : ''}>
-            <h2 id={`desktop-category-${group.id}`} className={sidebarCollapsed ? 'sr-only' : 'mb-1 px-3 text-[10px] font-bold uppercase tracking-[.14em] text-stone-400/80'}>{t(group.label)}</h2>
-            <div className="space-y-0.5">{group.items.map(item => { const Icon = item.icon; const visual = navigationVisuals[item.to as keyof typeof navigationVisuals]; return <NavLink key={item.to} to={item.to} end={item.to === '/'} title={sidebarCollapsed ? item.label : undefined} aria-label={item.label} className={({isActive})=>`group relative flex min-h-10 items-center gap-3 rounded-xl text-[13px] font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-300 ${sidebarCollapsed ? 'justify-center px-1' : 'px-2.5'} ${isActive ? 'bg-[#b3973f] text-white shadow-md shadow-black/20' : 'text-stone-300 hover:bg-white/[.07] hover:text-white'}`}>
+          {groups.map((group, index) => { const open = sidebarCollapsed || group.items.length === 1 || openGroups.includes(group.id); const active = group.id === currentGroup?.id; return <section key={group.id} aria-labelledby={`desktop-category-${group.id}`} className={index ? 'mt-1' : ''}>
+            {sidebarCollapsed ? <h2 id={`desktop-category-${group.id}`} className="sr-only">{t(group.label)}</h2>
+              : group.items.length === 1 ? <h2 id={`desktop-category-${group.id}`} className="mb-1 px-3 pt-1 text-[10px] font-bold uppercase tracking-[.14em] text-stone-400/80">{t(group.label)}</h2>
+              : <h2 id={`desktop-category-${group.id}`}><button type="button" onClick={() => toggleGroup(group.id)} aria-expanded={open} aria-controls={`desktop-group-${group.id}`}
+                className={`flex w-full items-center gap-2 rounded-lg px-3 py-2 text-[10px] font-bold uppercase tracking-[.14em] transition-colors hover:bg-white/[.05] focus-visible:outline-2 focus-visible:outline-amber-300 ${active ? 'text-amber-300' : 'text-stone-400/90 hover:text-stone-200'}`}>
+                <span className="min-w-0 flex-1 truncate text-start">{t(group.label)}</span>
+                {!open && <span className="rounded-full bg-white/10 px-1.5 py-0.5 text-[9px] font-semibold tracking-normal text-stone-300">{group.items.length}</span>}
+                <ChevronDown aria-hidden="true" className={`h-3.5 w-3.5 shrink-0 transition-transform duration-200 motion-reduce:transition-none ${open ? 'rotate-180' : ''}`} />
+              </button></h2>}
+            <div id={`desktop-group-${group.id}`} className={`grid transition-[grid-template-rows,opacity] duration-200 ease-out motion-reduce:transition-none ${open ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'}`} inert={!open}>
+            <div className="min-h-0 space-y-0.5 overflow-hidden pb-1">{group.items.map(item => { const Icon = item.icon; const visual = navigationVisuals[item.to as keyof typeof navigationVisuals]; return <NavLink key={item.to} to={item.to} end={item.to === '/'} title={sidebarCollapsed ? item.label : undefined} aria-label={item.label} className={({isActive})=>`group relative flex min-h-10 items-center gap-3 rounded-xl text-[13px] font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-300 ${sidebarCollapsed ? 'justify-center px-1' : 'px-2.5'} ${isActive ? 'bg-[#b3973f] text-white shadow-md shadow-black/20' : 'text-stone-300 hover:bg-white/[.07] hover:text-white'}`}>
               {({isActive})=><><span aria-hidden="true" className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border ${isActive ? 'border-white/20 bg-white/15 text-white' : visual.color}`}><Icon className="h-[18px] w-[18px]" strokeWidth={1.8} /></span><span className={sidebarCollapsed ? 'sr-only' : 'min-w-0 flex-1 leading-snug'}>{item.label}</span>{!sidebarCollapsed && isActive && <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-white/80" />}</>}
-            </NavLink>; })}</div>
-          </section>)}
+            </NavLink>; })}</div></div>
+          </section>; })}
         </nav>
         <div className={`shrink-0 border-t border-slate-800 bg-slate-950/50 ${sidebarCollapsed ? 'flex flex-col items-center gap-2 px-2 py-3' : 'p-4'}`}>
           {!sidebarCollapsed && <div className="mb-3 flex items-center gap-2 text-[10px] font-semibold uppercase tracking-wider text-slate-400"><Shield className="h-3.5 w-3.5 text-amber-400" />{t('Your session')}</div>}
