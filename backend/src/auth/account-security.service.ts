@@ -62,6 +62,24 @@ export class AccountSecurityService {
     return reply;
   }
 
+  /**
+   * Whether the account behind a login identifier has an authenticator app (OTP) configured, so the
+   * sign-in page can ask for the code as a second step. Throttled per IP; on any doubt answers false
+   * and the normal sign-in error applies.
+   */
+  async requiresOtp(identifier: string, ip: string) {
+    const value = String(identifier || '').trim();
+    if (!value || value.length > 254 || !this.throttle('otp-check:' + ip, 40)) return false;
+    try {
+      const query = value.includes('@') ? `email=${encodeURIComponent(value.toLowerCase())}` : `username=${encodeURIComponent(value.toLowerCase())}`;
+      const users = await this.request(`/users?${query}&exact=true&max=2`);
+      const user = Array.isArray(users) && users.length === 1 && users[0].enabled ? users[0] : null;
+      return user ? (await this.status(user.id)).enabled : false;
+    } catch {
+      return false;
+    }
+  }
+
   async status(id: string) {
     const credentials = await this.request(`/users/${encodeURIComponent(id)}/credentials`);
     return { enabled: credentials.some((item: any) => item.type === 'otp') };

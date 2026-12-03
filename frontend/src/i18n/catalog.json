@@ -5008,5 +5008,80 @@
     "fr": "Internat",
     "en": "Boarding",
     "ar": "القسم الداخلي"
+  },
+  "Bon retour": {
+    "fr": "Bon retour",
+    "en": "Welcome back",
+    "ar": "مرحبًا بعودتك"
+  },
+  "Connectez-vous pour accéder à votre espace.": {
+    "fr": "Connectez-vous pour accéder à votre espace.",
+    "en": "Sign in to access your space.",
+    "ar": "سجّل الدخول للوصول إلى مساحتك."
+  },
+  "Vérifiez que c’est vous": {
+    "fr": "Vérifiez que c’est vous",
+    "en": "Verify it’s you",
+    "ar": "تحقّق من هويتك"
+  },
+  "Saisissez le code à 6 chiffres affiché dans votre application d’authentification pour": {
+    "fr": "Saisissez le code à 6 chiffres affiché dans votre application d’authentification pour",
+    "en": "Enter the 6-digit code shown in your authenticator app for",
+    "ar": "أدخل الرمز المكوّن من 6 أرقام الظاهر في تطبيق المصادقة الخاص بـ"
+  },
+  "Code de vérification à 6 chiffres": {
+    "fr": "Code de vérification à 6 chiffres",
+    "en": "6-digit verification code",
+    "ar": "رمز تحقق من 6 أرقام"
+  },
+  "Chiffre": {
+    "fr": "Chiffre",
+    "en": "Digit",
+    "ar": "الرقم"
+  },
+  "Vérifier le code": {
+    "fr": "Vérifier le code",
+    "en": "Verify code",
+    "ar": "تحقّق من الرمز"
+  },
+  "Vérification…": {
+    "fr": "Vérification…",
+    "en": "Verifying…",
+    "ar": "جارٍ التحقق…"
+  },
+  "Changer d’identifiant": {
+    "fr": "Changer d’identifiant",
+    "en": "Use another account",
+    "ar": "تغيير الحساب"
+  },
+  "Masquer le mot de passe": {
+    "fr": "Masquer le mot de passe",
+    "en": "Hide password",
+    "ar": "إخفاء كلمة المرور"
+  },
+  "Afficher le mot de passe": {
+    "fr": "Afficher le mot de passe",
+    "en": "Show password",
+    "ar": "إظهار كلمة المرور"
+  },
+  "Étapes de connexion": {
+    "fr": "Étapes de connexion",
+    "en": "Sign-in steps",
+    "ar": "خطوات تسجيل الدخول"
+  },
+  "Identifiants": {
+    "fr": "Identifiants",
+    "en": "Credentials",
+    "ar": "بيانات الدخول"
+  },
+  "Vérification de sécurité": {
+    "fr": "Vérification de sécurité",
+    "en": "Security check",
+    "ar": "التحقق الأمني"
+  },
+  "Authentification": {
+    "fr": "Authentification",
+    "en": "Authentication",
+    "ar": "المصادقة"
   }
 }
