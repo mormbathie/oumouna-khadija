@@ -68,6 +68,10 @@ options hostname qui entreraient en conflit avec cette URL.
 Voir la [configuration hostname de Keycloak 24](https://raw.githubusercontent.com/keycloak/keycloak/24.0.5/docs/guides/server/hostname.adoc).
 La console d'administration Keycloak n'est pas exposée par Caddy ; la gestion
 des utilisateurs se fait dans l'application avec le compte administrateur.
+Pour ouvrir la console, passer par un tunnel SSH :
+`ssh -L 8080:127.0.0.1:8080 ubuntu@<ip-du-vps>`, puis
+`http://localhost:8080/admin/` (compte `KEYCLOAK_ADMIN` du `.env` du serveur).
+`KC_HOSTNAME_ADMIN_URL` pointe la console vers cette adresse locale.
 
 La session renouvelable est configurée avec 26 heures d'inactivité et une durée
 maximale de 7 jours dans le realm Keycloak. Les nouveaux realms reçoivent ces
