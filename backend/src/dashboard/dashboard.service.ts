@@ -2,6 +2,7 @@ import { collectionPeriod, type CollectionFilter } from './collection-period';
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { Gender, StudentStatus, InvoiceStatus, AttendanceStatus } from '@prisma/client';
+import { dayKey, monthKey, netBy, regimeSplit, schoolYearMonths } from './dashboard-overview';
 
 @Injectable()
 export class DashboardService {
@@ -101,7 +102,8 @@ export class DashboardService {
     // Today attendance rate
     const totalToday = todayAttendances.length;
     const presentToday = todayAttendances.filter((a) => a.status === AttendanceStatus.PRESENT || a.status === AttendanceStatus.LATE).length;
-    const todayAttendanceRate = totalToday > 0 ? Math.round((presentToday / totalToday) * 1000) / 10 : 96.5;
+    // No roll call yet today: no rate (never an invented figure).
+    const todayAttendanceRate = totalToday > 0 ? Math.round((presentToday / totalToday) * 1000) / 10 : null;
 
     return {
       collection,
@@ -134,6 +136,49 @@ export class DashboardService {
       })),
       recentPayments,
       recentStudents,
+    };
+  }
+
+  /** Monthly trend, regime split, follow-ups and today's roll call for the home dashboard. */
+  async getOverview(now = new Date()) {
+    const year = await this.prisma.academicYear.findFirst({ where: { isCurrent: true } });
+    const start = year?.startDate ?? new Date(Date.UTC(now.getUTCFullYear() - (now.getUTCMonth() < 8 ? 1 : 0), 8, 1));
+    const end = year?.endDate ?? new Date(Date.UTC(start.getUTCFullYear() + 1, 6, 31));
+    const months = schoolYearMonths(start, end, now);
+    const monthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
+    const nextMonth = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1));
+    const days = Array.from({ length: Math.round((nextMonth.getTime() - monthStart.getTime()) / 86400000) }, (_, i) => dayKey(new Date(monthStart.getTime() + i * 86400000)));
+    const from = new Date(months[0] + '-01T00:00:00Z');
+    const today = new Date(dayKey(now) + 'T00:00:00Z');
+    const yearScope = year ? { academicYearId: year.id } : {};
+    const [payments, refunds, enrolled, balances, overdueInvoices, lateReturns, attendance] = await Promise.all([
+      this.prisma.payment.findMany({ where: { cancelledAt: null, paymentDate: { gte: from, lt: nextMonth } }, select: { amount: true, paymentDate: true } }),
+      this.prisma.refund.findMany({ where: { refundedOn: { gte: from, lt: nextMonth } }, select: { amount: true, refundedOn: true } }),
+      this.prisma.enrollment.findMany({ where: { status: 'REGISTERED', academicYear: { isCurrent: true }, student: { status: StudentStatus.ACTIVE, departure: { is: null } } },
+        select: { student: { select: { isBoarder: true } }, classroom: { select: { program: true } } } }),
+      this.prisma.invoice.groupBy({ by: ['studentId'], where: { cancelledAt: null, balance: { gt: 0 }, ...yearScope }, _sum: { balance: true }, orderBy: { _sum: { balance: 'desc' } }, take: 5 }),
+      this.prisma.invoice.count({ where: { cancelledAt: null, balance: { gt: 0 }, dueDate: { lt: today }, ...yearScope } }),
+      this.prisma.boardingLeave.count({ where: { returnedAt: null, expectedReturnAt: { lt: now } } }),
+      this.prisma.attendance.groupBy({ by: ['status'], where: { date: { gte: today, lt: new Date(today.getTime() + 86400000) } }, _count: { _all: true } }),
+    ]);
+    const students = await this.prisma.student.findMany({ where: { id: { in: balances.map(row => row.studentId) } },
+      select: { id: true, firstName: true, lastName: true, matricule: true, enrollments: { where: { academicYear: { isCurrent: true } }, take: 1, select: { classroom: { select: { name: true } } } } } });
+    const byId = new Map(students.map(student => [student.id, student]));
+    const roll = Object.fromEntries(attendance.map(row => [row.status, row._count._all])) as Record<string, number>;
+    const marked = Object.values(roll).reduce((sum, n) => sum + n, 0);
+    const present = (roll[AttendanceStatus.PRESENT] || 0) + (roll[AttendanceStatus.LATE] || 0);
+    return {
+      today: dayKey(now),
+      monthly: netBy(months, payments, refunds, monthKey).map(row => ({ month: row.key, amount: row.amount })),
+      daily: netBy(days, payments, refunds, dayKey).map(row => ({ day: row.key, amount: row.amount })),
+      regime: regimeSplit(enrolled.map(row => ({ isBoarder: row.student.isBoarder, program: row.classroom.program }))),
+      topBalances: balances.map(row => {
+        const student = byId.get(row.studentId);
+        return { studentId: row.studentId, name: student ? `${student.firstName} ${student.lastName}` : '—', matricule: student?.matricule, classroom: student?.enrollments[0]?.classroom.name || null, balance: Math.round(row._sum.balance || 0) };
+      }),
+      followUps: { overdueInvoices, lateReturns },
+      attendanceToday: { marked, present, absent: roll[AttendanceStatus.ABSENT] || 0, late: roll[AttendanceStatus.LATE] || 0, excused: roll[AttendanceStatus.EXCUSED] || 0,
+        rate: marked ? Math.round((present / marked) * 1000) / 10 : null },
     };
   }
 }

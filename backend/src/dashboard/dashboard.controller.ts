@@ -18,4 +18,11 @@ export class DashboardController {
   async getSummary(@Query('mode') mode?: string, @Query('start') start?: string, @Query('end') end?: string) {
     return this.dashboardService.getSummary({ mode, start, end });
   }
+
+  @Get('overview')
+  @Roles('ADMIN', 'DIRECTEUR', 'COMPTABLE')
+  @ApiOperation({ summary: 'Évolution mensuelle des encaissements, répartition des élèves, suivis et appel du jour' })
+  getOverview() {
+    return this.dashboardService.getOverview();
+  }
 }

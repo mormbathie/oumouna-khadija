@@ -193,6 +193,7 @@ export const preschoolApi = {
 
 export const dashboardApi = {
   getSummary: (params?: {mode?:string;start?:string;end?:string}) => api.get('/dashboard/summary', {params}).then((r) => r.data),
+  getOverview: () => api.get('/dashboard/overview').then((r) => r.data),
 };
 
 export const studentsApi = {
