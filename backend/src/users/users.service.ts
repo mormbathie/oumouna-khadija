@@ -454,6 +454,18 @@ export class UsersService {
     return { id, enabled, username: user.username };
   }
 
+  /** Ends every open session of the account: the user must sign in again on all devices. */
+  async logout(id: string, actor: ActingUser) {
+    const author = actorStamp(actor);
+    if (id === author.id) throw new ConflictException('Utilisez le bouton « Déconnexion » pour fermer votre propre session.');
+    const user = await this.request(`/users/${encodeURIComponent(id)}`);
+    const sessions = await this.request(`/users/${encodeURIComponent(id)}/sessions`).catch(() => []);
+    await this.request(`/users/${encodeURIComponent(id)}/logout`, { method: 'POST' });
+    await this.prisma.businessAudit.create({ data: { action: 'USER_SESSIONS_REVOKED', entityId: id, actorId: author.id, actorName: author.name, actorRole: author.role,
+      details: JSON.stringify({ username: user?.username, sessions: Array.isArray(sessions) ? sessions.length : null }) } });
+    return { id, username: user?.username, sessions: Array.isArray(sessions) ? sessions.length : 0 };
+  }
+
   async remove(id: string, actorId: string) {
     if (id === actorId) {
       throw new ConflictException('Vous ne pouvez pas supprimer votre propre compte.');

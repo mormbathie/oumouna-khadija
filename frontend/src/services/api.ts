@@ -48,6 +48,7 @@ export const usersApi = {
   setEnabled: (id: string, enabled: boolean) =>
     api.patch(`/users/${id}/status`, { enabled }).then((r) => r.data),
   delete: (id: string) => api.delete(`/users/${id}`).then((r) => r.data),
+  logout: (id: string) => api.post(`/users/${id}/logout`).then((r) => r.data as { username: string; sessions: number }),
   resetPassword: (id: string, password: string) => api.post(`/users/${id}/reset-password`, { password }).then((r) => r.data),
   sendActivation: (id: string) => api.post(`/users/${id}/send-activation`).then((r) => r.data),
   sendPasswordReset: (id: string) => api.post(`/users/${id}/send-password-reset`).then((r) => r.data),

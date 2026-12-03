@@ -1,6 +1,6 @@
 import { t, roleLabel } from "../i18n/index";
 import React, { useCallback, useEffect, useState } from 'react';
-import { KeyRound, Pencil, Plus, RefreshCw, ShieldCheck, ShieldOff, Trash2, UserCog, X } from 'lucide-react';
+import { KeyRound, LogOut, Pencil, Plus, RefreshCw, ShieldCheck, ShieldOff, Trash2, UserCog, X } from 'lucide-react';
 import { usersApi } from '../services/api';
 import { useAuth } from '../auth/AuthContext';
 
@@ -124,6 +124,15 @@ export const UsersPage: React.FC = () => {
     catch (err) { setError(errorMessage(err)); }
   };
 
+  const logoutUser = async (managedUser: ManagedUser) => {
+    if (!window.confirm(`Déconnecter ${managedUser.username} de tous ses appareils ?`)) return;
+    setError(''); setSuccess('');
+    try {
+      const result = await usersApi.logout(managedUser.id);
+      setSuccess(result.sessions ? `${managedUser.username} a été déconnecté (${result.sessions} session${result.sessions > 1 ? 's' : ''} fermée${result.sessions > 1 ? 's' : ''}).` : `${managedUser.username} n’avait aucune session ouverte.`);
+    } catch (err) { setError(errorMessage(err)); }
+  };
+
   const openEdit = (managedUser: ManagedUser) => {
     setEditingUser(managedUser);
     setEditForm({ email: managedUser.email, firstName: managedUser.firstName, lastName: managedUser.lastName, role: managedUser.roles.find((role) => roleOptions.some((option) => option.value === role)) || 'ENSEIGNANT' });
@@ -199,6 +208,7 @@ export const UsersPage: React.FC = () => {
                       <div className="flex justify-end gap-2">
                         <button onClick={() => openEdit(managedUser)} title={t("Edit account")} aria-label={t("Edit {0}", [managedUser.username])} className="rounded-lg border border-slate-200 p-2 text-slate-600 hover:bg-slate-100"><Pencil className="h-4 w-4" /></button>
                         <button onClick={() => void sendPasswordLink(managedUser)} title="Envoyer un lien de changement de mot de passe" aria-label={t("Reset password for {0}", [managedUser.username])} className="rounded-lg border border-slate-200 p-2 text-slate-600 hover:bg-slate-100"><KeyRound className="h-4 w-4" /></button>
+                        <button onClick={() => void logoutUser(managedUser)} disabled={isCurrentUser} title="Déconnecter de tous les appareils" aria-label={`Déconnecter ${managedUser.username}`} className="rounded-lg border border-slate-200 p-2 text-slate-600 hover:bg-slate-100 disabled:opacity-40"><LogOut className="h-4 w-4" /></button>
                         <button onClick={() => void toggleUser(managedUser)} disabled={isCurrentUser && managedUser.enabled}
                           title={managedUser.enabled ? t("Disable") : t("Enable")}
                           className="rounded-lg border border-slate-200 p-2 text-slate-600 hover:bg-slate-100 disabled:opacity-40" aria-label={`${managedUser.enabled ? t("Disable") : t("Enable")} ${managedUser.username}`}>

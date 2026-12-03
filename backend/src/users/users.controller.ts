@@ -85,6 +85,9 @@ export class UsersController {
     return this.usersService.setEnabled(id, body.enabled, actor.userId);
   }
 
+  @Post(':id/logout')
+  logout(@Param('id') id: string, @CurrentUser() actor: any) { return this.usersService.logout(id, actor); }
+
   @Delete(':id')
   remove(@Param('id') id: string, @CurrentUser() actor: any) {
     return this.usersService.remove(id, actor.userId);
