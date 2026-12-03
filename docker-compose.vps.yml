@@ -12,8 +12,6 @@ services:
       KC_HOSTNAME: !reset null
       KC_HOSTNAME_PORT: !reset null
       KC_HOSTNAME_URL: ${KEYCLOAK_PUBLIC_URL:?Set KEYCLOAK_PUBLIC_URL in the server .env}
-      # Admin console only through an SSH tunnel: ssh -L 8080:127.0.0.1:8080 (Caddy blocks /admin publicly).
-      KC_HOSTNAME_ADMIN_URL: http://localhost:${KEYCLOAK_PORT:-8080}
       KC_HOSTNAME_STRICT: "true"
       KC_HOSTNAME_STRICT_HTTPS: "true"
       KC_HOSTNAME_STRICT_BACKCHANNEL: "false"
