@@ -20,8 +20,8 @@
 }
 
 {$AUTH_HOST} {
-    # Administration is available only on the private Docker network.
-    @private path /admin /admin/* /realms/master /realms/master/* /health /health/* /metrics
+    # The admin console (/admin, master realm) is public; health and metrics stay private.
+    @private path /health /health/* /metrics
     respond @private 404
     reverse_proxy keycloak:8080
 }
