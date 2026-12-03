@@ -119,7 +119,7 @@ function Regime({ run, reloadBoarders }: Shared) {
   const toggleVisible = () => setSelected(current => { const next = new Set(current); visibleIds.forEach(id => allVisible ? next.delete(id) : next.add(id)); return next; });
   const apply = (isBoarder: boolean) => {
     if (!selected.size) return;
-    if (!window.confirm(isBoarder ? `Mettre ${selected.size} élève(s) à l’internat ?` : `Passer ${selected.size} élève(s) en externe ? Leurs lits seront libérés.`)) return;
+    if (!window.confirm(isBoarder ? `Mettre ${selected.size} élève(s) à l’internat ? L’inscription et les mensualités ouvertes passent au tarif de l’internat.` : `Passer ${selected.size} élève(s) en externe ? Leurs lits seront libérés et leurs frais ouverts recalculés selon leur classe.`)) return;
     void run(async () => {
       const result = await boardingApi.setBoarders([...selected], isBoarder);
       setSelected(new Set()); await load(); await reloadBoarders();

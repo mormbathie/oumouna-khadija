@@ -28,8 +28,21 @@ export function validateProgramAge(_program: string | null | undefined, birth: s
 }
 export const optionTariffs = { elementaryRegistration: 160000, supplies: 0, karateRegistration: 0, karateMonthly: 4000, snack: 10000, kimono: 10000, fullDayRegistration: 43000, elementaryFullDaySupplement: 0, fullDayMonthly: 12000, transport: { 1: 12000, 2: 6000, 3: 6000 } as Record<number, number> };
 export const TRANSPORT_TRIPS: Record<number, string> = { 1: 'Aller-retour', 2: 'Aller seulement', 3: 'Retour seulement' };
-export type FeeOptions = { gender?: string | null; fullDay?: boolean; supplies?: boolean; karate?: boolean; eveningClasses?: boolean; hairCare?: boolean; pharmacyKit?: boolean; transportZone?: number | null; registrationKind?: 'NEW' | 'RENEWAL' };
+export type FeeOptions = { gender?: string | null; isBoarder?: boolean | null; fullDay?: boolean; supplies?: boolean; karate?: boolean; eveningClasses?: boolean; hairCare?: boolean; pharmacyKit?: boolean; transportZone?: number | null; registrationKind?: 'NEW' | 'RENEWAL' };
 export type FeeClass = { level?: string; program?: string | null; registrationFee: number; reenrollmentFee?: number; monthlyTuition: number };
+export const BOARDING_PROGRAMS = ['DAARA_BOARDING', 'FRANCO_ARAB_BOARDING'];
+/** Programme whose price list bills every boarder, whatever their class (preschool or elementary). */
+export const BOARDER_FEE_PROGRAM = 'FRANCO_ARAB_BOARDING';
+export const boarderTariffs = { registrationFee: 160000, monthlyTuition: 91000, girlsMonthlySupplement: 3000 };
+/**
+ * A boarder ("interne") pays the boarding price list even in a preschool or day class:
+ * the class is billed as the boarding programme. Day pupils keep their class programme.
+ */
+export function billingClass(student: FeeOptions, classroom: FeeClass): FeeClass {
+  if (!student.isBoarder || BOARDING_PROGRAMS.includes(classroom.program || '')) return classroom;
+  return { ...classroom, program: BOARDER_FEE_PROGRAM, registrationFee: boarderTariffs.registrationFee, reenrollmentFee: undefined,
+    monthlyTuition: boarderTariffs.monthlyTuition + (student.gender === 'FEMALE' ? boarderTariffs.girlsMonthlySupplement : 0) };
+}
 export const elementaryClass = (classroom: FeeClass) => classroom.program === 'ELEMENTARY' || ['CI','CP','CE1','CE2','CM1','CM2'].includes(classroom.level || '');
 // ── Fee grid: the school's price list per programme, edited by the administrator ──
 // A programme with grid lines is billed from them; otherwise the class amounts below apply.
@@ -43,7 +56,8 @@ export const gridFor = (program?: string | null) => feeGrid.filter(line => line.
 const optionSelected = (student: FeeOptions, key?: string | null) => key === 'transport' ? Boolean(student.transportZone) : Boolean(key && (student as any)[key]);
 
 /** Lines billed to this pupil for one kind of fee, or null when the programme has no grid for it. */
-export function feeLines(student: FeeOptions, classroom: FeeClass, kind: FeeKind) {
+export function feeLines(student: FeeOptions, rawClassroom: FeeClass, kind: FeeKind) {
+  const classroom = billingClass(student, rawClassroom);
   const lines = gridFor(classroom.program).filter(line => line.kind === kind);
   if (!lines.length) return null;
   return lines
@@ -56,7 +70,8 @@ export function feeLines(student: FeeOptions, classroom: FeeClass, kind: FeeKind
     });
 }
 
-export function validateOptionsForClass(student: FeeOptions, classroom?: FeeClass | null) {
+export function validateOptionsForClass(student: FeeOptions, rawClassroom?: FeeClass | null) {
+  const classroom = rawClassroom ? billingClass(student, rawClassroom) : rawClassroom;
   // With a fee grid, only the options listed for the programme are billed; others are ignored.
   if (classroom && gridFor(classroom.program).length) {
     if (student.fullDay) throw new BadRequestException('L’option journée continue n’est pas proposée.');
@@ -91,13 +106,15 @@ export function feeBreakdown(student: FeeOptions, classroom: FeeClass) {
 }
 
 /** Former computation from the class amounts and fixed option prices (programmes without a grid). */
-export function legacySchoolFees(student: FeeOptions, classroom: FeeClass) {
+export function legacySchoolFees(student: FeeOptions, rawClassroom: FeeClass) {
+  const classroom = billingClass(student, rawClassroom);
+  const boarderWithoutGrid = classroom !== rawClassroom;
   const registrationBase = student.registrationKind === 'RENEWAL' ? (classroom.reenrollmentFee ?? 60000) : classroom.registrationFee;
   const transport = optionTariffs.transport[student.transportZone || 0] || 0;
   const snack = student.eveningClasses && classroom.program === 'PRESCHOOL' ? optionTariffs.snack : 0;
   const monthlyKarate = student.karate ? optionTariffs.karateMonthly : 0;
   const monthlyCanteen = student.supplies && classroom.program === 'PRESCHOOL' ? 12000 : 0;
-  const monthlyHairCare = student.hairCare ? 3000 : 0;
+  const monthlyHairCare = student.hairCare && !boarderWithoutGrid ? 3000 : 0;
   const monthlyPharmacy = student.pharmacyKit ? 2000 : 0;
   // Options are monthly services only: they never change the registration fee.
   return { registrationFee: registrationBase,
@@ -108,10 +125,12 @@ export function legacySchoolFees(student: FeeOptions, classroom: FeeClass) {
 export function registrationAdjustment(current: FeeOptions, next: FeeOptions, previousClass: FeeClass, nextClass: FeeClass,
   invoice: { amount: number; registrationOptions?: string | null }) {
   let billed: FeeOptions;
+  let billedBoarder = false;
   if (invoice.registrationOptions) {
     try {
       const parsed = JSON.parse(invoice.registrationOptions);
       billed = { ...schoolOptions(parsed), registrationKind: parsed?.registrationKind === 'RENEWAL' ? 'RENEWAL' : 'NEW' };
+      billedBoarder = parsed?.isBoarder === true;
     }
     catch { throw new BadRequestException('Référence tarifaire illisible : faites vérifier la facture.'); }
     if (!billed || typeof billed !== 'object' || Array.isArray(billed)) throw new BadRequestException('Référence tarifaire invalide.');
@@ -120,7 +139,9 @@ export function registrationAdjustment(current: FeeOptions, next: FeeOptions, pr
   }
   // The pupil's sex can decide some grid lines (e.g. hair care for girls).
   billed.gender = next.gender ?? current.gender;
-  const after = { ...billed };
+  // Invoices billed before the boarder rule carry no regime: they were billed from the class alone.
+  billed.isBoarder = billedBoarder;
+  const after = { ...billed, isBoarder: Boolean(next.isBoarder ?? current.isBoarder) };
   for (const key of ['fullDay','supplies','karate','eveningClasses','hairCare','pharmacyKit','transportZone','registrationKind'] as const) {
     if ((current[key] || false) !== (next[key] || false)) (after as any)[key] = next[key] ?? (key === 'transportZone' ? null : false);
   }
@@ -129,5 +150,5 @@ export function registrationAdjustment(current: FeeOptions, next: FeeOptions, pr
     registrationFee, registrationOptions: JSON.stringify(after) };
 }
 export function registrationSnapshot(student: FeeOptions) {
-  return JSON.stringify({ fullDay: !!student.fullDay, supplies: !!student.supplies, karate: !!student.karate, eveningClasses: !!student.eveningClasses, hairCare: !!student.hairCare, pharmacyKit: !!student.pharmacyKit, transportZone: student.transportZone ?? null, registrationKind: student.registrationKind === 'RENEWAL' ? 'RENEWAL' : 'NEW' });
+  return JSON.stringify({ fullDay: !!student.fullDay, supplies: !!student.supplies, karate: !!student.karate, eveningClasses: !!student.eveningClasses, hairCare: !!student.hairCare, pharmacyKit: !!student.pharmacyKit, transportZone: student.transportZone ?? null, isBoarder: !!student.isBoarder, registrationKind: student.registrationKind === 'RENEWAL' ? 'RENEWAL' : 'NEW' });
 }

@@ -2,8 +2,10 @@ import { BadRequestException, ConflictException, Injectable, NotFoundException }
 import { Gender, Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { ActingUser, actorStamp } from '../audit/actor';
+import { syncOpenTuition } from '../finances/tuition-sync';
+import { syncRegistrationInvoice } from '../finances/registration-sync';
 
-export const BOARDING_PROGRAMS = ['DAARA_BOARDING', 'FRANCO_ARAB_BOARDING'];
+export { BOARDING_PROGRAMS } from '../school/school-options';
 export const ROLL_CALL_STATUSES = ['PRESENT', 'ABSENT', 'ON_LEAVE', 'SICK'] as const;
 export const LEAVE_KINDS = ['WEEKEND', 'HOLIDAY', 'MEDICAL', 'FAMILY', 'OTHER'] as const;
 
@@ -107,19 +109,32 @@ export class BoardingService {
     return this.prisma.$transaction(async tx => {
       const students = await tx.student.findMany({
         where: { id: { in: ids }, status: 'ACTIVE', departure: { is: null }, ...(isBoarder ? { enrollments: { some: { status: 'REGISTERED', academicYear: { isCurrent: true } } } } : {}) },
-        select: { id: true, isBoarder: true },
+        include: { enrollments: { where: { academicYear: { isCurrent: true } }, take: 1, include: { classroom: true } } },
       });
       if (students.length !== ids.length) throw new BadRequestException(isBoarder
         ? 'Un ou plusieurs élèves sont introuvables, partis ou non inscrits cette année. Actualisez la liste.'
         : 'Un ou plusieurs élèves sont introuvables ou partis. Actualisez la liste.');
       const changed = students.filter(student => student.isBoarder !== isBoarder).map(student => student.id);
+      const kept: string[] = []; let repriced = 0;
       if (changed.length) {
         await tx.student.updateMany({ where: { id: { in: changed } }, data: { isBoarder, updatedById: author.id, updatedByName: author.name } });
         if (!isBoarder) await tx.boardingBed.updateMany({ where: { studentId: { in: changed } }, data: { studentId: null, assignedAt: null } });
         await tx.businessAudit.createMany({ data: changed.map(entityId => ({ action: 'STUDENT_BOARDING_CHANGED', entityId, actorId: author.id, actorName: author.name, actorRole: author.role,
           details: JSON.stringify({ isBoarder }) })) });
+        // A boarder pays the boarding price list whatever the class: reprice registration and open months.
+        for (const student of students.filter(row => changed.includes(row.id))) {
+          const enrollment = student.enrollments[0];
+          if (!enrollment) continue;
+          const current = { ...student, registrationKind: enrollment.registrationKind === 'RENEWAL' ? 'RENEWAL' as const : 'NEW' as const };
+          const next = { ...current, isBoarder };
+          const registration = await syncRegistrationInvoice(tx, { studentId: student.id, academicYearId: enrollment.academicYearId, current, next, previousClass: enrollment.classroom, classroom: enrollment.classroom, strict: false });
+          const monthly = await syncOpenTuition(tx, { studentId: student.id, academicYearId: enrollment.academicYearId, profile: next, classroom: enrollment.classroom, actor: author,
+            reason: isBoarder ? 'Mensualité recalculée : élève passé à l’internat.' : 'Mensualité recalculée : élève passé en externe.' });
+          kept.push(...registration.kept, ...monthly.kept);
+          repriced += (registration.changed ? 1 : 0) + monthly.changes.length;
+        }
       }
-      return { selectedCount: ids.length, updatedCount: changed.length, isBoarder };
+      return { selectedCount: ids.length, updatedCount: changed.length, isBoarder, repricedInvoices: repriced, keptInvoices: kept };
     });
   }
 

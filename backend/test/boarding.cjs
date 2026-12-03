@@ -10,7 +10,7 @@ const actor = { userId: 'qa-boarding', username: 'qa-surveillant', roles: ['SURV
   const db = new PrismaClient();
   const service = new BoardingService(db);
   const tag = 'QA-INT-' + randomUUID().slice(0, 8);
-  const ids = { students: [], classes: [], rooms: [], years: [] };
+  const ids = { students: [], classes: [], rooms: [], years: [], invoices: [] };
   try {
     const year = await db.academicYear.findFirst({ where: { isCurrent: true } }) || await db.academicYear.create({ data: { name: tag, startDate: new Date('2026-09-01'), endDate: new Date('2027-07-31') } });
     if (year.name === tag) ids.years.push(year.id);
@@ -57,13 +57,28 @@ const actor = { userId: 'qa-boarding', username: 'qa-surveillant', roles: ['SURV
 
     // Bulk regime change: a group joins the boarding house; leaving it frees the bed.
     const director = { userId: 'qa-dir', username: 'qa-direction', roles: ['DIRECTEUR'] };
-    assert.deepEqual(await service.setBoarders({ studentIds: [external.id, boy.id], isBoarder: true }, director), { selectedCount: 2, updatedCount: 1, isBoarder: true });
+    assert.deepEqual(await service.setBoarders({ studentIds: [external.id, boy.id], isBoarder: true }, director), { selectedCount: 2, updatedCount: 1, isBoarder: true, repricedInvoices: 0, keptInvoices: [] });
     assert.ok((await service.boarders(tag)).some(row => row.id === external.id));
     await service.setBoarders({ studentIds: [boy.id], isBoarder: false }, director);
     assert.equal(await db.boardingBed.count({ where: { studentId: boy.id } }), 0, 'a day pupil loses his bed');
     await assert.rejects(service.setBoarders({ studentIds: [boy.id, 'missing'], isBoarder: true }, director), /introuvables/);
     await service.setBoarders({ studentIds: [boy.id], isBoarder: true }, director);
     await service.assignBed(bed2.id, { studentId: boy.id });
+
+    // A preschool pupil who becomes a boarder pays the boarding price list (160 000 / 91 000, 94 000 for a girl).
+    const little = await pupil('Petite', 'FEMALE', dayClass.id, false);
+    ids.students.push(little.id);
+    const month = new Date().toISOString().slice(0, 7);
+    const invoice = (type, amount, extra = {}) => db.invoice.create({ data: { invoiceNumber: `${tag}-${type}`, studentId: little.id, academicYearId: year.id, title: type, type, amount, balance: amount, dueDate: new Date(), ...extra } });
+    const registration = await invoice('REGISTRATION', dayClass.registrationFee, { registrationOptions: JSON.stringify({ registrationKind: 'NEW', isBoarder: false }) });
+    const tuition = await invoice('TUITION', dayClass.monthlyTuition, { billingMonth: month });
+    ids.invoices.push(registration.id, tuition.id);
+    assert.deepEqual(await service.setBoarders({ studentIds: [little.id], isBoarder: true }, director), { selectedCount: 1, updatedCount: 1, isBoarder: true, repricedInvoices: 2, keptInvoices: [] });
+    assert.equal((await db.invoice.findUnique({ where: { id: registration.id } })).amount, 160000, 'boarding registration');
+    assert.equal((await db.invoice.findUnique({ where: { id: tuition.id } })).amount, 94000, 'boarding monthly tuition for a girl');
+    await service.setBoarders({ studentIds: [little.id], isBoarder: false }, director);
+    assert.equal((await db.invoice.findUnique({ where: { id: registration.id } })).amount, dayClass.registrationFee, 'back to the preschool price list');
+    assert.equal((await db.invoice.findUnique({ where: { id: tuition.id } })).amount, dayClass.monthlyTuition);
 
     await service.createHealth({ studentId: boy.id, reason: 'Fièvre', care: 'Paracétamol', parentNotified: true }, actor);
     await service.createVisit({ studentId: boy.id, visitorName: 'Oncle' }, actor);
@@ -72,6 +87,7 @@ const actor = { userId: 'qa-boarding', username: 'qa-surveillant', roles: ['SURV
     console.log('PASS: boarders, beds, leaves, evening roll call, visits, health and pocket money behave safely');
   } finally {
     await db.businessAudit.deleteMany({ where: { action: 'STUDENT_BOARDING_CHANGED', entityId: { in: ids.students } } });
+    await db.businessAudit.deleteMany({ where: { action: 'TUITION_OPTIONS_ADJUSTED', entityId: { in: ids.invoices } } });
     await db.boardingRoom.deleteMany({ where: { id: { in: ids.rooms } } });
     await db.student.deleteMany({ where: { id: { in: ids.students } } });
     await db.classroom.deleteMany({ where: { id: { in: ids.classes } } });

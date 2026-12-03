@@ -1,5 +1,6 @@
 import { findOrCreateParent } from '../parents/parent-identity';
 import { syncOpenTuition } from '../finances/tuition-sync';
+import { syncRegistrationInvoice } from '../finances/registration-sync';
 import { feeBreakdown, schoolFees, schoolOptions, validatePersonalOptions, validateProgramAge, validateOptionsForClass, registrationAdjustment, registrationSnapshot } from '../school/school-options';
 import { Injectable, NotFoundException, BadRequestException, ConflictException, ForbiddenException } from '@nestjs/common';
 import { DocumentsService } from '../documents/documents.service';
@@ -428,7 +429,8 @@ export class StudentsService {
     validateOptionsForClass(options, classroom);
     const requestedKind = data.registrationKind === 'RENEWAL' ? 'RENEWAL' : 'NEW';
     const gender = ['MALE', 'FEMALE'].includes(data.gender) ? data.gender : undefined;
-    const fees = feeBreakdown({ ...options, gender, registrationKind: requestedKind }, classroom);
+    const requestedBoarder = typeof data.isBoarder === 'boolean' ? data.isBoarder : undefined;
+    const fees = feeBreakdown({ ...options, gender, isBoarder: requestedBoarder ?? false, registrationKind: requestedKind }, classroom);
     if (!data.studentId) return fees;
     const current = await this.prisma.student.findUnique({ where: { id: data.studentId }, include: {
       enrollments: { where: { academicYear: { isCurrent: true } }, take: 1, include: { classroom: true } },
@@ -439,9 +441,9 @@ export class StudentsService {
     if (invoices.length > 1) throw new BadRequestException('Plusieurs factures d’inscription existent : faites vérifier le dossier.');
     const invoice = invoices[0];
     const registrationKind = data.registrationKind === 'RENEWAL' ? 'RENEWAL' : enrollment?.registrationKind === 'RENEWAL' ? 'RENEWAL' : 'NEW';
-    const currentFees = feeBreakdown({ ...options, gender: gender ?? current.gender, registrationKind }, classroom);
+    const currentFees = feeBreakdown({ ...options, gender: gender ?? current.gender, isBoarder: requestedBoarder ?? current.isBoarder, registrationKind }, classroom);
     const currentProfile = { ...current, registrationKind: enrollment?.registrationKind === 'RENEWAL' ? 'RENEWAL' as const : 'NEW' as const };
-    const adjustment = enrollment && invoice ? registrationAdjustment(currentProfile, { ...currentProfile, ...options, registrationKind }, enrollment.classroom, classroom, invoice) : null;
+    const adjustment = enrollment && invoice ? registrationAdjustment(currentProfile, { ...currentProfile, ...options, isBoarder: requestedBoarder ?? current.isBoarder, registrationKind }, enrollment.classroom, classroom, invoice) : null;
     const projectedAmount = adjustment ? adjustment.registrationFee - Number(invoice?.discountAmount || 0) : null;
     return { ...currentFees, projectedAmount, paidAmount: invoice?.paidAmount ?? null,
       projectedBalance: projectedAmount === null ? null : Math.max(0, projectedAmount - (invoice?.paidAmount || 0)) };
@@ -621,24 +623,10 @@ export class StudentsService {
         const currentProfile = { ...current, registrationKind: enrollment?.registrationKind === 'RENEWAL' ? 'RENEWAL' as const : 'NEW' as const };
         const next = { ...currentProfile, ...studentData, registrationKind };
         validatePersonalOptions(next);
-        const billingChanged = Boolean(data.classroomId) || data.registrationKind !== undefined || ['eveningClasses','hairCare','pharmacyKit'].some(key => data[key] !== undefined && (current[key] || false) !== (next[key] || false));
+        const billingChanged = Boolean(data.classroomId) || data.registrationKind !== undefined || ['eveningClasses','hairCare','pharmacyKit','isBoarder'].some(key => data[key] !== undefined && (current[key] || false) !== (next[key] || false));
         if (billingChanged) validateOptionsForClass(next, classroom);
         if (billingChanged && enrollment && classroom) {
-          // Lock invoices before reading their paid amounts: simultaneous cash receipts remain safe.
-          await tx.$queryRaw(Prisma.sql`SELECT id FROM "Invoice" WHERE "studentId" = ${id} AND "academicYearId" = ${enrollment.academicYearId} AND type = 'REGISTRATION' FOR UPDATE`);
-          const invoices = await tx.invoice.findMany({ where: { studentId: id, academicYearId: enrollment.academicYearId, type: InvoiceType.REGISTRATION, cancelledAt: null } });
-          if (invoices.length > 1) throw new BadRequestException('Plusieurs factures d’inscription existent : faites vérifier le dossier avant de changer les options.');
-          const invoice = invoices[0];
-          if (invoice) {
-            const adjustment = registrationAdjustment(currentProfile, next, enrollment.classroom, classroom, invoice);
-            const discountAmount = Number(invoice.discountAmount || 0);
-            const grossAmount = adjustment.registrationFee;
-            const amount = grossAmount - discountAmount;
-            if (amount < invoice.paidAmount || amount < 0) throw new BadRequestException('La modification ferait passer le montant dû sous les paiements encaissés. Une régularisation comptable est nécessaire.');
-            const balance = amount - invoice.paidAmount;
-            await tx.invoice.update({ where: { id: invoice.id }, data: { grossAmount, amount, balance, registrationOptions: adjustment.registrationOptions,
-              status: balance === 0 ? InvoiceStatus.PAID : invoice.paidAmount > 0 ? InvoiceStatus.PARTIAL : InvoiceStatus.UNPAID } });
-          }
+          await syncRegistrationInvoice(tx, { studentId: id, academicYearId: enrollment.academicYearId, current: currentProfile, next, previousClass: enrollment.classroom, classroom, strict: true });
         }
         if (data.parentData) {
           const parentData: any = {};
@@ -685,12 +673,12 @@ export class StudentsService {
             create: { studentId: id, classroomId: classroom.id, academicYearId: classroom.academicYearId, registrationKind, status: 'REGISTERED', registeredById: author.id, registeredByName: author.name, registeredByRole: author.role } });
         }
         // Monthly options (transport, canteen, snack…) or a class change also reprice the open monthly invoices.
-        const monthlyKeys = ['transportZone', 'supplies', 'eveningClasses', 'hairCare', 'pharmacyKit', 'karate', 'gender'] as const;
+        const monthlyKeys = ['transportZone', 'supplies', 'eveningClasses', 'hairCare', 'pharmacyKit', 'karate', 'gender', 'isBoarder'] as const;
         const monthlyChanged = (Boolean(data.classroomId) && data.classroomId !== enrollment?.classroomId)
           || monthlyKeys.some(key => data[key] !== undefined && ((current as any)[key] || null) !== ((next as any)[key] || null));
         if (monthlyChanged && classroom) {
           await syncOpenTuition(tx, { studentId: id, academicYearId: classroom.academicYearId, profile: next, classroom, actor: author,
-            reason: 'Mensualité recalculée après modification des options ou de la classe de l’élève.' });
+            reason: 'Mensualité recalculée après modification des options, du régime ou de la classe de l’élève.' });
         }
         await tx.businessAudit.create({ data: {
           action: 'STUDENT_UPDATED', entityId: id,
