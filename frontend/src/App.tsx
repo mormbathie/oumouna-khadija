@@ -52,7 +52,7 @@ const RequireAuth: React.FC<{ children: React.ReactNode }> = ({ children }) => {
 const RequireRoles: React.FC<{ roles: string[]; children: React.ReactNode }> = ({ roles, children }) => {
   const { hasRole } = useAuth();
   if (hasRole(roles)) return <>{children}</>;
-  return <Navigate to={hasRole(['PARENT']) ? '/parent-portal' : hasRole(['SURVEILLANT_INTERNAT']) ? '/boarding' : hasRole(['ASSOCIATION_PARENTS']) ? '/ape' : hasRole(['ENSEIGNANT']) ? '/students' : '/'} replace />;
+  return <Navigate to={hasRole(['PARENT']) ? '/parent-portal' : hasRole(['SURVEILLANT_INTERNAT']) ? '/boarding' : hasRole(['ASSOCIATION_PARENTS']) ? '/ape' : hasRole(['ENSEIGNANT']) ? '/students' : hasRole(['OUSTAZ']) ? '/quran-memorization' : '/'} replace />;
 };
 
 // Shown when the administrator switched the module off (direct link, bookmark).
@@ -64,7 +64,7 @@ const RequireFeature: React.FC<{ feature: string; children: React.ReactNode }> =
 
 const HomeByRole: React.FC = () => {
   const { hasRole } = useAuth();
-  const destination = hasRole(['SURVEILLANT_INTERNAT']) ? '/boarding' : hasRole(['ASSOCIATION_PARENTS']) && !hasRole(['ADMIN', 'DIRECTEUR', 'COMPTABLE']) ? '/ape' : hasRole(['CONTROLEUR_PRESENCE']) ? '/attendance/scan' : hasRole(['PARENT']) ? '/parent-portal' : hasRole(['ENSEIGNANT']) ? '/students' : '/';
+  const destination = hasRole(['SURVEILLANT_INTERNAT']) ? '/boarding' : hasRole(['ASSOCIATION_PARENTS']) && !hasRole(['ADMIN', 'DIRECTEUR', 'COMPTABLE']) ? '/ape' : hasRole(['CONTROLEUR_PRESENCE']) ? '/attendance/scan' : hasRole(['OUSTAZ']) && !hasRole(['ADMIN', 'DIRECTEUR', 'COMPTABLE', 'ENSEIGNANT']) ? '/quran-memorization' : hasRole(['PARENT']) ? '/parent-portal' : hasRole(['ENSEIGNANT']) ? '/students' : '/';
   return <Navigate to={destination} replace />;
 };
 
@@ -78,10 +78,10 @@ export const App: React.FC = () => (
           <Route index element={<RequireRoles roles={['ADMIN', 'DIRECTEUR', 'COMPTABLE']}><DashboardPage /></RequireRoles>} />
           <Route path="students" element={<RequireRoles roles={['ADMIN', 'DIRECTEUR', 'COMPTABLE', 'ENSEIGNANT', 'PARENT']}><StudentsPage /></RequireRoles>} />
           <Route path="class-lists" element={<RequireFeature feature="classLists"><RequireRoles roles={['ADMIN', 'DIRECTEUR', 'COMPTABLE', 'ENSEIGNANT']}><ClassListsPage /></RequireRoles></RequireFeature>} />
-          <Route path="quran-memorization" element={<RequireFeature feature="quranMemorization"><RequireRoles roles={['ADMIN', 'DIRECTEUR', 'ENSEIGNANT']}><QuranMemorizationPage /></RequireRoles></RequireFeature>} />
-          <Route path="quran" element={<RequireFeature feature="quranReader"><RequireRoles roles={['ADMIN', 'DIRECTEUR', 'COMPTABLE', 'ENSEIGNANT', 'CONTROLEUR_PRESENCE', 'SURVEILLANT_INTERNAT', 'ASSOCIATION_PARENTS', 'PARENT']}><Suspense fallback={<div className="p-8 text-sm text-slate-500">Chargement du Coran…</div>}><QuranPage /></Suspense></RequireRoles></RequireFeature>} />
-          <Route path="islamic-life" element={<RequireFeature feature="islamicLife"><RequireRoles roles={['ADMIN', 'DIRECTEUR', 'COMPTABLE', 'ENSEIGNANT', 'CONTROLEUR_PRESENCE', 'SURVEILLANT_INTERNAT', 'ASSOCIATION_PARENTS', 'PARENT']}><IslamicLifePage /></RequireRoles></RequireFeature>} />
-          <Route path="quran-circles" element={<RequireFeature feature="quranCircles"><RequireRoles roles={['ADMIN', 'DIRECTEUR']}><QuranCirclesPage /></RequireRoles></RequireFeature>} />
+          <Route path="quran-memorization" element={<RequireFeature feature="quranMemorization"><RequireRoles roles={['ADMIN', 'DIRECTEUR', 'ENSEIGNANT', 'OUSTAZ']}><QuranMemorizationPage /></RequireRoles></RequireFeature>} />
+          <Route path="quran" element={<RequireFeature feature="quranReader"><RequireRoles roles={['ADMIN', 'DIRECTEUR', 'COMPTABLE', 'ENSEIGNANT', 'CONTROLEUR_PRESENCE', 'SURVEILLANT_INTERNAT', 'OUSTAZ', 'ASSOCIATION_PARENTS', 'PARENT']}><Suspense fallback={<div className="p-8 text-sm text-slate-500">Chargement du Coran…</div>}><QuranPage /></Suspense></RequireRoles></RequireFeature>} />
+          <Route path="islamic-life" element={<RequireFeature feature="islamicLife"><RequireRoles roles={['ADMIN', 'DIRECTEUR', 'COMPTABLE', 'ENSEIGNANT', 'CONTROLEUR_PRESENCE', 'SURVEILLANT_INTERNAT', 'OUSTAZ', 'ASSOCIATION_PARENTS', 'PARENT']}><IslamicLifePage /></RequireRoles></RequireFeature>} />
+          <Route path="quran-circles" element={<RequireFeature feature="quranCircles"><RequireRoles roles={['ADMIN', 'DIRECTEUR', 'OUSTAZ']}><QuranCirclesPage /></RequireRoles></RequireFeature>} />
           <Route path="notifications" element={<RequireFeature feature="whatsapp"><RequireRoles roles={['ADMIN', 'DIRECTEUR', 'COMPTABLE']}><NotificationsPage /></RequireRoles></RequireFeature>} />
           <Route path="boarding" element={<RequireFeature feature="boarding"><RequireRoles roles={['ADMIN', 'DIRECTEUR', 'SURVEILLANT_INTERNAT']}><BoardingPage /></RequireRoles></RequireFeature>} />
           <Route path="parent-portal" element={<RequireFeature feature="parentPortal"><RequireRoles roles={['PARENT']}><ParentPortalPage /></RequireRoles></RequireFeature>} />

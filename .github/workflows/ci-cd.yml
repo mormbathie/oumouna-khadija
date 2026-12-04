@@ -86,6 +86,7 @@ jobs:
           node test/monthly-billing.cjs
           node test/tuition-options.cjs
           node test/roles-and-teachers.cjs
+          node test/oustaz-halkhas.cjs
           node test/family-billing.cjs
           node test/cashbook.cjs
           node test/ape.cjs

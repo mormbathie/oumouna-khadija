@@ -1,19 +1,25 @@
 import { useEffect, useMemo, useState } from 'react';
 import { CheckSquare2, Search, UsersRound } from 'lucide-react';
-import { classesApi, studentsApi } from '../services/api';
-import { quranCircles } from '../config/quranCircles';
+import { classesApi, quranMemorizationApi, studentsApi } from '../services/api';
+import { quranCircles as allCircles } from '../config/quranCircles';
+import { useAuth } from '../auth/AuthContext';
 
 const inputClass = 'w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500';
 const UNASSIGNED = '__UNASSIGNED__';
 
 export function QuranCirclesPage() {
+  const { hasRole } = useAuth();
+  // An oustaz manages only the halkhas assigned to him; the direction manages them all.
+  const oustaz = hasRole(['OUSTAZ']) && !hasRole(['ADMIN', 'DIRECTEUR']);
+  const [mine, setMine] = useState<string[] | null>(null);
+  const quranCircles: readonly string[] = oustaz ? (mine || []) : allCircles;
   const [students, setStudents] = useState<any[]>([]);
   const [classes, setClasses] = useState<any[]>([]);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [search, setSearch] = useState('');
   const [classId, setClassId] = useState('');
   const [circleFilter, setCircleFilter] = useState('');
-  const [targetCircle, setTargetCircle] = useState<string>(quranCircles[0]);
+  const [targetCircle, setTargetCircle] = useState<string>(oustaz ? UNASSIGNED : allCircles[0]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -23,9 +29,19 @@ export function QuranCirclesPage() {
     setLoading(true);
     setError('');
     try {
-      const [studentRows, classRows] = await Promise.all([studentsApi.getAll(), classesApi.getAll()]);
-      setStudents(studentRows);
-      setClasses(classRows);
+      if (oustaz) {
+        const [studentRows, own] = await Promise.all([studentsApi.getAll(), quranMemorizationApi.myCircles()]);
+        setStudents(studentRows); setMine(own.circles || []);
+        if (own.circles?.length) setTargetCircle(current => current === UNASSIGNED || !own.circles!.includes(current) ? own.circles![0] : current);
+        // The classes of his pupils, from their records (the class list is for the administration).
+        const byId = new Map<string, any>();
+        studentRows.forEach((student: any) => { const classroom = student.enrollments?.[0]?.classroom; if (classroom) byId.set(classroom.id, classroom); });
+        setClasses([...byId.values()].sort((a, b) => String(a.name).localeCompare(String(b.name), 'fr')));
+      } else {
+        const [studentRows, classRows] = await Promise.all([studentsApi.getAll(), classesApi.getAll()]);
+        setStudents(studentRows);
+        setClasses(classRows);
+      }
     } catch (requestError: any) {
       setError(requestError.response?.data?.message || 'Impossible de charger les élèves.');
     } finally {
@@ -90,7 +106,8 @@ export function QuranCirclesPage() {
   return <div className="mx-auto max-w-7xl space-y-6">
     <div>
       <h2 className="text-xl font-bold text-slate-800">Halkhas coraniques</h2>
-      <p className="mt-1 text-sm text-slate-500">Affectez plusieurs élèves à un groupe coranique, indépendamment de leur classe scolaire.</p>
+      <p className="mt-1 text-sm text-slate-500">{oustaz ? 'Vos halkhas : ajoutez-y des élèves non affectés ou retirez-en.' : 'Affectez plusieurs élèves à un groupe coranique, indépendamment de leur classe scolaire.'}</p>
+      {oustaz && mine && !mine.length && <p role="alert" className="mt-2 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">Aucune halkha ne vous est encore attribuée : demandez à la direction de vous en attribuer une (page Utilisateurs).</p>}
     </div>
 
     {error && <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800">{error}</p>}

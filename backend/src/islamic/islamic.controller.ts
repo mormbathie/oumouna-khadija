@@ -9,7 +9,7 @@ import { IslamicService } from './islamic.service';
 import { QuranMemorizationService } from './quran-memorization.service';
 import { QuranService } from './quran.service';
 
-const STAFF = ['ADMIN', 'DIRECTEUR', 'COMPTABLE', 'ENSEIGNANT', 'CONTROLEUR_PRESENCE', 'SURVEILLANT_INTERNAT', 'ASSOCIATION_PARENTS'];
+const STAFF = ['ADMIN', 'DIRECTEUR', 'COMPTABLE', 'ENSEIGNANT', 'CONTROLEUR_PRESENCE', 'SURVEILLANT_INTERNAT', 'OUSTAZ', 'ASSOCIATION_PARENTS'];
 
 @ApiTags('Vie islamique')
 @Controller('islamic')
@@ -52,19 +52,29 @@ export class QuranMemorizationController {
   constructor(private readonly memorization: QuranMemorizationService) {}
 
   @Get()
-  @Roles('ADMIN', 'DIRECTEUR', 'ENSEIGNANT')
-  @ApiOperation({ summary: 'Progression des élèves (filtrable par classe ou halkha)' })
-  overview(@Query('classroomId') classroomId?: string, @Query('quranCircle') quranCircle?: string) {
-    return this.memorization.overview({ classroomId, quranCircle });
+  @Roles('ADMIN', 'DIRECTEUR', 'ENSEIGNANT', 'OUSTAZ')
+  @ApiOperation({ summary: 'Progression des élèves (filtrable par classe ou halkha) ; un oustaz ne voit que ses halkhas' })
+  overview(@Query('classroomId') classroomId: string | undefined, @Query('quranCircle') quranCircle: string | undefined, @CurrentUser() user: any) {
+    return this.memorization.overview({ classroomId, quranCircle }, user);
   }
 
+  @Get('my-circles')
+  @Roles('ADMIN', 'DIRECTEUR', 'ENSEIGNANT', 'OUSTAZ')
+  @ApiOperation({ summary: 'Halkhas de l’oustaz connecté (null : toutes)' })
+  async myCircles(@CurrentUser() user: any) { return { circles: await this.memorization.circlesOf(user) }; }
+
+  @Put('students/:id/level')
+  @Roles('ADMIN', 'DIRECTEUR', 'OUSTAZ')
+  @ApiOperation({ summary: 'Niveau du Coran (étape de mémorisation) d’un élève' })
+  setLevel(@Param('id') id: string, @Body() body: any, @CurrentUser() actor: any) { return this.memorization.setLevel(id, body, actor); }
+
   @Get('students/:id')
-  @Roles('ADMIN', 'DIRECTEUR', 'ENSEIGNANT', 'PARENT')
+  @Roles('ADMIN', 'DIRECTEUR', 'ENSEIGNANT', 'OUSTAZ', 'PARENT')
   @ApiOperation({ summary: 'Fiche de mémorisation d’un élève' })
   student(@Param('id') id: string, @CurrentUser() user: any) { return this.memorization.student(id, user); }
 
   @Put('students/:id/surahs/:surah')
-  @Roles('ADMIN', 'DIRECTEUR', 'ENSEIGNANT')
+  @Roles('ADMIN', 'DIRECTEUR', 'ENSEIGNANT', 'OUSTAZ')
   @ApiOperation({ summary: 'Enregistrer le statut d’une sourate pour un élève (statut vide = effacer)' })
   setSurah(@Param('id') id: string, @Param('surah') surah: string, @Body() body: any, @CurrentUser() actor: any) {
     return this.memorization.setSurah(id, surah, body, actor);

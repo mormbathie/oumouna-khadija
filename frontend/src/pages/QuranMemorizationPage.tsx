@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { BookOpenText, Printer, Search, X } from 'lucide-react';
 import { classesApi, quranMemorizationApi } from '../services/api';
-import { quranCircles } from '../config/quranCircles';
+import { quranCircles as allCircles } from '../config/quranCircles';
+import { useAuth } from '../auth/AuthContext';
 import { SURAHS } from '../config/quranSurahs';
 import { escapeHtml, printSchoolDocument } from '../utils/schoolDocuments';
 
@@ -40,7 +41,9 @@ export function printMemorizationSheet(sheet: any) {
   printSchoolDocument('Fiche de mémorisation du Coran', `<h3>${escapeHtml(student.firstName)} ${escapeHtml(student.lastName)}</h3><p>Matricule : ${escapeHtml(student.matricule)} · Classe : ${escapeHtml(student.classroom?.name || '—')}${student.quranCircle ? ` · Halkha : <span dir="rtl">${escapeHtml(student.quranCircle)}</span>` : ''}</p><p><b>${summary.memorized}</b> sourate(s) mémorisée(s) (${summary.ayahsMemorized} versets) · Juz’ Amma : ${summary.juzAmma}/${summary.juzAmmaTotal} · En cours : ${summary.learning} · À revoir : ${summary.review}</p>${rows ? `<table><thead><tr><th>N°</th><th>Sourate</th><th>السورة</th><th>Versets</th><th>Statut</th><th>Appréciation</th><th>Récitée le</th><th>Observation</th></tr></thead><tbody>${rows}</tbody></table>` : '<p>Aucune sourate enregistrée pour le moment.</p>'}<div class="signatures"><span>L’enseignant coranique</span><span>La direction</span><span>Le parent</span></div>`);
 }
 
-function StudentSheet({ studentId, onClose, onSaved }: { studentId: string; onClose: () => void; onSaved: () => void }) {
+function StudentSheet({ studentId, onClose, onSaved, canEditLevel }: { studentId: string; onClose: () => void; onSaved: () => void; canEditLevel: boolean }) {
+  const [level, setLevel] = useState<string | null>(null);
+  const [levelSaving, setLevelSaving] = useState(false);
   const [sheet, setSheet] = useState<any>(null);
   const [scope, setScope] = useState<'juz' | 'all'>('juz');
   const [selected, setSelected] = useState<number | null>(null);
@@ -97,6 +100,18 @@ function StudentSheet({ studentId, onClose, onSaved }: { studentId: string; onCl
         </div>
       </header>
 
+      {sheet && <div className="flex flex-wrap items-end gap-2 border-b border-[#e8e0cb] px-5 py-3">
+        <label className="min-w-0 flex-1 text-xs font-medium text-stone-600">Niveau / étape de mémorisation
+          {canEditLevel ? <input value={level ?? sheet.student.quranLevel ?? ''} onChange={event => setLevel(event.target.value)} maxLength={400} placeholder="Ex. : Juz’ Amma terminé, en cours de Sourate Al-Mulk" className="mt-1 w-full rounded-lg border border-[#e8e0cb] bg-white px-3 py-2 text-sm" />
+            : <p className="mt-1 text-sm font-semibold text-[#30331f]">{sheet.student.quranLevel || 'Non renseigné'}</p>}</label>
+        {canEditLevel && level !== null && level !== (sheet.student.quranLevel ?? '') && <button type="button" disabled={levelSaving} onClick={async () => {
+          setLevelSaving(true); setError('');
+          try { setSheet(await quranMemorizationApi.setLevel(studentId, level)); setLevel(null); onSaved(); }
+          catch (requestError: any) { setError(requestError?.response?.data?.message || 'Enregistrement impossible.'); }
+          finally { setLevelSaving(false); }
+        }} className="rounded-lg bg-[#8a6a14] px-3 py-2 text-sm font-semibold text-white disabled:opacity-50">{levelSaving ? 'Enregistrement…' : 'Enregistrer le niveau'}</button>}
+      </div>}
+
       {selectedSurah && <div className="border-b border-[#e8e0cb] bg-[#f7f3e8] p-4">
         <div className="mb-3 flex items-baseline justify-between gap-2"><p className="font-semibold text-stone-900">{selectedSurah[0]}. {selectedSurah[2]} <span className="text-xs font-normal text-stone-500">· {selectedSurah[3]} versets</span></p><span className="text-xl text-[#30331f]" dir="rtl" lang="ar" style={arabicFont}>{selectedSurah[1]}</span></div>
         <div className="grid gap-3 sm:grid-cols-3">
@@ -136,6 +151,12 @@ function StudentSheet({ studentId, onClose, onSaved }: { studentId: string; onCl
 }
 
 export function QuranMemorizationPage() {
+  const { hasRole } = useAuth();
+  // An oustaz follows the pupils of his halkhas only.
+  const oustaz = hasRole(['OUSTAZ']) && !hasRole(['ADMIN', 'DIRECTEUR', 'ENSEIGNANT']);
+  const canEditLevel = hasRole(['ADMIN', 'DIRECTEUR', 'OUSTAZ']);
+  const [mine, setMine] = useState<string[] | null>(null);
+  const quranCircles: readonly string[] = oustaz ? (mine || []) : allCircles;
   const [data, setData] = useState<any>(null);
   const [classes, setClasses] = useState<any[]>([]);
   const [classroomId, setClassroomId] = useState('');
@@ -145,7 +166,17 @@ export function QuranMemorizationPage() {
   const [error, setError] = useState('');
 
   const load = () => quranMemorizationApi.overview({ classroomId: classroomId || undefined, quranCircle: circle || undefined }).then(setData).catch(() => setError('Impossible de charger la progression.'));
-  useEffect(() => { classesApi.getAll().then(setClasses).catch(() => setClasses([])); }, []);
+  useEffect(() => {
+    if (oustaz) { quranMemorizationApi.myCircles().then(result => setMine(result.circles || [])).catch(() => setMine([])); return; }
+    classesApi.getAll().then(setClasses).catch(() => setClasses([]));
+  }, [oustaz]);
+  // For an oustaz, the classes of his pupils (the class list is for the administration).
+  useEffect(() => {
+    if (!oustaz || !data) return;
+    const byId = new Map<string, any>();
+    (data.students || []).forEach((student: any) => { if (student.classroom) byId.set(student.classroom.id, student.classroom); });
+    setClasses(current => current.length ? current : [...byId.values()].sort((a, b) => String(a.name).localeCompare(String(b.name), 'fr')));
+  }, [oustaz, data]);
   useEffect(() => { void load(); }, [classroomId, circle]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const students = useMemo(() => {
@@ -161,6 +192,7 @@ export function QuranMemorizationPage() {
       <p className="mt-1 text-sm text-stone-600">Suivi du hifz : sourates mémorisées, en cours et à revoir pour chaque élève, avec la progression par classe.</p>
     </div>
     {error && <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800">{error}</p>}
+    {oustaz && mine && !mine.length && <p role="alert" className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">Aucune halkha ne vous est encore attribuée : demandez à la direction de vous en attribuer une (page Utilisateurs).</p>}
 
     {summary && <section className="grid grid-cols-2 gap-3 lg:grid-cols-5">
       {[['Élèves suivis', summary.students], ['Sourates mémorisées', summary.totalMemorized], ['Moyenne par élève', summary.averageMemorized.toLocaleString('fr-FR')], ['Juz’ Amma complet', summary.juzAmmaComplete], ['Sourates à revoir', summary.toReview]].map(([label, value]) =>
@@ -172,7 +204,7 @@ export function QuranMemorizationPage() {
         <div className="mb-3 grid gap-2 sm:grid-cols-3">
           <label className="relative sm:col-span-1"><span className="sr-only">Rechercher un élève</span><Search className="absolute left-3 top-2.5 h-4 w-4 text-stone-400" /><input value={search} onChange={event => setSearch(event.target.value)} placeholder="Nom, matricule…" className={`${inputClass} pl-9`} /></label>
           <label><span className="sr-only">Classe</span><select value={classroomId} onChange={event => setClassroomId(event.target.value)} className={inputClass}><option value="">Toutes les classes</option>{classes.map(classroom => <option key={classroom.id} value={classroom.id}>{classroom.name}</option>)}</select></label>
-          <label><span className="sr-only">Halkha</span><select value={circle} onChange={event => setCircle(event.target.value)} className={inputClass} dir="rtl"><option value="">Toutes les halkhas</option><option value="__NONE__">Sans halkha</option>{quranCircles.map(name => <option key={name} value={name}>{name}</option>)}</select></label>
+          <label><span className="sr-only">Halkha</span><select value={circle} onChange={event => setCircle(event.target.value)} className={inputClass} dir="rtl"><option value="">{oustaz ? 'Toutes mes halkhas' : 'Toutes les halkhas'}</option>{!oustaz && <option value="__NONE__">Sans halkha</option>}{quranCircles.map(name => <option key={name} value={name}>{name}</option>)}</select></label>
         </div>
         <div className="max-h-[560px] overflow-auto rounded-xl border border-stone-100">
           {!data ? <p className="p-8 text-center text-sm text-stone-500">Chargement…</p> : !students.length ? <p className="p-8 text-center text-sm text-stone-500">Aucun élève ne correspond.</p> :
@@ -199,6 +231,6 @@ export function QuranMemorizationPage() {
       </div>
     </section>
 
-    {openId && <StudentSheet studentId={openId} onClose={() => setOpenId(null)} onSaved={() => void load()} />}
+    {openId && <StudentSheet studentId={openId} onClose={() => setOpenId(null)} onSaved={() => void load()} canEditLevel={canEditLevel} />}
   </div>;
 }

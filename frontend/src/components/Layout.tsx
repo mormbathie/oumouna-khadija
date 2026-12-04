@@ -13,7 +13,7 @@ import { LanguageSelector } from './LanguageSelector';
 import { roleLabel } from '../i18n';
 import { AdhanScheduler } from './islamic/IslamicWidgets';
 
-const roleNames = ['ADMIN', 'DIRECTEUR', 'COMPTABLE', 'ENSEIGNANT', 'PARENT', 'CONTROLEUR_PRESENCE', 'SURVEILLANT_INTERNAT', 'ASSOCIATION_PARENTS'];
+const roleNames = ['ADMIN', 'DIRECTEUR', 'COMPTABLE', 'ENSEIGNANT', 'PARENT', 'CONTROLEUR_PRESENCE', 'SURVEILLANT_INTERNAT', 'OUSTAZ', 'ASSOCIATION_PARENTS'];
 
 export const Layout: React.FC = () => {
   const { user, logout, hasRole } = useAuth();
@@ -40,10 +40,10 @@ export const Layout: React.FC = () => {
     { to: '/', label: t("Dashboard"), icon: navigationVisuals['/'].icon, roles: ['ADMIN', 'DIRECTEUR', 'COMPTABLE'] },
     { to: '/students', label: t("Enrollment & Students"), icon: navigationVisuals['/students'].icon, roles: ['ADMIN', 'DIRECTEUR', 'COMPTABLE', 'ENSEIGNANT', 'PARENT'] },
     { to: '/class-lists', feature: 'classLists', label: 'Listes nominatives', icon: navigationVisuals['/class-lists'].icon, roles: ['ADMIN', 'DIRECTEUR', 'COMPTABLE', 'ENSEIGNANT'] },
-    { to: '/quran-memorization', feature: 'quranMemorization', label: 'Mémorisation du Coran', icon: navigationVisuals['/quran-memorization'].icon, roles: ['ADMIN', 'DIRECTEUR', 'ENSEIGNANT'] },
-    { to: '/quran', feature: 'quranReader', label: 'Le Saint Coran', icon: navigationVisuals['/quran'].icon, roles: ['ADMIN', 'DIRECTEUR', 'COMPTABLE', 'ENSEIGNANT', 'CONTROLEUR_PRESENCE', 'SURVEILLANT_INTERNAT', 'ASSOCIATION_PARENTS', 'PARENT'] },
-    { to: '/islamic-life', feature: 'islamicLife', label: 'Vie islamique', icon: navigationVisuals['/islamic-life'].icon, roles: ['ADMIN', 'DIRECTEUR', 'COMPTABLE', 'ENSEIGNANT', 'CONTROLEUR_PRESENCE', 'SURVEILLANT_INTERNAT', 'ASSOCIATION_PARENTS', 'PARENT'] },
-    { to: '/quran-circles', feature: 'quranCircles', label: t("Quran circles"), icon: navigationVisuals['/quran-circles'].icon, roles: ['ADMIN', 'DIRECTEUR'] },
+    { to: '/quran-memorization', feature: 'quranMemorization', label: 'Mémorisation du Coran', icon: navigationVisuals['/quran-memorization'].icon, roles: ['ADMIN', 'DIRECTEUR', 'ENSEIGNANT', 'OUSTAZ'] },
+    { to: '/quran', feature: 'quranReader', label: 'Le Saint Coran', icon: navigationVisuals['/quran'].icon, roles: ['ADMIN', 'DIRECTEUR', 'COMPTABLE', 'ENSEIGNANT', 'CONTROLEUR_PRESENCE', 'SURVEILLANT_INTERNAT', 'OUSTAZ', 'ASSOCIATION_PARENTS', 'PARENT'] },
+    { to: '/islamic-life', feature: 'islamicLife', label: 'Vie islamique', icon: navigationVisuals['/islamic-life'].icon, roles: ['ADMIN', 'DIRECTEUR', 'COMPTABLE', 'ENSEIGNANT', 'CONTROLEUR_PRESENCE', 'SURVEILLANT_INTERNAT', 'OUSTAZ', 'ASSOCIATION_PARENTS', 'PARENT'] },
+    { to: '/quran-circles', feature: 'quranCircles', label: t("Quran circles"), icon: navigationVisuals['/quran-circles'].icon, roles: ['ADMIN', 'DIRECTEUR', 'OUSTAZ'] },
     { to: '/boarding', feature: 'boarding', label: t("Boarding"), icon: navigationVisuals['/boarding'].icon, roles: ['ADMIN', 'DIRECTEUR', 'SURVEILLANT_INTERNAT'] },
     { to: '/preschool', feature: 'preschool', label: 'Préscolaire', icon: navigationVisuals['/preschool'].icon, roles: ['ADMIN', 'DIRECTEUR', 'ENSEIGNANT', 'CONTROLEUR_PRESENCE'] },
     { to: '/ape', feature: 'ape', label: 'Association des parents', icon: navigationVisuals['/ape'].icon, roles: ['ADMIN', 'DIRECTEUR', 'ASSOCIATION_PARENTS'] },
@@ -75,7 +75,7 @@ export const Layout: React.FC = () => {
   const groups = navigationCategories.map(category => ({ ...category, items: category.routes.map(route => navItems.find(item => item.to === route)).filter((item): item is typeof navItems[number] => Boolean(item)) })).filter(category => category.items.length);
 
   const mobileShortNames: Record<string, string> = { '/': 'Accueil', '/parent-portal': 'Mes enfants', '/students': 'Élèves', '/finances': 'Paiements', '/attendance/scan': 'Scanner', '/attendance': 'Présences', '/grades': 'Notes', '/profile': 'Profil', '/teacher-badge': 'Badger' };
-  const mobilePriority = activeRole === 'PARENT' ? ['/parent-portal', '/students', '/profile'] : activeRole === 'ENSEIGNANT' ? ['/teacher-badge', '/students', '/grades', '/profile'] : activeRole === 'CONTROLEUR_PRESENCE' ? ['/attendance/scan', '/attendance', '/profile'] : activeRole === 'SURVEILLANT_INTERNAT' ? ['/boarding', '/profile'] : activeRole === 'ASSOCIATION_PARENTS' ? ['/ape', '/profile'] : ['/', '/students', '/finances', '/attendance/scan', '/attendance', '/profile'];
+  const mobilePriority = activeRole === 'PARENT' ? ['/parent-portal', '/students', '/profile'] : activeRole === 'ENSEIGNANT' ? ['/teacher-badge', '/students', '/grades', '/profile'] : activeRole === 'CONTROLEUR_PRESENCE' ? ['/attendance/scan', '/attendance', '/profile'] : activeRole === 'SURVEILLANT_INTERNAT' ? ['/boarding', '/profile'] : activeRole === 'OUSTAZ' ? ['/quran-circles', '/quran-memorization', '/quran', '/profile'] : activeRole === 'ASSOCIATION_PARENTS' ? ['/ape', '/profile'] : ['/', '/students', '/finances', '/attendance/scan', '/attendance', '/profile'];
   const mobileTabs = mobilePriority
     .map(to => navItems.find(item => item.to === to)).filter((item): item is typeof navItems[number] => Boolean(item)).slice(0, 4);
   const currentPage = navItems.find(item => item.to === pathname);

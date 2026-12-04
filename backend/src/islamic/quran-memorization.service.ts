@@ -2,6 +2,7 @@ import { BadRequestException, ForbiddenException, Injectable, NotFoundException 
 import { PrismaService } from '../prisma/prisma.service';
 import { ActingUser, actorStamp } from '../audit/actor';
 import { parentStudentScope } from '../auth/parent-scope';
+import { oustazCircles, oustazOnly } from '../auth/halkha-scope';
 import { JUZ_AMMA_FIRST, SURAHS } from './quran-surahs';
 
 export const MEMORIZATION_STATUSES = ['LEARNING', 'MEMORIZED', 'REVIEW'] as const;
@@ -36,12 +37,34 @@ export class QuranMemorizationService {
   }
 
   /** Active pupils with their progress, filtered by class and/or halkha, plus the per-class averages. */
-  async overview(filters: { classroomId?: string; quranCircle?: string }) {
+  /** The halkhas an oustaz is limited to; null for everyone who sees all the pupils. */
+  async circlesOf(user: any): Promise<string[] | null> {
+    const roles: string[] = user?.roles || [];
+    if (!oustazOnly(roles) || roles.includes('ENSEIGNANT')) return null;
+    return oustazCircles(this.prisma, user);
+  }
+
+  private async inCircles(studentId: string, circles: string[]) {
+    const student = await this.prisma.student.findUnique({ where: { id: studentId }, select: { quranCircle: true } });
+    if (!student) throw new NotFoundException('Élève introuvable.');
+    return Boolean(student.quranCircle && circles.includes(student.quranCircle));
+  }
+
+  /** An oustaz records the memorization of the pupils of his halkhas only. */
+  private async assertCanWrite(studentId: string, user: any) {
+    const circles = await this.circlesOf(user);
+    if (circles && !(await this.inCircles(studentId, circles))) throw new ForbiddenException('Cet élève n’est pas dans une de vos halkhas.');
+  }
+
+  async overview(filters: { classroomId?: string; quranCircle?: string }, user?: any) {
+    const circles = await this.circlesOf(user);
+    if (circles && filters.quranCircle && !circles.includes(filters.quranCircle)) throw new ForbiddenException('Cette halkha ne vous est pas attribuée.');
     const academicYearId = await this.currentYearId();
     const students = await this.prisma.student.findMany({
       where: {
         status: 'ACTIVE',
         ...(filters.quranCircle ? { quranCircle: filters.quranCircle === '__NONE__' ? null : filters.quranCircle } : {}),
+        ...(circles && !filters.quranCircle ? { quranCircle: { in: circles } } : {}),
         ...(filters.classroomId ? { enrollments: { some: { classroomId: filters.classroomId, academicYearId } } } : {}),
       },
       select: {
@@ -86,7 +109,11 @@ export class QuranMemorizationService {
 
   /** One pupil's sheet: every surah with its status, and the summary. */
   async student(studentId: string, user?: any) {
-    await this.assertParentOwns(studentId, user);
+    const circles = await this.circlesOf(user);
+    if (circles && !(await this.inCircles(studentId, circles))) {
+      if (!(user?.roles || []).includes('PARENT')) throw new ForbiddenException('Cet élève n’est pas dans une de vos halkhas.');
+      await this.assertParentOwns(studentId, user);
+    } else if (!circles) await this.assertParentOwns(studentId, user);
     const academicYearId = await this.currentYearId();
     const student = await this.prisma.student.findUnique({
       where: { id: studentId },
@@ -103,6 +130,7 @@ export class QuranMemorizationService {
 
   /** Sets (or clears, with status null) the status of one surah for one pupil. */
   async setSurah(studentId: string, surahValue: string, body: { status?: string | null; appreciation?: string | null; comment?: string | null; recitedAt?: string | null }, actor: ActingUser) {
+    await this.assertCanWrite(studentId, actor);
     const surah = Number(surahValue);
     if (!Number.isInteger(surah) || surah < 1 || surah > 114) throw new BadRequestException('Numéro de sourate invalide (1 à 114).');
     const student = await this.prisma.student.findUnique({ where: { id: studentId }, select: { id: true } });
@@ -124,6 +152,22 @@ export class QuranMemorizationService {
     const author = actorStamp(actor);
     const data = { status: body.status, appreciation, comment, recitedAt, recordedById: author.id, recordedByName: author.name };
     await this.prisma.quranMemorization.upsert({ where: { studentId_surah: { studentId, surah } }, create: { studentId, surah, ...data }, update: data });
+    return this.student(studentId);
+  }
+
+  /** The pupil's Quran level (stage of memorization), kept on the pupil record. */
+  async setLevel(studentId: string, body: { quranLevel?: string | null }, actor: ActingUser) {
+    await this.assertCanWrite(studentId, actor);
+    const quranLevel = String(body?.quranLevel ?? '').trim();
+    if (quranLevel.length > 400) throw new BadRequestException('Le niveau du Coran ne peut pas dépasser 400 caractères.');
+    const author = actorStamp(actor);
+    const before = await this.prisma.student.findUnique({ where: { id: studentId }, select: { quranLevel: true } });
+    if (!before) throw new NotFoundException('Élève introuvable.');
+    await this.prisma.$transaction([
+      this.prisma.student.update({ where: { id: studentId }, data: { quranLevel: quranLevel || null, updatedById: author.id, updatedByName: author.name } }),
+      this.prisma.businessAudit.create({ data: { action: 'STUDENT_QURAN_LEVEL_UPDATED', entityId: studentId, actorId: author.id, actorName: author.name, actorRole: author.role,
+        details: JSON.stringify({ previous: before.quranLevel, quranLevel: quranLevel || null }) } }),
+    ]);
     return this.student(studentId);
   }
 }

@@ -36,7 +36,7 @@ export function translateMessage(message: string): string {
   return t(message);
 }
 export function roleLabel(role: string) {
-  const labels: Record<string, string> = { ADMIN: 'Administrateur', DIRECTEUR: 'Directeur', COMPTABLE: 'Comptable', ENSEIGNANT: 'Enseignant', PARENT: 'Parent', CONTROLEUR_PRESENCE: 'Attendance officer', SURVEILLANT_INTERNAT: 'Boarding supervisor', ASSOCIATION_PARENTS: 'Association des parents' };
+  const labels: Record<string, string> = { ADMIN: 'Administrateur', DIRECTEUR: 'Directeur', COMPTABLE: 'Comptable', ENSEIGNANT: 'Enseignant', PARENT: 'Parent', CONTROLEUR_PRESENCE: 'Attendance officer', SURVEILLANT_INTERNAT: 'Boarding supervisor', OUSTAZ: 'Oustaz de l’internat', ASSOCIATION_PARENTS: 'Association des parents' };
   return t(labels[role] || role);
 }
 export function statusLabel(status: string) {

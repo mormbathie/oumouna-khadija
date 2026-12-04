@@ -1,3 +1,4 @@
+import { oustazCircles, oustazOnly } from '../auth/halkha-scope';
 import { seesFamilies, taughtBy, teacherEmails, teaches, withoutFamily } from '../auth/teacher-scope';
 import { findOrCreateParent } from '../parents/parent-identity';
 import { syncOpenTuition } from '../finances/tuition-sync';
@@ -50,20 +51,28 @@ export class StudentsService {
     const roles: string[] = requester?.roles || [];
     const isManager = roles.includes('ADMIN') || roles.includes('DIRECTEUR');
     const isTeacher = roles.includes('ENSEIGNANT') && !isManager;
-    if (!isManager && roles.includes('PARENT') && !isTeacher) {
+    const isOustaz = oustazOnly(roles) && !roles.includes('COMPTABLE');
+    if (!isManager && roles.includes('PARENT') && !isTeacher && !isOustaz) {
       where.AND = [...(where.AND || []), await parentStudentScope(this.prisma, requester)];
-    } else if (isTeacher) {
-      if (!requester.email) return [];
-      const assigned = await this.prisma.classroom.findMany({
-        where: taughtBy(requester.email),
-        select: { id: true },
-      });
-      const classroomIds = assigned.map((item) => item.id);
-      // A teacher who is also a parent sees the pupils of their classes and their own children.
+    } else if (isTeacher || isOustaz) {
+      // Pupils of the teacher's classes, of the oustaz's halkhas, and their own children when they are parents too.
+      const scopes: Prisma.StudentWhereInput[] = [];
+      if (isTeacher && requester.email) {
+        const assigned = await this.prisma.classroom.findMany({ where: taughtBy(requester.email), select: { id: true } });
+        const classroomIds = assigned.map((item) => item.id);
+        if (classId && !classroomIds.includes(classId) && !isOustaz) return [];
+        if (classroomIds.length) scopes.push({ enrollments: { some: { classroomId: { in: classroomIds } } } });
+      }
+      if (isOustaz) {
+        const circles = await oustazCircles(this.prisma, requester);
+        // Pupils without a halkha too, so that the oustaz can bring them into his.
+        if (circles.length) scopes.push({ OR: [{ quranCircle: { in: circles } }, { quranCircle: null }] });
+      }
       const ownChildren = roles.includes('PARENT') && !classId ? await parentStudentScope(this.prisma, requester).catch(() => null) : null;
-      if ((classroomIds.length === 0 && !ownChildren) || (classId && !classroomIds.includes(classId))) return [];
-      const taught: Prisma.StudentWhereInput = { enrollments: { some: { classroomId: classId ? classId : { in: classroomIds } } } };
-      where.AND = [...(where.AND || []), ownChildren ? { OR: [taught, ownChildren] } : taught];
+      if (ownChildren) scopes.push(ownChildren);
+      if (!scopes.length) return [];
+      where.AND = [...(where.AND || []), { OR: scopes }];
+      if (classId) where.enrollments = { some: { classroomId: classId } };
     } else if (classId) {
       where.enrollments = { some: { classroomId: classId } };
     }
@@ -83,7 +92,7 @@ export class StudentsService {
           orderBy: { enrollmentDate: 'desc' },
           take: 1,
         },
-        ...(!isTeacher ? {
+        ...(!isTeacher && !isOustaz ? {
           invoices: {
             where: { cancelledAt: null },
             select: { amount: true, paidAmount: true, balance: true, status: true },
@@ -92,7 +101,7 @@ export class StudentsService {
       },
       orderBy: { lastName: 'asc' },
     });
-    if (!isTeacher || seesFamilies(roles)) return students;
+    if ((!isTeacher && !isOustaz) || seesFamilies(roles)) return students;
     // Teachers do not see the families, except their own children's when they are parents too.
     const own = roles.includes('PARENT') ? await this.ownChildIds(requester) : new Set<string>();
     return students.map(student => own.has(student.id) ? student : withoutFamily(student));
@@ -108,7 +117,8 @@ export class StudentsService {
     const roles: string[] = requester?.roles || [];
     const isManager = roles.includes('ADMIN') || roles.includes('DIRECTEUR');
     const isTeacher = roles.includes('ENSEIGNANT') && !isManager;
-    const isParent = !isManager && !isTeacher && roles.includes('PARENT');
+    const isOustaz = oustazOnly(roles) && !roles.includes('COMPTABLE');
+    const isParent = !isManager && !isTeacher && !isOustaz && roles.includes('PARENT');
     const parentScope = isParent ? await parentStudentScope(this.prisma, requester) : null;
     const student = await this.prisma.student.findUnique({
       where: { id },
@@ -121,7 +131,7 @@ export class StudentsService {
           include: { classroom: { include: teacherEmails }, academicYear: true },
           orderBy: [{ academicYear: { isCurrent: 'desc' } }, { academicYear: { startDate: 'desc' } }],
         },
-        ...(!isTeacher ? {
+        ...(!isTeacher && !isOustaz ? {
           invoices: { include: { payments: true }, orderBy: { createdAt: 'desc' } },
         } : {}),
         grades: {
@@ -147,9 +157,7 @@ export class StudentsService {
     if (parentScope && !(await this.prisma.student.count({ where: { AND: [{ id }, parentScope] } }))) {
       throw new NotFoundException(`Élève avec l'ID ${id} non trouvé`);
     }
-    if (!isManager && roles.includes('ENSEIGNANT') &&
-        !student.enrollments.some((item) => teaches(item.classroom, requester.email)) &&
-        !(roles.includes('PARENT') && await this.ownChild(id, requester))) {
+    if (!isManager && (roles.includes('ENSEIGNANT') || isOustaz) && !(await this.staffReaches(student, roles, isOustaz, requester))) {
       throw new NotFoundException(`Élève avec l'ID ${id} non trouvé`);
     }
     if (roles.includes('COMPTABLE') && !isManager) {
@@ -157,12 +165,12 @@ export class StudentsService {
       if (student.parent) delete (student.parent as any).documents;
     }
 
-    const hideFamily = isTeacher && !seesFamilies(roles) && !(roles.includes('PARENT') && await this.ownChild(id, requester));
+    const hideFamily = (isTeacher || isOustaz) && !seesFamilies(roles) && !(roles.includes('PARENT') && await this.ownChild(id, requester));
     const [attendanceGroups, actionHistory] = await Promise.all([this.prisma.attendance.groupBy({
       by: ['status'],
       where: { studentId: id },
       _count: { _all: true },
-    }), (!isTeacher && !isParent) ? this.prisma.businessAudit.findMany({
+    }), (!isTeacher && !isParent && !isOustaz) ? this.prisma.businessAudit.findMany({
       where: { entityId: id, action: { in: ['STUDENT_CREATED', 'STUDENT_UPDATED', 'STUDENT_DEPARTED', 'STUDENT_QURAN_CIRCLE_ASSIGNED'] } },
       orderBy: { createdAt: 'desc' },
       take: 100,
@@ -177,6 +185,13 @@ export class StudentsService {
     return { ...(hideFamily ? withoutFamily(student) : student), actionHistory, attendanceSummary, calculatedFees: student.enrollments[0] ? feeBreakdown({ ...student, registrationKind: student.enrollments[0].registrationKind === 'RENEWAL' ? 'RENEWAL' : 'NEW' }, student.enrollments[0].classroom) : null };
   }
 
+  /** A teacher reaches the pupils of their classes, an oustaz those of his halkhas, a parent their own children. */
+  private async staffReaches(student: { id: string; quranCircle?: string | null; enrollments: { classroom: any }[] }, roles: string[], isOustaz: boolean, requester: any) {
+    if (roles.includes('ENSEIGNANT') && student.enrollments.some((item) => teaches(item.classroom, requester.email))) return true;
+    if (isOustaz && student.quranCircle && (await oustazCircles(this.prisma, requester)).includes(student.quranCircle)) return true;
+    return roles.includes('PARENT') && await this.ownChild(student.id, requester);
+  }
+
   private async ownChild(id: string, requester: any) {
     const scope = await parentStudentScope(this.prisma, requester).catch(() => null);
     return Boolean(scope && await this.prisma.student.count({ where: { AND: [{ id }, scope] } }));
@@ -186,6 +201,7 @@ export class StudentsService {
     const roles: string[] = requester?.roles || [];
     const isManager = roles.includes('ADMIN') || roles.includes('DIRECTEUR');
     const isTeacher = roles.includes('ENSEIGNANT') && !isManager;
+    const isOustaz = oustazOnly(roles) && !roles.includes('COMPTABLE');
     const scannerOnly = roles.includes('CONTROLEUR_PRESENCE') &&
       !roles.some((role) => ['ADMIN', 'DIRECTEUR', 'COMPTABLE', 'ENSEIGNANT', 'PARENT'].includes(role));
 
@@ -193,6 +209,7 @@ export class StudentsService {
       where: { id },
       select: {
         id: true,
+        quranCircle: true,
         parent: { select: { email: true } },
         enrollments: {
           select: { classroom: { select: teacherEmails } },
@@ -201,13 +218,11 @@ export class StudentsService {
     });
     if (!student) throw new NotFoundException('Élève introuvable.');
 
-    if (!scannerOnly && !isManager && roles.includes('PARENT') && !isTeacher &&
+    if (!scannerOnly && !isManager && roles.includes('PARENT') && !isTeacher && !isOustaz &&
         !(await this.prisma.student.count({ where: { AND: [{ id }, await parentStudentScope(this.prisma, requester)] } }))) {
       throw new NotFoundException('Élève introuvable.');
     }
-    if (!scannerOnly && isTeacher &&
-        !student.enrollments.some((item) => teaches(item.classroom, requester.email)) &&
-        !(roles.includes('PARENT') && await this.ownChild(id, requester))) {
+    if (!scannerOnly && (isTeacher || isOustaz) && !(await this.staffReaches(student, roles, isOustaz, requester))) {
       throw new NotFoundException('Élève introuvable.');
     }
     return this.documents.studentPhoto(id);
@@ -481,6 +496,14 @@ export class StudentsService {
       });
       if (students.length !== studentIds.length) {
         throw new BadRequestException('Un ou plusieurs élèves sont introuvables ou ont quitté l’établissement. Actualisez la liste.');
+      }
+      if (oustazOnly(actor?.roles)) {
+        // An oustaz manages his own halkhas: he brings in pupils without a halkha and takes his out.
+        const circles = await oustazCircles(this.prisma, actor);
+        if (quranCircle && !circles.includes(quranCircle)) throw new ForbiddenException('Cette halkha ne vous est pas attribuée.');
+        if (students.some(student => student.quranCircle && !circles.includes(student.quranCircle))) {
+          throw new ForbiddenException('Un des élèves est dans la halkha d’un autre oustaz : demandez à la direction.');
+        }
       }
       const changed = students.filter(student => student.quranCircle !== quranCircle);
       if (changed.length) {

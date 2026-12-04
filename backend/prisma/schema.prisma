@@ -24,6 +24,7 @@ enum Role {
   CONTROLEUR_PRESENCE
   SURVEILLANT_INTERNAT
   ASSOCIATION_PARENTS
+  OUSTAZ // Oustaz de l'internat : ses halkhas et la mémorisation de leurs élèves
 }
 
 enum Gender {
@@ -105,8 +106,9 @@ model User {
   createdAt          DateTime        @default(now())
   updatedAt          DateTime        @updatedAt
 
-  classrooms       Classroom[]        @relation("TeacherClasses")
+  classrooms       Classroom[]          @relation("TeacherClasses")
   coTaughtClasses  ClassroomTeacher[]
+  quranCircles     QuranCircleTeacher[]
   staffAttendances StaffAttendance[]
   staffCard        StaffQrCard?
 
@@ -973,5 +975,17 @@ model ClassroomTeacher {
   createdAt   DateTime  @default(now())
 
   @@unique([classroomId, userId])
+  @@index([userId])
+}
+
+// Halkhas managed by an oustaz (role OUSTAZ): he sees their pupils and records their Quran memorization.
+model QuranCircleTeacher {
+  id        String   @id @default(uuid())
+  circle    String // one of the school's halkhas (QURAN_CIRCLES)
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@unique([circle, userId])
   @@index([userId])
 }

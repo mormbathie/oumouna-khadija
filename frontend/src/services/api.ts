@@ -43,7 +43,7 @@ export const usersApi = {
   twoFactorStatus: () => api.get('/users/me/two-factor').then(r => r.data),
   enableTwoFactor: () => api.post('/users/me/two-factor').then(r => r.data),
   getAll: () => api.get('/users').then((r) => r.data),
-  create: (data: { username: string; email: string; firstName: string; lastName: string; password?: string; roles: string[]; phone?: string; parentId?: string | null }) =>
+  create: (data: { username: string; email: string; firstName: string; lastName: string; password?: string; roles: string[]; phone?: string; parentId?: string | null; quranCircles?: string[] }) =>
     api.post('/users', data).then((r) => r.data),
   setEnabled: (id: string, enabled: boolean) =>
     api.patch(`/users/${id}/status`, { enabled }).then((r) => r.data),
@@ -53,7 +53,7 @@ export const usersApi = {
   sendActivation: (id: string) => api.post(`/users/${id}/send-activation`).then((r) => r.data),
   sendPasswordReset: (id: string) => api.post(`/users/${id}/send-password-reset`).then((r) => r.data),
   changeOwnPassword: (currentPassword: string, newPassword: string, totp?: string) => api.post('/users/me/password', { currentPassword, newPassword, totp }).then((r) => r.data),
-  update: (id: string, data: { email: string; firstName: string; lastName: string; roles: string[]; phone?: string; parentId?: string | null }) => api.patch(`/users/${id}`, data).then((r) => r.data),
+  update: (id: string, data: { email: string; firstName: string; lastName: string; roles: string[]; phone?: string; parentId?: string | null; quranCircles?: string[] }) => api.patch(`/users/${id}`, data).then((r) => r.data),
   getDossier: () => api.get('/users/me/dossier').then(r => r.data),
   updateDossier: (data: Record<string, string>) => api.patch('/users/me/dossier', data).then(r => r.data),
   profilePhoto: () => api.get('/users/me/dossier/photo', { responseType: 'blob' }).then(r => r.data as Blob),
@@ -206,6 +206,8 @@ export const quranApi = {
 export const quranMemorizationApi = {
   overview: (params?: { classroomId?: string; quranCircle?: string }) => api.get('/quran-memorization', { params }).then((r) => r.data),
   student: (id: string) => api.get(`/quran-memorization/students/${id}`).then((r) => r.data),
+  myCircles: () => api.get('/quran-memorization/my-circles').then((r) => r.data as { circles: string[] | null }),
+  setLevel: (id: string, quranLevel: string) => api.put(`/quran-memorization/students/${id}/level`, { quranLevel }).then((r) => r.data),
   setSurah: (id: string, surah: number, data: { status: string | null; appreciation?: string | null; comment?: string | null; recitedAt?: string | null }) =>
     api.put(`/quran-memorization/students/${id}/surahs/${surah}`, data).then((r) => r.data),
 };

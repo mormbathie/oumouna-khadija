@@ -16,7 +16,7 @@ export class StudentsController {
   constructor(private readonly studentsService: StudentsService) {}
 
   @Get()
-  @Roles('ADMIN', 'DIRECTEUR', 'COMPTABLE', 'ENSEIGNANT', 'PARENT')
+  @Roles('ADMIN', 'DIRECTEUR', 'COMPTABLE', 'ENSEIGNANT', 'PARENT', 'OUSTAZ')
   @ApiOperation({ summary: 'Liste des élèves avec filtres (classe, statut, recherche)' })
   @ApiQuery({ name: 'classId', required: false })
   @ApiQuery({ name: 'search', required: false })
@@ -39,7 +39,7 @@ export class StudentsController {
 
   @RequireFeature('quranCircles')
   @Put('quran-circle/batch')
-  @Roles('ADMIN', 'DIRECTEUR')
+  @Roles('ADMIN', 'DIRECTEUR', 'OUSTAZ')
   @ApiOperation({ summary: 'Affecter plusieurs élèves à une halkha coranique' })
   async assignQuranCircle(@Body() body: { studentIds: string[]; quranCircle?: string | null }, @CurrentUser() actor: any) {
     return this.studentsService.assignQuranCircle(body, actor);
@@ -60,7 +60,7 @@ export class StudentsController {
   }
 
   @Get(':id/photo')
-  @Roles('ADMIN', 'DIRECTEUR', 'COMPTABLE', 'ENSEIGNANT', 'PARENT', 'CONTROLEUR_PRESENCE')
+  @Roles('ADMIN', 'DIRECTEUR', 'COMPTABLE', 'ENSEIGNANT', 'PARENT', 'CONTROLEUR_PRESENCE', 'OUSTAZ')
   @ApiOperation({ summary: 'Afficher la photo d’identité de l’élève autorisé' })
   async getPhoto(@Param('id') id: string, @CurrentUser() user: any) {
     const photo = await this.studentsService.getPhoto(id, user);
@@ -71,7 +71,7 @@ export class StudentsController {
   }
 
   @Get(':id')
-  @Roles('ADMIN', 'DIRECTEUR', 'COMPTABLE', 'ENSEIGNANT', 'PARENT')
+  @Roles('ADMIN', 'DIRECTEUR', 'COMPTABLE', 'ENSEIGNANT', 'PARENT', 'OUSTAZ')
   @ApiOperation({ summary: 'Dossier complet d\'un élève (inscriptions, notes, factures, présences)' })
   async findOne(@Param('id') id: string, @CurrentUser() user: any) {
     return this.studentsService.findOne(id, user);

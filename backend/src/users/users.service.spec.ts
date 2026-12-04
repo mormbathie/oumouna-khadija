@@ -5,7 +5,7 @@ jest.mock('@nestjs/config', () => ({ ConfigService: class {} }));
 
 describe('UsersService password changes', () => {
   const config: any = { get: () => undefined };
-  const prisma: any = { user: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) } };
+  const prisma: any = { user: { updateMany: jest.fn().mockResolvedValue({ count: 1 }), findFirst: jest.fn().mockResolvedValue(null) } };
   const auth: any = { directLogin: jest.fn().mockResolvedValue({ access_token: 'valid' }) };
 
   afterEach(() => jest.clearAllMocks());

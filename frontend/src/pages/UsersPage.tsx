@@ -2,6 +2,7 @@ import { t, roleLabel } from "../i18n/index";
 import React, { useCallback, useEffect, useState } from 'react';
 import { KeyRound, LogOut, Pencil, Plus, RefreshCw, ShieldCheck, ShieldOff, Trash2, UserCog, X } from 'lucide-react';
 import { parentsApi, usersApi } from '../services/api';
+import { quranCircles as allCircles } from '../config/quranCircles';
 import { useAuth } from '../auth/AuthContext';
 
 interface ManagedUser {
@@ -16,9 +17,10 @@ interface ManagedUser {
   phone?: string;
   parentId?: string | null;
   parentName?: string | null;
+  quranCircles?: string[];
 }
 
-type RoleForm = { roles: string[]; phone: string; parentId: string };
+type RoleForm = { roles: string[]; phone: string; parentId: string; quranCircles: string[] };
 
 /** Several roles can be ticked: a person can be accountant, teacher and parent at the same time. */
 function RoleFields({ value, onChange, lockAdmin }: { value: RoleForm; onChange: (next: RoleForm) => void; lockAdmin?: boolean }) {
@@ -49,10 +51,16 @@ function RoleFields({ value, onChange, lockAdmin }: { value: RoleForm; onChange:
         {parents.map(parent => <option key={parent.id} value={parent.id}>{parent.firstName} {parent.lastName} · {parent.phone}</option>)}
       </select>
     </div>}
+    {value.roles.includes('OUSTAZ') && <fieldset className="rounded-lg border border-emerald-200 bg-emerald-50/50 p-3">
+      <legend className="px-1 text-xs font-medium text-slate-700">Halkhas de cet oustaz <span className="font-normal text-slate-500">(il voit leurs élèves et suit leur mémorisation)</span></legend>
+      <div className="mt-1 grid grid-cols-1 gap-1.5 sm:grid-cols-2">{allCircles.map(circle => <label key={circle} className="flex min-h-10 items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm">
+        <input type="checkbox" checked={value.quranCircles.includes(circle)} onChange={() => onChange({ ...value, quranCircles: value.quranCircles.includes(circle) ? value.quranCircles.filter(item => item !== circle) : [...value.quranCircles, circle] })} className="h-4 w-4 accent-emerald-600" />
+        <span dir="rtl" className="flex-1 text-right">{circle}</span></label>)}</div>
+    </fieldset>}
   </div>;
 }
 
-const emptyForm = { username: '', email: '', firstName: '', lastName: '', roles: ['ENSEIGNANT'], phone: '', parentId: '' };
+const emptyForm = { username: '', email: '', firstName: '', lastName: '', roles: ['ENSEIGNANT'], phone: '', parentId: '', quranCircles: [] as string[] };
 const roleOptions = [
   { value: 'ADMIN', label: t("Administrateur") },
   { value: 'DIRECTEUR', label: t("Directeur") },
@@ -61,6 +69,7 @@ const roleOptions = [
   { value: 'PARENT', label: 'Parent' },
   { value: 'CONTROLEUR_PRESENCE', label: t("Attendance officer") },
   { value: 'SURVEILLANT_INTERNAT', label: t("Boarding supervisor") },
+  { value: 'OUSTAZ', label: 'Oustaz de l’internat (halkhas)' },
   { value: 'ASSOCIATION_PARENTS', label: 'Association des parents (APE)' },
 ];
 
@@ -81,7 +90,7 @@ export const UsersPage: React.FC = () => {
   const [resetUser, setResetUser] = useState<ManagedUser | null>(null);
   const [resetPassword, setResetPassword] = useState('');
   const [editingUser, setEditingUser] = useState<ManagedUser | null>(null);
-  const [editForm, setEditForm] = useState({ email: '', firstName: '', lastName: '', roles: ['ENSEIGNANT'] as string[], phone: '', parentId: '' });
+  const [editForm, setEditForm] = useState({ email: '', firstName: '', lastName: '', roles: ['ENSEIGNANT'] as string[], phone: '', parentId: '', quranCircles: [] as string[] });
 
   const loadUsers = useCallback(async () => {
     setLoading(true);
@@ -173,7 +182,7 @@ export const UsersPage: React.FC = () => {
 
   const openEdit = (managedUser: ManagedUser) => {
     setEditingUser(managedUser);
-    setEditForm({ email: managedUser.email, firstName: managedUser.firstName, lastName: managedUser.lastName, roles: managedUser.roles.length ? managedUser.roles : ['ENSEIGNANT'], phone: managedUser.phone || '', parentId: managedUser.parentId || '' });
+    setEditForm({ email: managedUser.email, firstName: managedUser.firstName, lastName: managedUser.lastName, roles: managedUser.roles.length ? managedUser.roles : ['ENSEIGNANT'], phone: managedUser.phone || '', parentId: managedUser.parentId || '', quranCircles: managedUser.quranCircles || [] });
     setError('');
   };
 
@@ -236,7 +245,7 @@ export const UsersPage: React.FC = () => {
                     <td className="px-4 py-3 text-slate-600">{managedUser.email || '—'}<span className={`mt-1 block text-[11px] font-medium ${managedUser.emailVerified ? 'text-amber-700' : 'text-amber-700'}`}>{managedUser.emailVerified ? t("Verified email") : t("Unverified email")}</span></td>
                     <td className="px-4 py-3"><div className="flex flex-wrap gap-1">
                       {managedUser.roles.length ? managedUser.roles.map((role) => <span key={role} className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-700">{roleLabel(role)}</span>) : <span className="text-xs text-slate-400">{t("No application role")}</span>}
-                    </div>{managedUser.phone && <p className="mt-1 text-[11px] text-slate-500">{managedUser.phone}</p>}{managedUser.parentName && <p className="mt-1 text-[11px] text-amber-700">Parent : {managedUser.parentName}</p>}</td>
+                    </div>{managedUser.phone && <p className="mt-1 text-[11px] text-slate-500">{managedUser.phone}</p>}{managedUser.parentName && <p className="mt-1 text-[11px] text-amber-700">Parent : {managedUser.parentName}</p>}{managedUser.quranCircles?.length ? <p className="mt-1 text-[11px] text-emerald-700" dir="rtl">{managedUser.quranCircles.join(' · ')}</p> : null}</td>
                     <td className="px-4 py-3">
                       <span className={`inline-flex items-center gap-1 rounded-full px-2 py-1 text-xs font-medium ${managedUser.enabled ? 'bg-amber-100 text-amber-800' : 'bg-rose-100 text-rose-700'}`}>
                         {managedUser.enabled ? <ShieldCheck className="w-3.5 h-3.5" /> : <ShieldOff className="w-3.5 h-3.5" />}

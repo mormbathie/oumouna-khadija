@@ -1,3 +1,4 @@
+import { validCircles } from '../auth/halkha-scope';
 import {
   BadGatewayException,
   BadRequestException,
@@ -16,7 +17,7 @@ import { PARENT_EMAIL_DOMAIN, isTechnicalParentEmail } from '../auth/parent-scop
 import { whatsappNumber } from '../notifications/whatsapp-templates';
 import { ActingUser, actorStamp } from '../audit/actor';
 
-const APP_ROLES = ['ADMIN', 'DIRECTEUR', 'COMPTABLE', 'ENSEIGNANT', 'PARENT', 'CONTROLEUR_PRESENCE', 'SURVEILLANT_INTERNAT', 'ASSOCIATION_PARENTS'];
+const APP_ROLES = ['ADMIN', 'DIRECTEUR', 'COMPTABLE', 'ENSEIGNANT', 'PARENT', 'CONTROLEUR_PRESENCE', 'SURVEILLANT_INTERNAT', 'OUSTAZ', 'ASSOCIATION_PARENTS'];
 
 /** One or several roles: `roles` (list) or the former single `role`. */
 export function requestedRoles(input: { role?: string; roles?: string[] }) {
@@ -140,11 +141,11 @@ export class UsersService {
     );
     await Promise.all(managedUsers.map((user) => this.syncLocalUser(user)));
     const locals = await this.prisma.user.findMany({ where: { keycloakId: { in: managedUsers.map(user => user.id) } },
-      select: { keycloakId: true, phone: true, parentId: true, parent: { select: { firstName: true, lastName: true, phone: true } } } });
+      select: { keycloakId: true, phone: true, parentId: true, parent: { select: { firstName: true, lastName: true, phone: true } }, quranCircles: { select: { circle: true } } } });
     const byId = new Map(locals.map(local => [local.keycloakId, local]));
     return managedUsers.map(user => {
       const local = byId.get(user.id);
-      return { ...user, phone: local?.phone || '', parentId: local?.parentId || null,
+      return { ...user, phone: local?.phone || '', parentId: local?.parentId || null, quranCircles: (local?.quranCircles || []).map(row => row.circle),
         parentName: local?.parent ? `${local.parent.firstName} ${local.parent.lastName}`.trim() + (local.parent.phone ? ` · ${local.parent.phone}` : '') : null };
     });
   }
@@ -159,12 +160,14 @@ export class UsersService {
     roles?: string[];
     phone?: string;
     parentId?: string | null;
+    quranCircles?: string[];
   }) {
     const username = input.username?.trim();
     const email = input.email?.trim();
     const roleNames = requestedRoles(input);
     const phone = this.cleanPhone(input.phone);
     const parentId = await this.linkableParent(roleNames, input.parentId);
+    const circles = this.circlesFor(roleNames, input.quranCircles);
     if (!username || !email || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || !input.firstName?.trim() || !input.lastName?.trim()) {
       throw new BadRequestException('Le nom d’utilisateur, l’adresse e-mail, le prénom et le nom sont obligatoires.');
     }
@@ -201,6 +204,7 @@ export class UsersService {
       const safeUser = this.publicUser(user, roles);
       await this.syncLocalUser(safeUser);
       await this.prisma.user.updateMany({ where: { keycloakId: user.id }, data: { mustChangePassword: false, phone, parentId } });
+      await this.saveCircles(user.id, circles);
       await this.sendAccountActions(user.id, ['VERIFY_EMAIL', 'UPDATE_PASSWORD']);
       return { ...safeUser, invitationSent: true };
     } catch (error) {
@@ -313,13 +317,14 @@ export class UsersService {
     return { sent: true, verified: false };
   }
 
-  async update(id: string, input: { email: string; firstName: string; lastName: string; role?: string; roles?: string[]; phone?: string; parentId?: string | null }, actorId: string) {
+  async update(id: string, input: { email: string; firstName: string; lastName: string; role?: string; roles?: string[]; phone?: string; parentId?: string | null; quranCircles?: string[] }, actorId: string) {
     const email = input.email?.trim().toLowerCase();
     const firstName = input.firstName?.trim();
     const lastName = input.lastName?.trim();
     const roleNames = requestedRoles(input);
     const phone = this.cleanPhone(input.phone);
     const parentId = await this.linkableParent(roleNames, input.parentId, id);
+    const circles = this.circlesFor(roleNames, input.quranCircles);
     if (!email || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || !firstName || !lastName) {
       throw new BadRequestException('Adresse e-mail, prénom et nom valides sont obligatoires.');
     }
@@ -351,7 +356,8 @@ export class UsersService {
     const safeUser = this.publicUser({ ...user, email, firstName, lastName }, roleNames.map(name => ({ name })));
     await this.syncLocalUser(safeUser);
     await this.prisma.user.updateMany({ where: { keycloakId: id }, data: { phone, parentId } });
-    return { ...safeUser, phone, parentId };
+    await this.saveCircles(id, circles);
+    return { ...safeUser, phone, parentId, quranCircles: circles };
   }
 
   // ── Parent accounts: sign-in with the mobile number, linked to one parent record ──
@@ -456,6 +462,7 @@ export class UsersService {
           description: roleName === 'CONTROLEUR_PRESENCE'
             ? 'Contrôle des présences par scan des QR codes'
             : roleName === 'SURVEILLANT_INTERNAT' ? 'Gestion de l’internat : chambres, appel du soir, sorties, santé'
+            : roleName === 'OUSTAZ' ? 'Oustaz de l’internat : ses halkhas et la mémorisation du Coran de leurs élèves'
             : roleName === 'ASSOCIATION_PARENTS' ? 'Bureau de l’association des parents d’élèves : cotisations et caisse de l’APE' : roleName,
         }),
       });
@@ -512,6 +519,21 @@ export class UsersService {
   }
 
   /** A staff account that also has the parent role is linked to the family's parent record. */
+  /** Halkhas of an oustaz; an account without the role keeps none. */
+  private circlesFor(roles: string[], value: unknown) {
+    if (!roles.includes('OUSTAZ')) return [];
+    try { return validCircles(value); } catch (error: any) { throw new BadRequestException(error.message); }
+  }
+
+  private async saveCircles(keycloakId: string, circles: string[]) {
+    const local = await this.prisma.user.findFirst({ where: { keycloakId }, select: { id: true } });
+    if (!local) return;
+    await this.prisma.$transaction([
+      this.prisma.quranCircleTeacher.deleteMany({ where: { userId: local.id, circle: { notIn: circles } } }),
+      ...circles.map(circle => this.prisma.quranCircleTeacher.upsert({ where: { circle_userId: { circle, userId: local.id } }, update: {}, create: { circle, userId: local.id } })),
+    ]);
+  }
+
   private async linkableParent(roles: string[], parentId?: string | null, keycloakId?: string) {
     if (!roles.includes('PARENT') || !parentId) return null;
     const parent = await this.prisma.parent.findUnique({ where: { id: parentId }, select: { id: true } });
