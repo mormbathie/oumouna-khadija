@@ -6,6 +6,7 @@ export type FeatureDefinition = { key: string; label: string; description: strin
 export const FEATURES: FeatureDefinition[] = [
   { key: 'quranCircles', category: 'Scolarité', label: 'Halkhas coraniques', description: 'Groupes coraniques des élèves et affectation groupée.', defaultEnabled: true },
   { key: 'quranMemorization', category: 'Scolarité', label: 'Mémorisation du Coran', description: 'Suivi des sourates apprises par élève, progression par classe, fiche à imprimer et section du bulletin.', defaultEnabled: true },
+  { key: 'quranReader', category: 'Scolarité', label: 'Le Saint Coran', description: 'Lecture du Coran pour tous : pages du Mushaf de Médine, texte arabe et traduction française, récitation par Al-Husary et d’autres récitateurs.', defaultEnabled: true },
   { key: 'islamicLife', category: 'Scolarité', label: 'Vie islamique', description: 'Date hégirienne, heures de prière, verset et hadith du jour, mode Ramadan et fêtes islamiques.', defaultEnabled: true },
   { key: 'classLists', category: 'Scolarité', label: 'Listes nominatives', description: 'Listes des élèves par classe, à l’écran, imprimées ou en Excel.', defaultEnabled: true },
   { key: 'grades', category: 'Scolarité', label: 'Notes et bulletins', description: 'Saisie des notes et bulletins trimestriels.', defaultEnabled: true },

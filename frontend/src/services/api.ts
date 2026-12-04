@@ -198,6 +198,11 @@ export const islamicApi = {
   setAdjustment: (adjustment: number) => api.put('/islamic/hijri-adjustment', { adjustment }).then((r) => r.data),
 };
 
+export const quranApi = {
+  surahs: () => api.get('/quran/surahs').then((r) => r.data),
+  page: (page: number) => api.get(`/quran/pages/${page}`).then((r) => r.data),
+};
+
 export const quranMemorizationApi = {
   overview: (params?: { classroomId?: string; quranCircle?: string }) => api.get('/quran-memorization', { params }).then((r) => r.data),
   student: (id: string) => api.get(`/quran-memorization/students/${id}`).then((r) => r.data),

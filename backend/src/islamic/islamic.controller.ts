@@ -7,6 +7,7 @@ import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { RequireFeature } from '../features/feature.decorator';
 import { IslamicService } from './islamic.service';
 import { QuranMemorizationService } from './quran-memorization.service';
+import { QuranService } from './quran.service';
 
 const STAFF = ['ADMIN', 'DIRECTEUR', 'COMPTABLE', 'ENSEIGNANT', 'CONTROLEUR_PRESENCE', 'SURVEILLANT_INTERNAT', 'ASSOCIATION_PARENTS'];
 
@@ -68,4 +69,23 @@ export class QuranMemorizationController {
   setSurah(@Param('id') id: string, @Param('surah') surah: string, @Body() body: any, @CurrentUser() actor: any) {
     return this.memorization.setSurah(id, surah, body, actor);
   }
+}
+
+@ApiTags('Le Saint Coran')
+@RequireFeature('quranReader')
+@Controller('quran')
+@UseGuards(JwtAuthGuard, RolesGuard)
+@ApiBearerAuth()
+export class QuranReaderController {
+  constructor(private readonly quran: QuranService) {}
+
+  @Get('surahs')
+  @Roles(...STAFF, 'PARENT')
+  @ApiOperation({ summary: 'Les 114 sourates et leur première page dans le Mushaf de Médine' })
+  surahs() { return this.quran.surahs(); }
+
+  @Get('pages/:page')
+  @Roles(...STAFF, 'PARENT')
+  @ApiOperation({ summary: 'Une page du Mushaf de Médine (1 à 604) : texte arabe et traduction française' })
+  page(@Param('page') page: string) { return this.quran.page(page); }
 }

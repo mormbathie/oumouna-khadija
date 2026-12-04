@@ -37,6 +37,7 @@ import { IslamicLifePage } from './pages/IslamicLifePage';
 import { NotificationsPage } from './pages/NotificationsPage';
 import { BoardingPage } from './pages/BoardingPage';
 
+const QuranPage = lazy(() => import('./pages/QuranPage').then((module) => ({ default: module.QuranPage })));
 const AttendanceScanPage = lazy(() => import('./pages/AttendanceScanPage').then((module) => ({ default: module.AttendanceScanPage })));
 
 const RequireAuth: React.FC<{ children: React.ReactNode }> = ({ children }) => {
@@ -78,6 +79,7 @@ export const App: React.FC = () => (
           <Route path="students" element={<RequireRoles roles={['ADMIN', 'DIRECTEUR', 'COMPTABLE', 'ENSEIGNANT', 'PARENT']}><StudentsPage /></RequireRoles>} />
           <Route path="class-lists" element={<RequireFeature feature="classLists"><RequireRoles roles={['ADMIN', 'DIRECTEUR', 'COMPTABLE', 'ENSEIGNANT']}><ClassListsPage /></RequireRoles></RequireFeature>} />
           <Route path="quran-memorization" element={<RequireFeature feature="quranMemorization"><RequireRoles roles={['ADMIN', 'DIRECTEUR', 'ENSEIGNANT']}><QuranMemorizationPage /></RequireRoles></RequireFeature>} />
+          <Route path="quran" element={<RequireFeature feature="quranReader"><RequireRoles roles={['ADMIN', 'DIRECTEUR', 'COMPTABLE', 'ENSEIGNANT', 'CONTROLEUR_PRESENCE', 'SURVEILLANT_INTERNAT', 'ASSOCIATION_PARENTS', 'PARENT']}><Suspense fallback={<div className="p-8 text-sm text-slate-500">Chargement du Coran…</div>}><QuranPage /></Suspense></RequireRoles></RequireFeature>} />
           <Route path="islamic-life" element={<RequireFeature feature="islamicLife"><RequireRoles roles={['ADMIN', 'DIRECTEUR', 'COMPTABLE', 'ENSEIGNANT', 'CONTROLEUR_PRESENCE', 'SURVEILLANT_INTERNAT', 'ASSOCIATION_PARENTS', 'PARENT']}><IslamicLifePage /></RequireRoles></RequireFeature>} />
           <Route path="quran-circles" element={<RequireFeature feature="quranCircles"><RequireRoles roles={['ADMIN', 'DIRECTEUR']}><QuranCirclesPage /></RequireRoles></RequireFeature>} />
           <Route path="notifications" element={<RequireFeature feature="whatsapp"><RequireRoles roles={['ADMIN', 'DIRECTEUR', 'COMPTABLE']}><NotificationsPage /></RequireRoles></RequireFeature>} />
