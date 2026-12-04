@@ -1,6 +1,6 @@
 import { school } from '../config/school';
 import { hijriLabel } from './hijri';
-import { htmlToPdf } from './financialPrint';
+import { FIT_SCRIPT, TWO_PAGE_CSS, htmlToPdf } from './financialPrint';
 
 export type GroupedLine = {
   amount: number; title: string; type?: string; billingMonth?: string | null; invoiceNumber?: string;
@@ -50,11 +50,10 @@ export function groupedDocumentHtml(doc: GroupedDocument, autoPrint = true) {
   const receipt = doc.kind === 'receipt';
   const title = receipt ? 'REÇU DE PAIEMENT — FAMILLE' : 'FACTURE FAMILLE';
   const rows = compactLines(doc.lines);
-  const dense = rows.length > 8 ? ' dense' : '';
   const when = new Date(doc.date);
   const payer = doc.payer ? `${doc.payer.firstName || ''} ${doc.payer.lastName || ''}`.trim() : '';
   const children = [...new Set(doc.lines.map(line => `${line.student.firstName || ''} ${line.student.lastName || ''}`.trim()))];
-  const copy = (label: string) => `<article class="copy${dense}">
+  const copy = (label: string) => `<article class="copy">
     <header><img src="${escape(new URL(school.logo, window.location.origin).href)}" alt=""><div class="school"><h1>${escape(school.name)}</h1><p>${escape(school.address)}</p><p>${escape(school.phones.join(' / '))}</p></div><span class="copy-label">${escape(label)}</span></header>
     <div class="heading"><h2>${escape(title)}</h2><span>Année scolaire ${escape(doc.academicYear || school.year)}</span></div>
     <div class="meta"><div><span>${receipt ? 'Reçu n°' : 'Référence'}</span><strong>${escape(doc.reference)}</strong></div><div><span>Date</span><strong>${escape(when.toLocaleDateString('fr-FR'))} · ${escape(hijriLabel(when))}</strong></div><div><span>Parent / payeur</span><strong>${escape(payer || '—')}${doc.payer?.phone ? ` · ${escape(doc.payer.phone)}` : ''}</strong></div></div>
@@ -75,12 +74,13 @@ export function groupedDocumentHtml(doc: GroupedDocument, autoPrint = true) {
     .meta{display:grid;grid-template-columns:1fr 1fr 1.4fr;gap:3mm}.meta div{display:flex;flex-direction:column}.meta span{font-size:8.5px;color:#52685d}.meta strong{overflow-wrap:anywhere}
     .children{margin:0}table{width:100%;border-collapse:collapse}th,td{border-bottom:1px solid #d7e2dc;padding:1.2mm 1.5mm;text-align:left;vertical-align:top}th{font-size:8.5px;color:#52685d;text-transform:uppercase}
     .num{text-align:right;white-space:nowrap}tfoot td{border-top:1.5px solid #166534;border-bottom:0;font-weight:bold;font-size:12px;color:#14532d}
-    .dense{font-size:8.5px;gap:.8mm}.dense th,.dense td{padding:.6mm 1.2mm}.small{margin:0;font-size:9px}
+    .small{margin:0;font-size:9px}
     .signatures{margin-top:auto;display:grid;grid-template-columns:1fr 1fr;gap:8mm;min-height:11mm;font-size:9px;text-align:center}.signatures div{border-top:1px solid #94aaa0;padding-top:1.5mm}
     .cut{display:flex;align-items:center;gap:3mm;color:#64748b;font-size:8px}.cut:before,.cut:after{content:'';flex:1;border-top:1px dashed #94a3b8}
+    ${TWO_PAGE_CSS}
     @media screen{body{background:#e8eeeb;padding:8mm}.sheet{background:#fff;box-shadow:0 2px 14px #bbc8c0}}
     @media print{body{-webkit-print-color-adjust:exact;print-color-adjust:exact}.sheet{margin:0}}
-  </style></head><body><main class="sheet">${copy('Exemplaire parent')}<div class="cut">✂ Découper suivant les pointillés</div>${copy('Exemplaire comptabilité')}</main>${autoPrint ? `<script>window.addEventListener('load',function(){window.focus();window.print()});</script>` : ''}</body></html>`;
+  </style></head><body><main class="sheet">${copy('Exemplaire parent')}<div class="cut">✂ Découper suivant les pointillés</div>${copy('Exemplaire comptabilité')}</main><script>${FIT_SCRIPT}${autoPrint ? `;window.addEventListener('load',function(){oumounaFit();window.focus();window.print()})` : `;window.addEventListener('load',oumounaFit)`}</script></body></html>`;
 }
 
 export function printGroupedDocument(doc: GroupedDocument) {

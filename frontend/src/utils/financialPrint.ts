@@ -9,6 +9,20 @@ const withHijri = (value?: string | Date) => { const shown = date(value); const 
 const field = (label: string, value: unknown) => `<div class="field"><span>${escape(t(label))}</span><strong>${escape(value || '—')}</strong></div>`;
 const discountLabel = (type?: string) => ({ DISCOUNT: 'Réduction accordée', SOCIAL_CASE: 'Cas social', STAFF_CHILD_NP: 'Enfant personnel NP', STAFF_CHILD_P: 'Enfant personnel P' }[type || ''] || 'Réduction accordée');
 
+/**
+ * Both copies share one A4 page while they fit. When a copy would overflow (many lines, a long reason),
+ * each copy gets its own page at a comfortable size instead of shrinking or cutting anything.
+ */
+export const TWO_PAGE_CSS = `.two-pages .sheet{height:auto;overflow:visible;display:block}.two-pages .copy{height:auto;min-height:272mm;overflow:visible;font-size:11px;gap:1.5mm;padding:5mm 6mm;break-after:page;page-break-after:always}.two-pages .copy:last-of-type{break-after:auto;page-break-after:auto}.two-pages .cut{display:none}.two-pages th,.two-pages td{padding:1.5mm 2mm}@media screen{.two-pages .copy{margin-bottom:8mm;background:#fff}}`;
+export const FIT_SCRIPT = `function oumounaFit(){var over=[].some.call(document.querySelectorAll('.copy'),function(c){return c.scrollHeight>c.clientHeight+1});if(over)document.body.classList.add('two-pages');return over}`;
+/** Same check from the page that builds the PDF. */
+export function fitCopies(doc: Document) {
+  if (doc.body.classList.contains('two-pages')) return true; // already split by the page's own script
+  const over = Array.from(doc.querySelectorAll<HTMLElement>('.copy')).some(copy => copy.scrollHeight > copy.clientHeight + 1);
+  if (over) doc.body.classList.add('two-pages');
+  return over;
+}
+
 // Shared A4 layout: identical financial information on both detachable copies.
 export function financialPrintHtml(invoice: any, payment?: any, refund?: any, autoPrint = true) {
   const student = invoice.student || {}, parent = student.parent || {};
@@ -42,8 +56,9 @@ export function financialPrintHtml(invoice: any, payment?: any, refund?: any, au
     .identity{padding:1mm 2.5mm;gap:4mm}.identity>div{gap:.4mm}.field{gap:0}.purpose{padding:.5mm 0 1mm}.received{padding:1.2mm 3mm}.received strong{font-size:13px}.discount{padding:1mm 2mm}.totals>div{padding:1mm 1.5mm;gap:.3mm}.totals strong{font-size:11px}.signatures{min-height:9mm}
     @media screen{body{background:#e8eeeb;padding:8mm}.sheet{background:#fff;box-shadow:0 2px 14px #bbc8c0}}
     @media print{body{-webkit-print-color-adjust:exact;print-color-adjust:exact}.sheet{margin:0}}
+    ${TWO_PAGE_CSS}
     .refund-print .sheet{grid-template-rows:134mm 8mm 134mm}.refund-print .copy{height:134mm;gap:.5mm;font-size:9.5px;line-height:1.2}.refund-print .copy>p{margin:0;overflow-wrap:anywhere}.refund-print .signatures{min-height:10mm}.refund-print .purpose{padding:.5mm 0 1mm}.refund-print .identity>div{gap:.5mm}.refund-print .heading h2{font-size:12px}
-  </style></head><body class="${refund ? 'refund-print' : ''}"><main class="sheet">${copy('Exemplaire parent')}<div class="cut">✂ ${escape(t('Découper suivant les pointillés'))}</div>${copy('Exemplaire comptabilité')}</main>${autoPrint ? `<script>window.addEventListener('load',function(){window.focus();window.print()});</script>` : ''}</body></html>`;
+  </style></head><body class="${refund ? 'refund-print' : ''}"><main class="sheet">${copy('Exemplaire parent')}<div class="cut">✂ ${escape(t('Découper suivant les pointillés'))}</div>${copy('Exemplaire comptabilité')}</main><script>${FIT_SCRIPT}${autoPrint ? `;window.addEventListener('load',function(){oumounaFit();window.focus();window.print()})` : `;window.addEventListener('load',oumounaFit)`}</script></body></html>`;
 }
 
 export function printFinancialDocument(invoice: any, payment?: any) {
@@ -68,7 +83,7 @@ export function financialPdfName(invoice: any, refund?: any) {
   return `${name}-${clean(String(refund?.refundNumber || invoice.invoiceNumber || 'document'))}.pdf`;
 }
 
-/** Renders a printable page (with a `.sheet` element) to a one-page A4 PDF and downloads it. */
+/** Renders a printable page (with a `.sheet` element) to an A4 PDF: one page, or one page per copy when it is too full. */
 export async function htmlToPdf(html: string, fileName: string) {
   const [{ default: html2canvas }, { jsPDF }] = await Promise.all([import('html2canvas'), import('jspdf')]);
   const frame = document.createElement('iframe');
@@ -82,19 +97,24 @@ export async function htmlToPdf(html: string, fileName: string) {
     await Promise.all(Array.from(doc.images).map(image => image.complete ? Promise.resolve() : new Promise(done => { image.onload = image.onerror = () => done(null); })));
     const sheet = doc.querySelector('.sheet') as HTMLElement;
     sheet.style.boxShadow = 'none';
-    const canvas = await html2canvas(sheet, { scale: 2, backgroundColor: '#ffffff', useCORS: true, logging: false });
+    const split = fitCopies(doc);
+    const parts = split ? Array.from(doc.querySelectorAll<HTMLElement>('.copy')) : [sheet];
     const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
-    // Fit the sheet inside the page margins: everything stays on one page.
-    const ratio = Math.min(194 / canvas.width, 281 / canvas.height);
-    const width = canvas.width * ratio, height = canvas.height * ratio;
-    pdf.addImage(canvas.toDataURL('image/jpeg', 0.92), 'JPEG', (210 - width) / 2, 8, width, height);
+    for (const [index, part] of parts.entries()) {
+      const canvas = await html2canvas(part, { scale: 2, backgroundColor: '#ffffff', useCORS: true, logging: false });
+      if (index) pdf.addPage();
+      // Fit inside the page margins.
+      const ratio = Math.min(194 / canvas.width, 281 / canvas.height);
+      const width = canvas.width * ratio, height = canvas.height * ratio;
+      pdf.addImage(canvas.toDataURL('image/jpeg', 0.92), 'JPEG', (210 - width) / 2, 8, width, height);
+    }
     pdf.save(fileName);
   } finally {
     frame.remove();
   }
 }
 
-/** Downloads the receipt (both copies, parent and accounting) as a one-page A4 PDF. */
+/** Downloads the receipt (both copies, parent and accounting) as an A4 PDF. */
 export function downloadFinancialPdf(invoice: any, payment?: any, refund?: any) {
   return htmlToPdf(financialPrintHtml(invoice, payment, refund, false), financialPdfName(invoice, refund));
 }
