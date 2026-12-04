@@ -9,7 +9,8 @@ export type QuranAyah = {
   arabic: string; french: string;
 };
 export type QuranSurah = { number: number; name: string; transliteration: string; translation: string; revelation: string; verses: number; startPage: number };
-type QuranText = { surahs: QuranSurah[]; ayahs: QuranAyah[]; byPage: Map<number, QuranAyah[]> };
+export type QuranJuz = { number: number; startPage: number; surah: number; ayah: number };
+type QuranText = { surahs: QuranSurah[]; juz: QuranJuz[]; ayahs: QuranAyah[]; byPage: Map<number, QuranAyah[]> };
 
 /** The first verse of every surah except Al-Fatiha and At-Tawba starts with the basmala in this edition: it is shown as a header instead. */
 export function stripBasmala(surah: number, ayah: number, text: string, basmala: string) {
@@ -38,7 +39,10 @@ export function buildQuran(arabic: any, french: any): QuranText {
     });
   });
   if (ayahs.length !== 6236 || byPage.size !== LAST_PAGE) throw new Error('Pagination du Mushaf incomplète');
-  return { surahs, ayahs, byPage };
+  const juz: QuranJuz[] = [];
+  for (const ayah of ayahs) if (!juz.length || juz[juz.length - 1].number !== ayah.juz) juz.push({ number: ayah.juz, startPage: ayah.page, surah: ayah.surah, ayah: ayah.ayah });
+  if (juz.length !== 30) throw new Error('Découpage en juz incomplet');
+  return { surahs, juz, ayahs, byPage };
 }
 
 /**
@@ -72,6 +76,9 @@ export class QuranService {
   }
 
   async surahs() { return (await this.text()).surahs; }
+
+  /** Table of contents: the 114 surahs and the 30 juz with their first page. */
+  async index() { const quran = await this.text(); return { surahs: quran.surahs, juz: quran.juz }; }
 
   async page(value: unknown) {
     const page = Number(value);

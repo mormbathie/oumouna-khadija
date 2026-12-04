@@ -74,8 +74,15 @@ export const Layout: React.FC = () => {
 
   const groups = navigationCategories.map(category => ({ ...category, items: category.routes.map(route => navItems.find(item => item.to === route)).filter((item): item is typeof navItems[number] => Boolean(item)) })).filter(category => category.items.length);
 
-  const mobileShortNames: Record<string, string> = { '/': 'Accueil', '/parent-portal': 'Mes enfants', '/students': 'Élèves', '/finances': 'Paiements', '/attendance/scan': 'Scanner', '/attendance': 'Présences', '/grades': 'Notes', '/profile': 'Profil', '/teacher-badge': 'Badger' };
-  const mobilePriority = activeRole === 'PARENT' ? ['/parent-portal', '/students', '/profile'] : activeRole === 'ENSEIGNANT' ? ['/teacher-badge', '/students', '/grades', '/profile'] : activeRole === 'CONTROLEUR_PRESENCE' ? ['/attendance/scan', '/attendance', '/profile'] : activeRole === 'SURVEILLANT_INTERNAT' ? ['/boarding', '/profile'] : activeRole === 'OUSTAZ' ? ['/quran-circles', '/quran-memorization', '/quran', '/profile'] : activeRole === 'ASSOCIATION_PARENTS' ? ['/ape', '/profile'] : ['/', '/students', '/finances', '/attendance/scan', '/attendance', '/profile'];
+  const mobileShortNames: Record<string, string> = { '/': 'Accueil', '/parent-portal': 'Mes enfants', '/students': 'Élèves', '/finances': 'Paiements', '/attendance/scan': 'Scanner', '/attendance': 'Présences', '/grades': 'Notes', '/profile': 'Profil', '/teacher-badge': 'Pointage', '/quran': 'Coran', '/staff-attendance': 'Pointage', '/quran-memorization': 'Hifz', '/quran-circles': 'Halkhas', '/boarding': 'Internat', '/ape': 'APE' };
+  // Phone tab bar: the Quran and clocking in come first, right after each role's main page.
+  const mobilePriority = activeRole === 'PARENT' ? ['/parent-portal', '/quran', '/students', '/profile']
+    : activeRole === 'ENSEIGNANT' ? ['/teacher-badge', '/quran', '/students', '/grades']
+    : activeRole === 'CONTROLEUR_PRESENCE' ? ['/attendance/scan', '/staff-attendance', '/quran', '/attendance']
+    : activeRole === 'SURVEILLANT_INTERNAT' ? ['/boarding', '/quran', '/profile']
+    : activeRole === 'OUSTAZ' ? ['/quran-memorization', '/quran', '/quran-circles', '/profile']
+    : activeRole === 'ASSOCIATION_PARENTS' ? ['/ape', '/quran', '/profile']
+    : ['/', '/quran', '/staff-attendance', '/students', '/finances', '/attendance/scan', '/profile'];
   const mobileTabs = mobilePriority
     .map(to => navItems.find(item => item.to === to)).filter((item): item is typeof navItems[number] => Boolean(item)).slice(0, 4);
   const currentPage = navItems.find(item => item.to === pathname);

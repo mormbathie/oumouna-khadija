@@ -200,6 +200,7 @@ export const islamicApi = {
 
 export const quranApi = {
   surahs: () => api.get('/quran/surahs').then((r) => r.data),
+  index: () => api.get('/quran/index').then((r) => r.data),
   page: (page: number) => api.get(`/quran/pages/${page}`).then((r) => r.data),
 };
 

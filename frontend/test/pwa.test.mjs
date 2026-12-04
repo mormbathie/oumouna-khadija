@@ -5,19 +5,19 @@ import vm from 'node:vm';
 
 const workerSource = readFileSync(new URL('../pwa/service-worker.js', import.meta.url), 'utf8');
 function worker() {
-  const events = {}, stores = new Map(), requests = [];
+  const events = {}, stores = new Map(), requests = [], fetched = [];
   let networkError = false, skipped = 0, claimed = 0;
   const cache = name => {
     if (!stores.has(name)) stores.set(name, new Map());
-    return { add: async request => { requests.push(request); stores.get(name).set('/offline.html', new Response('Public offline notice')); }, match: async key => stores.get(name).get(key) };
+    return { add: async request => { requests.push(request); stores.get(name).set('/offline.html', new Response('Public offline notice')); }, match: async key => stores.get(name).get(key), put: async (key, value) => { stores.get(name).set(key, value); }, keys: async () => [...stores.get(name).keys()], delete: async key => stores.get(name).delete(key) };
   };
   vm.runInNewContext(workerSource.replace('__BUILD_VERSION__', 'test-version'), {
     self: { location: { origin: 'https://school.test' }, addEventListener: (name, fn) => events[name] = fn, skipWaiting: () => skipped++, clients: { claim: async () => claimed++ } },
     caches: { open: async name => cache(name), keys: async () => [...stores.keys()], delete: async name => stores.delete(name) },
     Request: class { constructor(url, options) { this.url = url; Object.assign(this, options); } },
-    URL, Response, fetch: async () => { if (networkError) throw Error('Offline'); return new Response('Network-only page'); },
+    URL, Response, fetch: async request => { if (networkError) throw Error('Offline'); fetched.push(request.url || request); return new Response('Network-only page'); },
   });
-  return { events, stores, requests, fail: () => networkError = true, counts: () => ({ skipped, claimed }) };
+  return { events, stores, requests, fetched, fail: () => networkError = true, counts: () => ({ skipped, claimed }) };
 }
 const navigate = url => ({ url, mode: 'navigate', method: 'GET' });
 const wait = (w, name) => { let promise; w.events[name]({ waitUntil: value => promise = value }); return promise; };
@@ -41,6 +41,19 @@ test('API, downloads, authentication, external requests and writes are never int
     w.events.fetch({ request, respondWith: () => assert.fail('Must stay on the network') });
   }
   assert.equal(w.stores.size, 0);
+});
+test('Medina Mushaf pages (public images) are cached once and then served offline, and kept across updates', async () => {
+  const w = worker();
+  const page = { url: 'https://quran.ksu.edu.sa/png_big/262.png', mode: 'no-cors', method: 'GET' };
+  let response; w.events.fetch({ request: page, respondWith: value => response = value }); await response;
+  assert.deepEqual([...w.stores.get('assakina-mushaf-v1').keys()], ['https://quran.ksu.edu.sa/png_big/262.png']);
+  w.fail(); w.events.fetch({ request: page, respondWith: value => response = value });
+  assert.equal(await (await response).text(), 'Network-only page', 'served from the cache without the network');
+  for (const other of ['https://quran.ksu.edu.sa/other/1.png', 'https://cdn.islamic.network/quran/audio/128/ar.husary/1.mp3']) {
+    w.events.fetch({ request: { url: other, mode: 'no-cors', method: 'GET' }, respondWith: () => assert.fail('Other external requests stay on the network') });
+  }
+  await wait(w, 'install'); await wait(w, 'activate');
+  assert.ok(w.stores.has('assakina-mushaf-v1'), 'an app update keeps the downloaded pages');
 });
 test('updates clean only app-owned caches and activate only when explicitly requested', async () => {
   const w = worker(); w.stores.set('assakina-offline-old', new Map()); w.stores.set('other-app', new Map()); await wait(w, 'install'); await wait(w, 'activate');

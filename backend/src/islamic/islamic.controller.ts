@@ -94,6 +94,11 @@ export class QuranReaderController {
   @ApiOperation({ summary: 'Les 114 sourates et leur première page dans le Mushaf de Médine' })
   surahs() { return this.quran.surahs(); }
 
+  @Get('index')
+  @Roles(...STAFF, 'PARENT')
+  @ApiOperation({ summary: 'Sommaire du Mushaf : sourates et juz avec leur première page' })
+  index() { return this.quran.index(); }
+
   @Get('pages/:page')
   @Roles(...STAFF, 'PARENT')
   @ApiOperation({ summary: 'Une page du Mushaf de Médine (1 à 604) : texte arabe et traduction française' })
