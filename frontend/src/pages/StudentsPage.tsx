@@ -15,6 +15,7 @@ import { useAuth } from '../auth/AuthContext';
 import { classesApi, parentsApi, studentsApi } from '../services/api';
 import { quranCircles } from '../config/quranCircles';
 import { FamilyBillingModal } from '../components/FamilyBillingModal';
+import { PrayerBand, useIslamicToday } from '../components/islamic/IslamicWidgets';
 
 const studentDocuments: { value: string; label: string; accept: string }[] = [
   { value: 'BIRTH_CERTIFICATE', label: 'Extrait de naissance', accept: '.pdf,.jpg,.jpeg,.png,.webp' },
@@ -46,6 +47,9 @@ export const StudentsPage: React.FC = () => {
   const isAdmin = roles.includes('ADMIN');
   const { isEnabled } = useFeatures();
   const halkhas = isEnabled('quranCircles');
+  // Teachers land on this page: today's prayer times are shown at the top, as on the dashboard.
+  const teacherHome = roles.includes('ENSEIGNANT') && !manager && !roles.includes('COMPTABLE') && isEnabled('islamicLife');
+  const { data: islamicToday } = useIslamicToday(teacherHome);
   const isAccountant = roles.includes('COMPTABLE') || roles.includes('ADMIN');
   const canRegister = manager || roles.includes('COMPTABLE');
   const canSeeFinances = manager || (!roles.includes('ENSEIGNANT') && (roles.includes('COMPTABLE') || roles.includes('PARENT')));
@@ -417,6 +421,7 @@ export const StudentsPage: React.FC = () => {
 
   return (
     <div className="min-w-0 space-y-5 sm:space-y-6">
+      {teacherHome && islamicToday && <PrayerBand data={islamicToday} compact />}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h2 className="text-xl font-bold text-slate-800">{t("Enrollment & Student Records")}</h2>

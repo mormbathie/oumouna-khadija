@@ -1,7 +1,8 @@
 import { DoorBadgeSettings } from '../components/DoorBadgeSettings';
 import { t, locale, statusLabel } from "../i18n/index";
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { BrowserMultiFormatReader } from '@zxing/browser';
+import { useQrScanner } from '../utils/useQrScanner';
+import { ScannerControls } from '../components/ScannerControls';
 import { staffAttendanceApi } from '../services/api';
 import { useAuth } from '../auth/AuthContext';
 
@@ -23,7 +24,6 @@ export const StaffAttendancePage = () => {
   const [holidayDate, setHolidayDate] = useState('');
   const [holidayName, setHolidayName] = useState('');
   const videoRef = useRef<HTMLVideoElement>(null);
-  const controlsRef = useRef<any>(null);
   const busyRef = useRef(false);
   const lastScanRef = useRef({ code: '', at: 0 });
 
@@ -52,16 +52,7 @@ export const StaffAttendancePage = () => {
     finally { busyRef.current = false; setBusy(false); }
   }, [load, punchAction]);
 
-  useEffect(() => {
-    if (!cameraActive || !videoRef.current) return;
-    let disposed = false;
-    const reader = new BrowserMultiFormatReader();
-    reader.decodeFromConstraints({ audio: false, video: { facingMode: { ideal: 'environment' } } }, videoRef.current, (result) => {
-      if (result) void scan(result.getText());
-    }).then((controls) => { if (disposed) controls.stop(); else controlsRef.current = controls; })
-      .catch(() => { if (!disposed) { setCameraActive(false); setError(t("Camera unavailable. You can enter the code manually.")); } });
-    return () => { disposed = true; controlsRef.current?.stop(); controlsRef.current = null; };
-  }, [cameraActive, scan]);
+  const scanner = useQrScanner(videoRef, cameraActive, (text) => { void scan(text); }, () => { setCameraActive(false); setError(t("Camera unavailable. You can enter the code manually.")); });
 
   const finalize = async () => {
     if (!window.confirm(t("Mark teachers without a check-in absent on {0} ?", [date]))) return;
@@ -90,7 +81,7 @@ export const StaffAttendancePage = () => {
     <div className="grid gap-5 lg:grid-cols-2">
       <section className="rounded-2xl bg-white p-4 shadow-sm sm:p-5">
         <div className="mb-3 flex justify-between gap-3"><h3 className="font-bold">{t("Scanner")}</h3><button onClick={() => setCameraActive(!cameraActive)} className="text-sm text-amber-700">{cameraActive ? t("Stop") : t("Start")} {t("the camera")}</button></div>
-        <div className="overflow-hidden rounded-xl bg-slate-950"><video ref={videoRef} muted playsInline className={`h-[min(42dvh,360px)] min-h-52 w-full object-contain ${cameraActive ? 'block' : 'hidden'}`} />{!cameraActive && <div className="grid min-h-52 place-items-center text-slate-400">{t("Camera off")}</div>}</div>
+        <div className="overflow-hidden rounded-xl bg-slate-950"><video ref={videoRef} muted playsInline className={`h-[min(42dvh,360px)] min-h-52 w-full object-contain ${cameraActive ? 'block' : 'hidden'}`} />{!cameraActive && <div className="grid min-h-52 place-items-center text-slate-400">{t("Camera off")}</div>}</div>{cameraActive && <ScannerControls scanner={scanner} />}
         <form onSubmit={(event) => { event.preventDefault(); void scan(code); }} className="mt-3 flex flex-wrap gap-2"><input value={code} onChange={(event) => setCode(event.target.value)} placeholder={t("Teacher code")} className="min-w-0 flex-1 rounded-lg border p-3" /><button disabled={busy} className="rounded-lg bg-amber-700 px-4 py-3 font-semibold text-white">{t("Save")}</button></form>
       </section>
       <section className="rounded-2xl bg-white p-4 shadow-sm sm:p-5">

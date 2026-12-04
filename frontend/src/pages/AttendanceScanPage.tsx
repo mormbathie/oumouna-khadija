@@ -1,6 +1,7 @@
 import { t, locale } from "../i18n/index";
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { BrowserMultiFormatReader } from '@zxing/browser';
+import { useQrScanner } from '../utils/useQrScanner';
+import { ScannerControls } from '../components/ScannerControls';
 import {
   AlertCircle, Camera, CameraOff, Check, CheckCircle2, Clock3, ScanLine,
   ShieldCheck, UserRound, Users, XCircle,
@@ -49,7 +50,6 @@ export const AttendanceScanPage: React.FC = () => {
   const [finalizing, setFinalizing] = useState(false);
   const [finalizeMessage, setFinalizeMessage] = useState('');
   const videoRef = useRef<HTMLVideoElement>(null);
-  const controlsRef = useRef<any>(null);
   const inFlightRef = useRef(false);
   const lastCodeRef = useRef({ code: '', at: 0 });
   const today = schoolDate();
@@ -106,29 +106,13 @@ export const AttendanceScanPage: React.FC = () => {
     }
   }, [today]);
 
-  useEffect(() => {
-    if (!cameraActive || !videoRef.current) return;
-    let disposed = false;
-    const reader = new BrowserMultiFormatReader();
-    setCameraError('');
-    reader.decodeFromConstraints({ audio: false, video: { facingMode: { ideal: 'environment' } } }, videoRef.current, (result) => {
-      if (result && !inFlightRef.current) void processScan(result.getText());
-    }).then((controls) => {
-      if (disposed) controls.stop();
-      else controlsRef.current = controls;
-    }).catch((error: any) => {
-      if (disposed) return;
-      setCameraError(error?.name === 'NotAllowedError'
-        ? t("Allow camera access in your browser, or enter the student ID below.")
-        : messageFrom(error));
-      setCameraActive(false);
-    });
-    return () => {
-      disposed = true;
-      controlsRef.current?.stop();
-      controlsRef.current = null;
-    };
-  }, [cameraActive, processScan]);
+  useEffect(() => { if (cameraActive) setCameraError(''); }, [cameraActive]);
+  const scanner = useQrScanner(videoRef, cameraActive, (text) => { if (!inFlightRef.current) void processScan(text); }, (error: any) => {
+    setCameraError(error?.name === 'NotAllowedError'
+      ? t("Allow camera access in your browser, or enter the student ID below.")
+      : messageFrom(error));
+    setCameraActive(false);
+  });
 
   useEffect(() => {
     let active = true;
@@ -212,6 +196,7 @@ export const AttendanceScanPage: React.FC = () => {
             </button>
           </div>
 
+          {cameraActive && <ScannerControls scanner={scanner} />}
           <div className="relative overflow-hidden rounded-xl bg-slate-950">
             <video ref={videoRef} className={'h-[min(42dvh,360px)] min-h-52 w-full object-contain ' + (cameraActive ? 'block' : 'hidden')} muted playsInline />
             {!cameraActive && <div className="grid min-h-52 place-items-center p-6 text-center text-slate-400"><div><Camera className="mx-auto mb-3 h-10 w-10 text-slate-600" /><p className="text-sm">{t("The camera is off")}</p><p className="mt-1 text-xs">{t("Start scanning or enter a student ID.")}</p></div></div>}

@@ -155,3 +155,69 @@ export function HadithCard({ hadith }: { hadith: NonNullable<IslamicToday['hadit
     <p className="mt-auto pt-3 text-[11px] text-stone-400">Source : {hadith.source}</p>
   </article>;
 }
+
+// ── Azan at prayer time ─────────────────────────────────────────────────────────
+// Same provider as the Quran recitations (Aladhan / Islamic Network).
+const ADHAN_AUDIO = 'https://cdn.aladhan.com/audio/adhans/a1.mp3';
+const ADHAN_KEY = 'oumouna.adhan.enabled';
+const readAdhan = () => { try { return localStorage.getItem(ADHAN_KEY) === '1'; } catch { return false; } };
+const listeners = new Set<(on: boolean) => void>();
+let adhanAudio: HTMLAudioElement | null = null;
+
+export function playAdhan() {
+  adhanAudio ??= new Audio(ADHAN_AUDIO);
+  adhanAudio.currentTime = 0;
+  return adhanAudio.play();
+}
+export function stopAdhan() { adhanAudio?.pause(); }
+
+/** Each person switches the azan on for themselves (kept on this device). */
+export function useAdhanSetting() {
+  const [on, setOn] = useState(readAdhan);
+  useEffect(() => { listeners.add(setOn); return () => { listeners.delete(setOn); }; }, []);
+  const change = (value: boolean) => {
+    try { localStorage.setItem(ADHAN_KEY, value ? '1' : '0'); } catch { /* private browsing: kept for this visit only */ }
+    listeners.forEach(listener => listener(value));
+    if (value && 'Notification' in window && Notification.permission === 'default') void Notification.requestPermission().catch(() => undefined);
+  };
+  return [on, change] as const;
+}
+
+/** Mounted once in the layout: plays the azan and shows a notification when a prayer time comes. */
+export function AdhanScheduler({ enabled }: { enabled: boolean }) {
+  const [on] = useAdhanSetting();
+  const { data } = useIslamicToday(enabled && on);
+  const played = useRef<string>('');
+  useEffect(() => {
+    if (!enabled || !on || !data) return;
+    const check = () => {
+      const now = Date.now();
+      const due = data.prayers.filter(prayer => FIVE.includes(prayer.key))
+        .find(prayer => { const at = new Date(prayer.time).getTime(); return now >= at && now - at < 90_000; });
+      if (!due || played.current === due.time) return;
+      played.current = due.time;
+      void playAdhan().catch(() => undefined);
+      try { if ('Notification' in window && Notification.permission === 'granted') new Notification(`Heure de la prière : ${due.name}`, { body: `${due.nameAr} · ${prayerTime(due.time)}`, icon: '/oumouna-khadija-logo.png' }); } catch { /* notifications unavailable */ }
+    };
+    check();
+    const timer = window.setInterval(check, 15_000);
+    return () => window.clearInterval(timer);
+  }, [enabled, on, data]);
+  return null;
+}
+
+/** Switch and test button for the azan. */
+export function AdhanToggle() {
+  const [on, setOn] = useAdhanSetting();
+  const [playing, setPlaying] = useState(false);
+  const test = () => {
+    if (playing) { stopAdhan(); setPlaying(false); return; }
+    setPlaying(true);
+    playAdhan().then(() => adhanAudio?.addEventListener('ended', () => setPlaying(false), { once: true })).catch(() => setPlaying(false));
+  };
+  return <div className="flex flex-wrap items-center gap-2 rounded-xl border border-[#e8e0cb] bg-white p-3 text-sm">
+    <label className="flex min-h-10 flex-1 items-center gap-2 font-medium text-[#30331f]"><input type="checkbox" checked={on} onChange={e => setOn(e.target.checked)} className="h-4 w-4 accent-amber-700" />
+      Jouer l’azan à l’heure de chaque prière <span className="font-normal text-slate-500">(tant que l’application est ouverte sur cet appareil)</span></label>
+    <button type="button" onClick={test} className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-[#e8e0cb] px-3 font-semibold text-[#30331f]">{playing ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}{playing ? 'Arrêter' : 'Écouter l’azan'}</button>
+  </div>;
+}

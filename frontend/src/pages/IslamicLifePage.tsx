@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { CalendarPlus, CalendarX2, Printer, Settings2 } from 'lucide-react';
 import { islamicApi, staffAttendanceApi } from '../services/api';
 import { useAuth } from '../auth/AuthContext';
-import { HadithCard, PrayerBand, VerseCard, prayerTime, resetIslamicToday, useIslamicToday } from '../components/islamic/IslamicWidgets';
+import { AdhanToggle, HadithCard, PrayerBand, VerseCard, prayerTime, resetIslamicToday, useIslamicToday } from '../components/islamic/IslamicWidgets';
 import { escapeHtml, printSchoolDocument } from '../utils/schoolDocuments';
 
 const card = 'rounded-2xl border border-[#e8e0cb] bg-white p-5 shadow-[0_1px_2px_rgba(48,51,31,0.04),0_8px_24px_-12px_rgba(48,51,31,0.12)]';
@@ -73,6 +73,7 @@ export function IslamicLifePage() {
     {failed && !today && <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">Les informations du jour sont momentanément indisponibles.</p>}
 
     {today && <PrayerBand data={today} />}
+    <AdhanToggle />
     {today && (today.verse || today.hadith) && <section className="grid grid-cols-1 gap-4 lg:grid-cols-2">
       {today.verse && <VerseCard verse={today.verse} />}
       {today.hadith && <HadithCard hadith={today.hadith} />}
