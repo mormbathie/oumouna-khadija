@@ -284,6 +284,12 @@ export const financesApi = {
   correctPayment: (id: string, data: any) => api.post(`/finance-control/payments/${id}/correct`, data).then(r => r.data),
   correctionHistory: (id: string) => api.get(`/finance-control/invoices/${id}/corrections`).then(r => r.data),
   settleBatch: (data: any) => api.post('/finances/payments/settle-batch', data).then((r) => r.data),
+  family: (parentId: string) => api.get(`/finances/families/${parentId}`).then((r) => r.data),
+  payFamily: (parentId: string, data: { invoices: { id: string; balance: number }[]; paymentMethod: string; reference?: string; notes?: string }) =>
+    api.post(`/finances/families/${parentId}/pay`, data).then((r) => r.data),
+  payYear: (studentId: string, data: { paymentMethod?: string; reference?: string; notes?: string; preview?: boolean }) =>
+    api.post(`/finances/students/${studentId}/pay-year`, data).then((r) => r.data),
+  batchReceipt: (batchId: string) => api.get(`/finances/receipts/batch/${batchId}`).then((r) => r.data),
   recordPayment: (data: any) => api.post('/finances/payments', data).then((r) => r.data),
   emailInvoice: (id: string) => api.post(`/finances/invoices/${id}/email`).then((r) => r.data),
   emailReceipt: (id: string) => api.post(`/finances/payments/${id}/email-receipt`).then((r) => r.data),

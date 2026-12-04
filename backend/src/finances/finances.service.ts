@@ -258,6 +258,30 @@ export class FinancesService {
     return { ...result, emailDelivery };
   }
 
+  /** Pays the given balances in full inside an open transaction; all payments share the batch id. */
+  async settleInTransaction(tx: Prisma.TransactionClient, items: { id: string; balance: number }[],
+    data: { paymentMethod: PaymentMethod; reference?: string; notes?: string }, author: { id: string; name: string; role: string }, batchId: string) {
+    const paymentDate = new Date();
+    await openCashDay(tx, cashDay(paymentDate));
+    const payments: { invoiceId: string; paymentId: string; paymentNumber: string; amount: number }[] = [];
+    // Stable order and exact approved balances prevent stale selections and double payment.
+    for (const item of [...items].sort((a, b) => a.id.localeCompare(b.id))) {
+      const updated = await tx.invoice.updateMany({
+        where: { id: item.id, cancelledAt: null, balance: item.balance },
+        data: { paidAmount: { increment: item.balance }, balance: 0, status: InvoiceStatus.PAID },
+      });
+      if (updated.count !== 1) throw new BadRequestException('Une facture a changé ou est déjà réglée. Aucun paiement du lot n’a été enregistré. Actualisez la page.');
+      const payment = await tx.payment.create({ data: {
+        invoiceId: item.id, amount: item.balance, paymentDate, paymentMethod: data.paymentMethod,
+        paymentNumber: 'REC-' + paymentDate.getFullYear() + '-' + randomUUID().toUpperCase(),
+        reference: data.reference, notes: data.notes, batchId,
+        receivedBy: author.name, receivedById: author.id, receivedByRole: author.role,
+      } });
+      payments.push({ invoiceId: item.id, paymentId: payment.id, paymentNumber: payment.paymentNumber, amount: item.balance });
+    }
+    return payments;
+  }
+
   async settleBatch(data: {
     invoices: { id: string; balance: number }[];
     paymentMethod: PaymentMethod;
@@ -276,26 +300,9 @@ export class FinancesService {
       throw new BadRequestException('Référence ou notes invalides (1 000 caractères maximum).');
     }
     const author = actorStamp(actor);
-    const paymentDate = new Date();
     const batchId = randomUUID();
     return this.prisma.$transaction(async tx => {
-      await openCashDay(tx, cashDay(paymentDate));
-      const payments: { invoiceId: string; paymentId: string; paymentNumber: string; amount: number }[] = [];
-      // Stable order and exact approved balances prevent stale selections and double payment.
-      for (const item of [...data.invoices].sort((a, b) => a.id.localeCompare(b.id))) {
-        const updated = await tx.invoice.updateMany({
-          where: { id: item.id, cancelledAt: null, balance: item.balance },
-          data: { paidAmount: { increment: item.balance }, balance: 0, status: InvoiceStatus.PAID },
-        });
-        if (updated.count !== 1) throw new BadRequestException('Une facture a changé ou est déjà réglée. Aucun paiement du lot n’a été enregistré. Actualisez la page.');
-        const payment = await tx.payment.create({ data: {
-          invoiceId: item.id, amount: item.balance, paymentDate, paymentMethod: data.paymentMethod,
-          paymentNumber: 'REC-' + paymentDate.getFullYear() + '-' + randomUUID().toUpperCase(),
-          reference: data.reference, notes: data.notes,
-          receivedBy: author.name, receivedById: author.id, receivedByRole: author.role,
-        } });
-        payments.push({ invoiceId: item.id, paymentId: payment.id, paymentNumber: payment.paymentNumber, amount: item.balance });
-      }
+      const payments = await this.settleInTransaction(tx, data.invoices, data, author, batchId);
       const total = payments.reduce((sum, payment) => sum + payment.amount, 0);
       await tx.businessAudit.create({ data: {
         action: 'PAYMENT_BATCH_SETTLED', entityId: batchId,

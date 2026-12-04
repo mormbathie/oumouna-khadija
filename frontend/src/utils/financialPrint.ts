@@ -10,7 +10,7 @@ const field = (label: string, value: unknown) => `<div class="field"><span>${esc
 const discountLabel = (type?: string) => ({ DISCOUNT: 'Réduction accordée', SOCIAL_CASE: 'Cas social', STAFF_CHILD_NP: 'Enfant personnel NP', STAFF_CHILD_P: 'Enfant personnel P' }[type || ''] || 'Réduction accordée');
 
 // Shared A4 layout: identical financial information on both detachable copies.
-export function financialPrintHtml(invoice: any, payment?: any, refund?: any) {
+export function financialPrintHtml(invoice: any, payment?: any, refund?: any, autoPrint = true) {
   const student = invoice.student || {}, parent = student.parent || {};
   const title = refund ? t('Justificatif de remboursement') : payment ? t('SCHOOL PAYMENT RECEIPT') : t('Invoice');
   const number = refund?.refundNumber || payment?.paymentNumber || invoice.invoiceNumber;
@@ -31,17 +31,19 @@ export function financialPrintHtml(invoice: any, payment?: any, refund?: any) {
     <footer>${escape(t(payment ? 'Please keep this receipt as proof of payment.' : 'Cette facture ne constitue pas un reçu de paiement.'))}</footer>
   </article>`;
   return `<!doctype html><html lang="${getLanguage()}" dir="${getLanguage() === 'ar' ? 'rtl' : 'ltr'}"><head><meta charset="utf-8"><title>${escape(title)} · ${escape(number)}</title><style>
-    @page{size:A4 portrait;margin:8mm}*{box-sizing:border-box}body{margin:0;color:#172c25;font:10px/1.35 Arial,Helvetica,sans-serif;background:#fff}
-    .sheet{width:194mm;margin:auto;display:grid;grid-template-rows:136mm 9mm 136mm}.copy{height:136mm;padding:4mm 5mm;border:1px solid #b8c9c1;border-radius:3mm;display:flex;flex-direction:column;gap:.8mm;break-inside:avoid;page-break-inside:avoid}
+    @page{size:A4 portrait;margin:6mm}html,body{height:auto}*{box-sizing:border-box}body{margin:0;color:#172c25;font:10px/1.35 Arial,Helvetica,sans-serif;background:#fff}
+    .sheet{width:194mm;height:276mm;overflow:hidden;margin:auto;display:grid;grid-template-rows:134mm 8mm 134mm}.copy{height:134mm;overflow:hidden;padding:4mm 5mm;border:1px solid #b8c9c1;border-radius:3mm;display:flex;flex-direction:column;gap:.8mm;break-inside:avoid;page-break-inside:avoid}
     header{display:flex;align-items:center;gap:3mm;border-bottom:1.5px solid #166534;padding-bottom:2mm}header img{width:18mm;height:18mm;object-fit:contain;flex-shrink:0}.school{flex:1}h1{font-size:12px;text-transform:uppercase;margin:0 0 1mm;color:#14532d}header p{margin:0;font-size:9px}.copy-label{max-width:28mm;padding:2mm;border:1px solid #166534;border-radius:1mm;font-size:9px;font-weight:bold;text-align:center;color:#14532d}
     .heading,.metadata{display:flex;justify-content:space-between;gap:4mm;align-items:start}.heading{align-items:center;padding:1mm 0}h2{font-size:13px;margin:0;color:#14532d}.heading>span{font-size:9px}.metadata>.field{flex:1}.metadata>.field:last-child{text-align:end}.field{display:flex;flex-direction:column;gap:.4mm;min-width:0}.field>span,.purpose>span,.totals span{font-size:9px;color:#52685d}.field strong{overflow-wrap:anywhere}
     .identity{display:grid;grid-template-columns:1fr 1fr;gap:5mm;padding:1.5mm 3mm;border:1px solid #d7e2dc;border-radius:1.5mm}.identity>div{display:grid;gap:1mm}.purpose{display:flex;flex-direction:column;border-bottom:1px solid #d7e2dc;padding:1mm 0 2mm;overflow-wrap:anywhere}
     .received{display:flex;justify-content:space-between;align-items:center;border:1.5px solid #166534;border-radius:1.5mm;padding:2mm 3mm;color:#14532d}.received strong{font-size:15px}.discount{display:flex;flex-direction:column;gap:.5mm;padding:1.5mm 2mm;border:1px solid #d6b85b;background:#fff9df;border-radius:1.5mm;color:#5f4b0b}.discount small{font-size:8px}.totals{display:grid;grid-template-columns:repeat(3,1fr);border:1px solid #b8c9c1;border-radius:1.5mm}.totals>div{padding:1.5mm;display:flex;flex-direction:column;gap:1mm}.totals>div+div{border-inline-start:1px solid #b8c9c1}.totals strong{font-size:12px}.balance strong{color:#14532d}
     .status{display:flex;justify-content:space-between;gap:4mm;font-size:9px;overflow-wrap:anywhere}.status>span{flex:1}.signatures{margin-top:auto;display:grid;grid-template-columns:1fr 1fr;gap:8mm;min-height:12mm;font-size:9px;text-align:center}.signatures>div{border-top:1px solid #94aaa0;padding-top:1.5mm}footer{font-size:8px;color:#52685d;text-align:center}.cut{display:flex;align-items:center;justify-content:center;gap:3mm;color:#64748b;font-size:8px}.cut:before,.cut:after{content:'';flex:1;border-top:1px dashed #94a3b8}
+    .copy{padding:3mm 4.5mm;gap:.6mm}header{padding-bottom:1.5mm}header img{width:15mm;height:15mm}h1{font-size:11.5px}header p{font-size:8.5px}h2{font-size:12px}.heading{padding:.5mm 0}
+    .identity{padding:1mm 2.5mm;gap:4mm}.identity>div{gap:.4mm}.field{gap:0}.purpose{padding:.5mm 0 1mm}.received{padding:1.2mm 3mm}.received strong{font-size:13px}.discount{padding:1mm 2mm}.totals>div{padding:1mm 1.5mm;gap:.3mm}.totals strong{font-size:11px}.signatures{min-height:9mm}
     @media screen{body{background:#e8eeeb;padding:8mm}.sheet{background:#fff;box-shadow:0 2px 14px #bbc8c0}}
     @media print{body{-webkit-print-color-adjust:exact;print-color-adjust:exact}.sheet{margin:0}}
-    .refund-print .sheet{grid-template-rows:135mm 9mm 135mm}.refund-print .copy{height:135mm;gap:.5mm;font-size:9.5px;line-height:1.2}.refund-print .copy>p{margin:0;overflow-wrap:anywhere}.refund-print .signatures{min-height:10mm}.refund-print .purpose{padding:.5mm 0 1mm}.refund-print .identity>div{gap:.5mm}.refund-print .heading h2{font-size:12px}
-  </style></head><body class="${refund ? 'refund-print' : ''}"><main class="sheet">${copy('Exemplaire parent')}<div class="cut">✂ ${escape(t('Découper suivant les pointillés'))}</div>${copy('Exemplaire comptabilité')}</main><script>window.addEventListener('load',function(){window.focus();window.print()});</script></body></html>`;
+    .refund-print .sheet{grid-template-rows:134mm 8mm 134mm}.refund-print .copy{height:134mm;gap:.5mm;font-size:9.5px;line-height:1.2}.refund-print .copy>p{margin:0;overflow-wrap:anywhere}.refund-print .signatures{min-height:10mm}.refund-print .purpose{padding:.5mm 0 1mm}.refund-print .identity>div{gap:.5mm}.refund-print .heading h2{font-size:12px}
+  </style></head><body class="${refund ? 'refund-print' : ''}"><main class="sheet">${copy('Exemplaire parent')}<div class="cut">✂ ${escape(t('Découper suivant les pointillés'))}</div>${copy('Exemplaire comptabilité')}</main>${autoPrint ? `<script>window.addEventListener('load',function(){window.focus();window.print()});</script>` : ''}</body></html>`;
 }
 
 export function printFinancialDocument(invoice: any, payment?: any) {
@@ -56,4 +58,43 @@ export function printRefundReceipt(refund: any) {
   if (!w) { window.alert(t('Allow pop-ups to print the receipt.')); return; }
   w.opener = null;
   w.document.open(); w.document.write(financialPrintHtml(refund.payment.invoice, refund.payment, refund)); w.document.close();
+}
+
+/** File name: pupil's name followed by the invoice number, e.g. "Fatimatou-BA-FAC-2026-1234.pdf". */
+export function financialPdfName(invoice: any, refund?: any) {
+  const student = invoice.student || {};
+  const clean = (value: string) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9-]+/g, '-').replace(/-+/g, '-').replace(/^-|-$/g, '');
+  const name = clean(`${student.firstName || ''} ${student.lastName || ''}`) || 'eleve';
+  return `${name}-${clean(String(refund?.refundNumber || invoice.invoiceNumber || 'document'))}.pdf`;
+}
+
+/** Renders a printable page (with a `.sheet` element) to a one-page A4 PDF and downloads it. */
+export async function htmlToPdf(html: string, fileName: string) {
+  const [{ default: html2canvas }, { jsPDF }] = await Promise.all([import('html2canvas'), import('jspdf')]);
+  const frame = document.createElement('iframe');
+  frame.setAttribute('aria-hidden', 'true');
+  Object.assign(frame.style, { position: 'fixed', left: '-10000px', top: '0', width: '210mm', height: '297mm', border: '0' });
+  document.body.appendChild(frame);
+  try {
+    const doc = frame.contentDocument!;
+    doc.open(); doc.write(html); doc.close();
+    doc.body.style.padding = '0'; doc.body.style.background = '#fff';
+    await Promise.all(Array.from(doc.images).map(image => image.complete ? Promise.resolve() : new Promise(done => { image.onload = image.onerror = () => done(null); })));
+    const sheet = doc.querySelector('.sheet') as HTMLElement;
+    sheet.style.boxShadow = 'none';
+    const canvas = await html2canvas(sheet, { scale: 2, backgroundColor: '#ffffff', useCORS: true, logging: false });
+    const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+    // Fit the sheet inside the page margins: everything stays on one page.
+    const ratio = Math.min(194 / canvas.width, 281 / canvas.height);
+    const width = canvas.width * ratio, height = canvas.height * ratio;
+    pdf.addImage(canvas.toDataURL('image/jpeg', 0.92), 'JPEG', (210 - width) / 2, 8, width, height);
+    pdf.save(fileName);
+  } finally {
+    frame.remove();
+  }
+}
+
+/** Downloads the receipt (both copies, parent and accounting) as a one-page A4 PDF. */
+export function downloadFinancialPdf(invoice: any, payment?: any, refund?: any) {
+  return htmlToPdf(financialPrintHtml(invoice, payment, refund, false), financialPdfName(invoice, refund));
 }

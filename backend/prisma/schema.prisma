@@ -439,7 +439,11 @@ model Payment {
   cancelledByName    String?
   cancelledByRole    String?
   notes              String?
+  // Payments recorded together (family payment, whole year…) share one grouped receipt.
+  batchId            String?
   createdAt          DateTime      @default(now())
+
+  @@index([batchId])
 }
 
 model Attendance {

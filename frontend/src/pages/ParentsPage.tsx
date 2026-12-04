@@ -1,5 +1,7 @@
 import { t } from "../i18n/index";
 import React, { useEffect, useState } from 'react';
+import { FamilyBillingModal } from '../components/FamilyBillingModal';
+import { useAuth } from '../auth/AuthContext';
 import {
   UserCheck,
   UserPlus,
@@ -56,6 +58,9 @@ const ParentWhatsApp: React.FC<{ parent: any; onSaved: () => void }> = ({ parent
 export const ParentsPage: React.FC = () => {
   const { isEnabled } = useFeatures();
   const [parents, setParents] = useState<any[]>([]);
+  const [familyParentId, setFamilyParentId] = useState<string | null>(null);
+  const { hasRole } = useAuth();
+  const canBill = hasRole(['ADMIN', 'DIRECTEUR', 'COMPTABLE']);
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
   const [showAddModal, setShowAddModal] = useState(false);
@@ -232,10 +237,13 @@ export const ParentsPage: React.FC = () => {
                   </div>
                 </div>
               </div>
+              {canBill && p.students?.length > 0 && <button type="button" onClick={() => setFamilyParentId(p.id)} className="mt-4 w-full rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-900 hover:bg-amber-100">Facture famille / paiement groupé</button>}
             </div>
           ))}
         </div>
       )}
+
+      {familyParentId && <FamilyBillingModal parentId={familyParentId} onClose={() => { setFamilyParentId(null); void loadParents(); }} />}
 
       {/* Modal: Nouveau Parent */}
       {showAddModal && (

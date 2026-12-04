@@ -20,10 +20,11 @@ import {
   Sparkles,
   Mail,
   MessageCircle,
+  Download,
 } from 'lucide-react';
 import { financesApi, classesApi, studentsApi, notificationsApi, monthlyBillingApi } from '../services/api';
 import { MonthlyBillingPanel, SKIP_REASONS } from '../components/MonthlyBillingPanel';
-import { printPaymentReceipt } from '../utils/receipt';
+import { downloadPaymentReceipt, printPaymentReceipt } from '../utils/receipt';
 import { WhatsAppModal } from '../components/WhatsAppLinks';
 import { useFeatures } from '../auth/FeaturesContext';
 
@@ -838,11 +839,19 @@ export const FinancesPage: React.FC = () => {
               </button>}
               <button
                 type="button"
+                onClick={() => void downloadPaymentReceipt(currentReceiptPayment)}
+                className="inline-flex items-center space-x-1.5 px-4 py-2 border border-slate-300 bg-white hover:bg-slate-100 text-slate-800 rounded-lg text-xs font-semibold"
+              >
+                <Download className="w-3.5 h-3.5" />
+                <span>Télécharger le PDF</span>
+              </button>
+              <button
+                type="button"
                 onClick={handlePrintReceipt}
                 className="inline-flex items-center space-x-1.5 px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-xs font-semibold shadow-md"
               >
                 <Printer className="w-3.5 h-3.5" />
-                <span>{t("Imprimer / enregistrer PDF")}</span>
+                <span>Imprimer</span>
               </button>
             </div>
           </div>
