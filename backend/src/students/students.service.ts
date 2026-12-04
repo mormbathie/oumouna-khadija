@@ -1,3 +1,4 @@
+import { taughtBy, teacherEmails, teaches } from '../auth/teacher-scope';
 import { findOrCreateParent } from '../parents/parent-identity';
 import { syncOpenTuition } from '../finances/tuition-sync';
 import { syncRegistrationInvoice } from '../finances/registration-sync';
@@ -54,14 +55,15 @@ export class StudentsService {
     } else if (isTeacher) {
       if (!requester.email) return [];
       const assigned = await this.prisma.classroom.findMany({
-        where: { teacher: { is: { email: requester.email } } },
+        where: taughtBy(requester.email),
         select: { id: true },
       });
       const classroomIds = assigned.map((item) => item.id);
-      if (classroomIds.length === 0 || (classId && !classroomIds.includes(classId))) return [];
-      where.enrollments = {
-        some: { classroomId: classId ? classId : { in: classroomIds } },
-      };
+      // A teacher who is also a parent sees the pupils of their classes and their own children.
+      const ownChildren = roles.includes('PARENT') && !classId ? await parentStudentScope(this.prisma, requester).catch(() => null) : null;
+      if ((classroomIds.length === 0 && !ownChildren) || (classId && !classroomIds.includes(classId))) return [];
+      const taught: Prisma.StudentWhereInput = { enrollments: { some: { classroomId: classId ? classId : { in: classroomIds } } } };
+      where.AND = [...(where.AND || []), ownChildren ? { OR: [taught, ownChildren] } : taught];
     } else if (classId) {
       where.enrollments = { some: { classroomId: classId } };
     }
@@ -70,9 +72,7 @@ export class StudentsService {
       where,
       include: {
         departure: true,
-        parent: isTeacher
-          ? { select: { id: true, firstName: true, lastName: true, phone: true, relation: true } }
-          : true,
+        parent: true,
         guardians: { include: { parent: true }, orderBy: [{ isPrimary: 'desc' as const }, { createdAt: 'asc' as const }] },
         enrollments: {
           where: { academicYear: { isCurrent: true } },
@@ -104,13 +104,11 @@ export class StudentsService {
       where: { id },
       include: {
         departure: true,
-        parent: isTeacher
-          ? { select: { id: true, firstName: true, lastName: true, phone: true, relation: true } }
-          : { include: { ...((isManager || isParent) ? { documents: { orderBy: { createdAt: 'desc' as const } } } : {}) } },
+        parent: { include: { ...((isManager || isParent) ? { documents: { orderBy: { createdAt: 'desc' as const } } } : {}) } },
         guardians: { include: { parent: true }, orderBy: [{ isPrimary: 'desc' as const }, { createdAt: 'asc' as const }] },
         ...((isManager || isParent) ? { documents: { orderBy: { createdAt: 'desc' as const } } } : {}),
         enrollments: {
-          include: { classroom: { include: { teacher: { select: { email: true } } } }, academicYear: true },
+          include: { classroom: { include: teacherEmails }, academicYear: true },
           orderBy: [{ academicYear: { isCurrent: 'desc' } }, { academicYear: { startDate: 'desc' } }],
         },
         ...(!isTeacher ? {
@@ -140,7 +138,8 @@ export class StudentsService {
       throw new NotFoundException(`Élève avec l'ID ${id} non trouvé`);
     }
     if (!isManager && roles.includes('ENSEIGNANT') &&
-        !student.enrollments.some((item) => item.classroom.teacher?.email === requester.email)) {
+        !student.enrollments.some((item) => teaches(item.classroom, requester.email)) &&
+        !(roles.includes('PARENT') && await this.ownChild(id, requester))) {
       throw new NotFoundException(`Élève avec l'ID ${id} non trouvé`);
     }
     if (roles.includes('COMPTABLE') && !isManager) {
@@ -167,6 +166,11 @@ export class StudentsService {
     return { ...student, actionHistory, attendanceSummary, calculatedFees: student.enrollments[0] ? feeBreakdown({ ...student, registrationKind: student.enrollments[0].registrationKind === 'RENEWAL' ? 'RENEWAL' : 'NEW' }, student.enrollments[0].classroom) : null };
   }
 
+  private async ownChild(id: string, requester: any) {
+    const scope = await parentStudentScope(this.prisma, requester).catch(() => null);
+    return Boolean(scope && await this.prisma.student.count({ where: { AND: [{ id }, scope] } }));
+  }
+
   async getPhoto(id: string, requester: any) {
     const roles: string[] = requester?.roles || [];
     const isManager = roles.includes('ADMIN') || roles.includes('DIRECTEUR');
@@ -180,7 +184,7 @@ export class StudentsService {
         id: true,
         parent: { select: { email: true } },
         enrollments: {
-          select: { classroom: { select: { teacher: { select: { email: true } } } } },
+          select: { classroom: { select: teacherEmails } },
         },
       },
     });
@@ -191,7 +195,8 @@ export class StudentsService {
       throw new NotFoundException('Élève introuvable.');
     }
     if (!scannerOnly && isTeacher &&
-        !student.enrollments.some((item) => item.classroom.teacher?.email === requester.email)) {
+        !student.enrollments.some((item) => teaches(item.classroom, requester.email)) &&
+        !(roles.includes('PARENT') && await this.ownChild(id, requester))) {
       throw new NotFoundException('Élève introuvable.');
     }
     return this.documents.studentPhoto(id);

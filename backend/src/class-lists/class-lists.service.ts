@@ -1,3 +1,4 @@
+import { taughtBy, teacherEmails, teaches } from '../auth/teacher-scope';
 import { BadRequestException, ForbiddenException, Injectable } from '@nestjs/common';
 import ExcelJS from 'exceljs';
 import { Prisma } from '@prisma/client';
@@ -47,7 +48,7 @@ export class ClassListsService {
     if (query.classId) classWhere.id = String(query.classId);
     if (teacherOnly) {
       if (!requester?.email) throw new ForbiddenException('Aucune classe ne vous est affectée.');
-      classWhere.teacher = { is: { email: requester.email } };
+      Object.assign(classWhere, taughtBy(requester.email));
     }
     const studentWhere: Prisma.StudentWhereInput = { status: 'ACTIVE', departure: { is: null } };
     if (query.gender) studentWhere.gender = query.gender as any;

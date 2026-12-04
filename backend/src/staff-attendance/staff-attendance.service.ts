@@ -93,7 +93,7 @@ export class StaffAttendanceService {
   async list(dateStr?: string) {
     const settings = await this.settings();
     const day = this.date(dateStr || this.localTime(new Date(), settings.timeZone).date);
-    const teachers = await this.prisma.user.findMany({ where: { role: Role.ENSEIGNANT }, orderBy: [{ lastName: 'asc' }, { firstName: 'asc' }] });
+    const teachers = await this.prisma.user.findMany({ where: { OR: [{ role: Role.ENSEIGNANT }, { roles: { has: 'ENSEIGNANT' } }] }, orderBy: [{ lastName: 'asc' }, { firstName: 'asc' }] });
     const records = await this.prisma.staffAttendance.findMany({ where: { date: day } });
     const byTeacher = new Map(records.map((record) => [record.teacherId, record]));
     const isRestDay = this.restDays(settings.restDays).includes(day.getUTCDay());
@@ -107,7 +107,7 @@ export class StaffAttendanceService {
     const day = this.date(dateStr);
     if (dateStr > today) throw new BadRequestException('Impossible de clôturer une date future.');
     await this.assertWorkingDay(day, settings.restDays);
-    const teachers = await this.prisma.user.findMany({ where: { role: Role.ENSEIGNANT }, select: { id: true } });
+    const teachers = await this.prisma.user.findMany({ where: { OR: [{ role: Role.ENSEIGNANT }, { roles: { has: 'ENSEIGNANT' } }] }, select: { id: true } });
     const result = await this.prisma.$transaction(async tx => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(20261019)`;
       return tx.staffAttendance.createMany({ data: teachers.map(teacher => ({ teacherId: teacher.id, date: day, status: AttendanceStatus.ABSENT })), skipDuplicates: true });

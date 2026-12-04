@@ -45,8 +45,21 @@ export class AuthService {
     return response.json();
   }
 
-  async directLogin(rawUsername: string, password: string, totp?: string) {
+  /**
+   * Sign-in with a phone number: a parent account is named after its number; a staff account is
+   * found from the phone saved on it (only when exactly one account carries that number).
+   */
+  async resolveLogin(rawUsername: string) {
     const username = loginIdentifier(rawUsername);
+    if (!/^\d{6,15}$/.test(username)) return username;
+    if (await this.prisma.user.findFirst({ where: { username }, select: { id: true } })) return username;
+    const staff = (await this.prisma.user.findMany({ where: { phone: { not: null } }, select: { username: true, phone: true } }))
+      .filter(user => user.username && loginIdentifier(user.phone || '') === username);
+    return staff.length === 1 ? staff[0].username! : username;
+  }
+
+  async directLogin(rawUsername: string, password: string, totp?: string) {
+    const username = await this.resolveLogin(rawUsername);
     try {
       const tokenData = await this.exchangeToken({ grant_type: 'password', username, password, ...(totp ? { totp } : {}) });
 

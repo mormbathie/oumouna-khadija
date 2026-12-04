@@ -2,7 +2,7 @@ import { AccountSecurityService } from './account-security.service';
 import { Controller, Get, Post, Body, UseGuards, Req, Res, UnauthorizedException } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import { ApiTags, ApiOperation, ApiBearerAuth, ApiBody } from '@nestjs/swagger';
-import { AuthService, loginIdentifier } from './auth.service';
+import { AuthService } from './auth.service';
 import { Public } from './decorators/public.decorator';
 import { CurrentUser } from './decorators/current-user.decorator';
 import { JwtAuthGuard } from './guards/jwt-auth.guard';
@@ -42,7 +42,7 @@ export class AuthController {
   })
   async login(@Body() body: { username: string; password: string; totp?: string }, @Req() request: Request, @Res({ passthrough: true }) response: Response) {
     // Two-step sign-in: an account with an authenticator app is asked for its code after the password.
-    if (!body?.totp && await this.security.requiresOtp(loginIdentifier(body?.username), request.ip || 'unknown')) {
+    if (!body?.totp && await this.security.requiresOtp(await this.authService.resolveLogin(body?.username), request.ip || 'unknown')) {
       throw new UnauthorizedException({ code: 'TOTP_REQUIRED', message: 'Saisissez le code à 6 chiffres de votre application d’authentification.' });
     }
     const tokens = await this.authService.directLogin(body.username, body.password, body.totp);

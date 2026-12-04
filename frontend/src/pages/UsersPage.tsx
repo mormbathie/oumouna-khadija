@@ -1,7 +1,7 @@
 import { t, roleLabel } from "../i18n/index";
 import React, { useCallback, useEffect, useState } from 'react';
 import { KeyRound, LogOut, Pencil, Plus, RefreshCw, ShieldCheck, ShieldOff, Trash2, UserCog, X } from 'lucide-react';
-import { usersApi } from '../services/api';
+import { parentsApi, usersApi } from '../services/api';
 import { useAuth } from '../auth/AuthContext';
 
 interface ManagedUser {
@@ -13,9 +13,46 @@ interface ManagedUser {
   lastName: string;
   enabled: boolean;
   roles: string[];
+  phone?: string;
+  parentId?: string | null;
+  parentName?: string | null;
 }
 
-const emptyForm = { username: '', email: '', firstName: '', lastName: '', role: 'ENSEIGNANT' };
+type RoleForm = { roles: string[]; phone: string; parentId: string };
+
+/** Several roles can be ticked: a person can be accountant, teacher and parent at the same time. */
+function RoleFields({ value, onChange, lockAdmin }: { value: RoleForm; onChange: (next: RoleForm) => void; lockAdmin?: boolean }) {
+  const [parents, setParents] = useState<any[]>([]);
+  const [search, setSearch] = useState('');
+  const isParent = value.roles.includes('PARENT');
+  useEffect(() => {
+    if (!isParent) return;
+    const timer = setTimeout(() => { parentsApi.getAll(search || undefined).then(rows => setParents(Array.isArray(rows) ? rows.slice(0, 50) : [])).catch(() => setParents([])); }, 250);
+    return () => clearTimeout(timer);
+  }, [isParent, search]);
+  const toggle = (role: string) => onChange({ ...value, roles: value.roles.includes(role) ? value.roles.filter(item => item !== role) : [...value.roles, role] });
+  return <div className="space-y-3 sm:col-span-2">
+    <fieldset><legend className="text-xs font-medium text-slate-700">Rôles * <span className="font-normal text-slate-500">(cochez-en un ou plusieurs)</span></legend>
+      <div className="mt-1 grid grid-cols-1 gap-1.5 sm:grid-cols-2">{roleOptions.map(option => {
+        const locked = lockAdmin && option.value === 'ADMIN';
+        return <label key={option.value} className={`flex min-h-10 items-center gap-2 rounded-lg border px-3 py-2 text-sm ${value.roles.includes(option.value) ? 'border-amber-500 bg-amber-50 text-amber-900' : 'border-slate-200 text-slate-700'}`}>
+          <input type="checkbox" disabled={locked} checked={value.roles.includes(option.value)} onChange={() => toggle(option.value)} className="h-4 w-4 accent-amber-600" />{option.label}</label>;
+      })}</div>
+    </fieldset>
+    <label className="block text-xs font-medium text-slate-700">Téléphone <span className="font-normal text-slate-500">(permet aussi de se connecter avec ce numéro)</span><input inputMode="tel" value={value.phone} onChange={e => onChange({ ...value, phone: e.target.value })} placeholder="77 123 45 67" className="mt-1 w-full rounded-lg border border-slate-200 p-2.5 text-sm" /></label>
+    {isParent && <div className="rounded-lg border border-amber-200 bg-amber-50/50 p-3">
+      <p className="text-xs font-medium text-slate-700">Fiche parent liée <span className="font-normal text-slate-500">(pour voir ses enfants dans le portail parent)</span></p>
+      <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Rechercher par nom ou téléphone…" className="mt-2 w-full rounded-lg border border-slate-200 bg-white p-2 text-sm" />
+      <select value={value.parentId} onChange={e => onChange({ ...value, parentId: e.target.value })} className="mt-2 w-full rounded-lg border border-slate-200 bg-white p-2.5 text-sm">
+        <option value="">— Aucune fiche liée —</option>
+        {value.parentId && !parents.some(parent => parent.id === value.parentId) && <option value={value.parentId}>Fiche actuelle</option>}
+        {parents.map(parent => <option key={parent.id} value={parent.id}>{parent.firstName} {parent.lastName} · {parent.phone}</option>)}
+      </select>
+    </div>}
+  </div>;
+}
+
+const emptyForm = { username: '', email: '', firstName: '', lastName: '', roles: ['ENSEIGNANT'], phone: '', parentId: '' };
 const roleOptions = [
   { value: 'ADMIN', label: t("Administrateur") },
   { value: 'DIRECTEUR', label: t("Directeur") },
@@ -44,7 +81,7 @@ export const UsersPage: React.FC = () => {
   const [resetUser, setResetUser] = useState<ManagedUser | null>(null);
   const [resetPassword, setResetPassword] = useState('');
   const [editingUser, setEditingUser] = useState<ManagedUser | null>(null);
-  const [editForm, setEditForm] = useState({ email: '', firstName: '', lastName: '', role: 'ENSEIGNANT' });
+  const [editForm, setEditForm] = useState({ email: '', firstName: '', lastName: '', roles: ['ENSEIGNANT'] as string[], phone: '', parentId: '' });
 
   const loadUsers = useCallback(async () => {
     setLoading(true);
@@ -66,7 +103,8 @@ export const UsersPage: React.FC = () => {
     setError('');
     setSuccess('');
     try {
-      await usersApi.create(form);
+      if (!form.roles.length) throw new Error('Cochez au moins un rôle.');
+      await usersApi.create({ ...form, parentId: form.parentId || null });
       setModalOpen(false);
       setForm(emptyForm);
       setSuccess("Compte créé. Un lien d’activation et de création du mot de passe a été envoyé par e-mail.");
@@ -135,7 +173,7 @@ export const UsersPage: React.FC = () => {
 
   const openEdit = (managedUser: ManagedUser) => {
     setEditingUser(managedUser);
-    setEditForm({ email: managedUser.email, firstName: managedUser.firstName, lastName: managedUser.lastName, role: managedUser.roles.find((role) => roleOptions.some((option) => option.value === role)) || 'ENSEIGNANT' });
+    setEditForm({ email: managedUser.email, firstName: managedUser.firstName, lastName: managedUser.lastName, roles: managedUser.roles.length ? managedUser.roles : ['ENSEIGNANT'], phone: managedUser.phone || '', parentId: managedUser.parentId || '' });
     setError('');
   };
 
@@ -145,7 +183,8 @@ export const UsersPage: React.FC = () => {
     setSaving(true);
     setError('');
     try {
-      await usersApi.update(editingUser.id, editForm);
+      if (!editForm.roles.length) throw new Error('Cochez au moins un rôle.');
+      await usersApi.update(editingUser.id, { ...editForm, parentId: editForm.parentId || null });
       setEditingUser(null);
       setSuccess(t("The account {0} was updated.", [editingUser.username]));
       await loadUsers();
@@ -197,7 +236,7 @@ export const UsersPage: React.FC = () => {
                     <td className="px-4 py-3 text-slate-600">{managedUser.email || '—'}<span className={`mt-1 block text-[11px] font-medium ${managedUser.emailVerified ? 'text-amber-700' : 'text-amber-700'}`}>{managedUser.emailVerified ? t("Verified email") : t("Unverified email")}</span></td>
                     <td className="px-4 py-3"><div className="flex flex-wrap gap-1">
                       {managedUser.roles.length ? managedUser.roles.map((role) => <span key={role} className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-700">{roleLabel(role)}</span>) : <span className="text-xs text-slate-400">{t("No application role")}</span>}
-                    </div></td>
+                    </div>{managedUser.phone && <p className="mt-1 text-[11px] text-slate-500">{managedUser.phone}</p>}{managedUser.parentName && <p className="mt-1 text-[11px] text-amber-700">Parent : {managedUser.parentName}</p>}</td>
                     <td className="px-4 py-3">
                       <span className={`inline-flex items-center gap-1 rounded-full px-2 py-1 text-xs font-medium ${managedUser.enabled ? 'bg-amber-100 text-amber-800' : 'bg-rose-100 text-rose-700'}`}>
                         {managedUser.enabled ? <ShieldCheck className="w-3.5 h-3.5" /> : <ShieldOff className="w-3.5 h-3.5" />}
@@ -239,12 +278,12 @@ export const UsersPage: React.FC = () => {
       </div>}
 
       {editingUser && <div className="fixed inset-0 z-50 grid place-items-center bg-slate-900/50 p-4">
-        <form onSubmit={submitEdit} className="w-full max-w-md space-y-4 rounded-2xl bg-white p-5 shadow-2xl sm:p-6">
+        <form onSubmit={submitEdit} className="max-h-[90vh] w-full max-w-lg space-y-4 overflow-y-auto rounded-2xl bg-white p-5 shadow-2xl sm:p-6">
           <div className="flex items-center justify-between"><h3 className="font-bold text-slate-900">{t("Edit")}{editingUser.username}</h3><button type="button" onClick={() => setEditingUser(null)} aria-label={t("Close")} className="rounded-lg p-2 hover:bg-slate-100"><X className="h-4 w-4" /></button></div>
           <label className="block text-sm font-medium text-slate-700">{t("First name")}<input required value={editForm.firstName} onChange={(event) => setEditForm({ ...editForm, firstName: event.target.value })} className="mt-1 w-full rounded-lg border border-slate-200 p-3" /></label>
           <label className="block text-sm font-medium text-slate-700">{t("Last name")}<input required value={editForm.lastName} onChange={(event) => setEditForm({ ...editForm, lastName: event.target.value })} className="mt-1 w-full rounded-lg border border-slate-200 p-3" /></label>
           <label className="block text-sm font-medium text-slate-700">{t("E-mail")}<input required type="email" value={editForm.email} onChange={(event) => setEditForm({ ...editForm, email: event.target.value })} className="mt-1 w-full rounded-lg border border-slate-200 p-3" /></label>
-          <label className="block text-sm font-medium text-slate-700">{t("Role")}<select value={editForm.role} onChange={(event) => setEditForm({ ...editForm, role: event.target.value })} className="mt-1 w-full rounded-lg border border-slate-200 bg-white p-3">{roleOptions.filter((option) => editingUser.id !== currentUser?.userId || option.value === 'ADMIN').map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label>
+          <RoleFields value={editForm} onChange={next => setEditForm({ ...editForm, ...next })} lockAdmin={editingUser.id === currentUser?.userId} />
           {error && <p role="alert" className="rounded-lg bg-rose-50 p-3 text-sm text-rose-700">{error}</p>}
           <div className="flex justify-end gap-2"><button type="button" onClick={() => setEditingUser(null)} className="rounded-lg border px-4 py-2 text-sm">{t("Cancel")}</button><button disabled={saving} className="rounded-lg bg-amber-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">{saving ? t("Saving…") : t("Save")}</button></div>
         </form>
@@ -263,8 +302,8 @@ export const UsersPage: React.FC = () => {
                 <label className="text-xs font-medium text-slate-700">{t("Email address *")}<input required type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} className="mt-1 w-full rounded-lg border border-slate-200 p-2.5 text-sm" /></label>
                 <label className="text-xs font-medium text-slate-700">{t("First name *")}<input required value={form.firstName} onChange={(e) => setForm({ ...form, firstName: e.target.value })} className="mt-1 w-full rounded-lg border border-slate-200 p-2.5 text-sm" /></label>
                 <label className="text-xs font-medium text-slate-700">{t("Last name *")}<input required value={form.lastName} onChange={(e) => setForm({ ...form, lastName: e.target.value })} className="mt-1 w-full rounded-lg border border-slate-200 p-2.5 text-sm" /></label>
-                <label className="text-xs font-medium text-slate-700">{t("Role *")}<select value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value })} className="mt-1 w-full rounded-lg border border-slate-200 bg-white p-2.5 text-sm">{roleOptions.map((role) => <option key={role.value} value={role.value}>{role.label}</option>)}</select></label>
-                <p className="self-end rounded-lg bg-amber-50 p-3 text-xs text-amber-900">L’utilisateur recevra un lien sécurisé pour activer son compte et choisir son mot de passe.</p>
+                <RoleFields value={form} onChange={next => setForm({ ...form, ...next })} />
+                <p className="rounded-lg bg-amber-50 p-3 text-xs text-amber-900 sm:col-span-2">L’utilisateur recevra un lien sécurisé pour activer son compte et choisir son mot de passe.</p>
               </div>
               {error && <div role="alert" className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-xs text-rose-700">{error}</div>}
               <div className="flex justify-end gap-2 border-t border-slate-100 pt-4">

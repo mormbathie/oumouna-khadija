@@ -16,6 +16,7 @@ echo "✅ Base de données accessible."
 echo "🔄 Application du schéma Prisma..."
 node prisma/apply-financial-options.cjs
 npx --no-install prisma db push --skip-generate
+node prisma/apply-user-roles.cjs
 node prisma/apply-class-fees.cjs
 node prisma/apply-snack-registration-fix.cjs
 node prisma/apply-boarder-flag.cjs

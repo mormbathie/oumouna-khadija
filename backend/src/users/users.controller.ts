@@ -69,7 +69,7 @@ export class UsersController {
   sendPasswordReset(@Param('id') id: string) { return this.usersService.sendPasswordReset(id); }
 
   @Patch(':id')
-  update(@Param('id') id: string, @Body() body: { email: string; firstName: string; lastName: string; role: string }, @CurrentUser() actor: any) {
+  update(@Param('id') id: string, @Body() body: any, @CurrentUser() actor: any) {
     return this.usersService.update(id, body, actor.userId);
   }
 

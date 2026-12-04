@@ -92,6 +92,9 @@ model User {
   firstName          String
   lastName           String
   role               Role            @default(ENSEIGNANT)
+  // Every application role of the account (a person can be accountant, teacher and parent at once).
+  // `role` stays the main one (first by priority) for older screens and audit stamps.
+  roles              String[]        @default([])
   phone              String?
   mustChangePassword Boolean         @default(false)
   // Parent account created from a parent record (sign-in with the phone number).
@@ -102,7 +105,8 @@ model User {
   createdAt          DateTime        @default(now())
   updatedAt          DateTime        @updatedAt
 
-  classrooms       Classroom[]       @relation("TeacherClasses")
+  classrooms       Classroom[]        @relation("TeacherClasses")
+  coTaughtClasses  ClassroomTeacher[]
   staffAttendances StaffAttendance[]
   staffCard        StaffQrCard?
 
@@ -167,20 +171,21 @@ model AcademicYear {
 }
 
 model Classroom {
-  id              String       @id @default(uuid())
+  id              String             @id @default(uuid())
   name            String // e.g. "CI A", "CP B", "CM2"
   level           String // "CI", "CP", "CE1", "CE2", "CM1", "CM2"
-  capacity        Int          @default(30)
+  capacity        Int                @default(30)
   program         String?
-  monthlyTuition  Float        @default(25000)
-  registrationFee Float        @default(50000)
-  reenrollmentFee Float        @default(60000)
+  monthlyTuition  Float              @default(25000)
+  registrationFee Float              @default(50000)
+  reenrollmentFee Float              @default(60000)
   academicYearId  String
-  academicYear    AcademicYear @relation(fields: [academicYearId], references: [id], onDelete: Cascade)
+  academicYear    AcademicYear       @relation(fields: [academicYearId], references: [id], onDelete: Cascade)
   teacherId       String?
-  teacher         User?        @relation("TeacherClasses", fields: [teacherId], references: [id])
-  createdAt       DateTime     @default(now())
-  updatedAt       DateTime     @updatedAt
+  teacher         User?              @relation("TeacherClasses", fields: [teacherId], references: [id])
+  coTeachers      ClassroomTeacher[]
+  createdAt       DateTime           @default(now())
+  updatedAt       DateTime           @updatedAt
 
   enrollments Enrollment[]
   grades      Grade[]
@@ -951,4 +956,18 @@ model QuranMemorization {
 
   @@unique([studentId, surah])
   @@index([status])
+}
+
+// Additional teachers of a class (French, Arabic, Quran…); the main teacher stays Classroom.teacherId.
+model ClassroomTeacher {
+  id          String    @id @default(uuid())
+  classroomId String
+  classroom   Classroom @relation(fields: [classroomId], references: [id], onDelete: Cascade)
+  userId      String
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  subject     String?
+  createdAt   DateTime  @default(now())
+
+  @@unique([classroomId, userId])
+  @@index([userId])
 }

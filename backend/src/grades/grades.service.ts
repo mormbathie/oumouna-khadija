@@ -1,3 +1,4 @@
+import { taughtBy, teacherEmails, teaches } from '../auth/teacher-scope';
 import { ForbiddenException, Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { Term } from '@prisma/client';
@@ -11,7 +12,7 @@ export class GradesService {
     if (!roles.includes('ENSEIGNANT') || roles.includes('ADMIN') || roles.includes('DIRECTEUR')) return null;
     if (!requester?.email) return [];
     const classes = await this.prisma.classroom.findMany({
-      where: { teacher: { is: { email: requester.email } } }, select: { id: true },
+      where: taughtBy(requester.email), select: { id: true },
     });
     return classes.map((item) => item.id);
   }

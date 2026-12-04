@@ -1,3 +1,4 @@
+import { holdsRole } from '../auth/teacher-scope';
 import { BadRequestException, ForbiddenException, Injectable } from '@nestjs/common';
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { PrismaService } from '../prisma/prisma.service';
@@ -43,7 +44,7 @@ export class DoorBadgeService {
       if (received.length !== expected.length || !timingSafeEqual(received,expected)) throw new ForbiddenException('Ce QR code a été remplacé. Scannez celui affiché à la porte.');
       validateDoorLocation(data,{latitude:config.latitude,longitude:config.longitude,radiusMeters:config.radiusMeters});
       const teacher=await tx.user.findUnique({where:{keycloakId:actor.userId}});
-      if (!teacher || teacher.role !== 'ENSEIGNANT') throw new ForbiddenException('Compte professeur introuvable. Contactez la direction.');
+      if (!teacher || !holdsRole(teacher, 'ENSEIGNANT')) throw new ForbiddenException('Compte professeur introuvable. Contactez la direction.');
       return this.staff.recordPunch(tx,teacher,actor,data.action);
     });
   }

@@ -43,7 +43,7 @@ export const usersApi = {
   twoFactorStatus: () => api.get('/users/me/two-factor').then(r => r.data),
   enableTwoFactor: () => api.post('/users/me/two-factor').then(r => r.data),
   getAll: () => api.get('/users').then((r) => r.data),
-  create: (data: { username: string; email: string; firstName: string; lastName: string; password?: string; role: string }) =>
+  create: (data: { username: string; email: string; firstName: string; lastName: string; password?: string; roles: string[]; phone?: string; parentId?: string | null }) =>
     api.post('/users', data).then((r) => r.data),
   setEnabled: (id: string, enabled: boolean) =>
     api.patch(`/users/${id}/status`, { enabled }).then((r) => r.data),
@@ -53,7 +53,7 @@ export const usersApi = {
   sendActivation: (id: string) => api.post(`/users/${id}/send-activation`).then((r) => r.data),
   sendPasswordReset: (id: string) => api.post(`/users/${id}/send-password-reset`).then((r) => r.data),
   changeOwnPassword: (currentPassword: string, newPassword: string, totp?: string) => api.post('/users/me/password', { currentPassword, newPassword, totp }).then((r) => r.data),
-  update: (id: string, data: { email: string; firstName: string; lastName: string; role: string }) => api.patch(`/users/${id}`, data).then((r) => r.data),
+  update: (id: string, data: { email: string; firstName: string; lastName: string; roles: string[]; phone?: string; parentId?: string | null }) => api.patch(`/users/${id}`, data).then((r) => r.data),
   getDossier: () => api.get('/users/me/dossier').then(r => r.data),
   updateDossier: (data: Record<string, string>) => api.patch('/users/me/dossier', data).then(r => r.data),
   profilePhoto: () => api.get('/users/me/dossier/photo', { responseType: 'blob' }).then(r => r.data as Blob),

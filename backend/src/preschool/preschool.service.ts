@@ -1,3 +1,4 @@
+import { taughtBy, teacherEmails, teaches } from '../auth/teacher-scope';
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
@@ -48,7 +49,7 @@ export class PreschoolService {
     if (classroomId) classroom.id = String(classroomId);
     if (teacherOnly) {
       if (!requester?.email) throw new ForbiddenException('Aucune classe ne vous est affectée.');
-      classroom.teacher = { is: { email: { equals: String(requester.email), mode: 'insensitive' } } };
+      Object.assign(classroom, taughtBy(requester.email));
     }
     return { status: 'ACTIVE', departure: { is: null }, enrollments: currentEnrollment(classroom) };
   }

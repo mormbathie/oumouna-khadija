@@ -31,8 +31,10 @@ export const Layout: React.FC = () => {
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [yearName, setYearName] = useState(school.year.replace('/', ' - '));
   useEffect(() => { let active = true; const loadYear = () => { api.get('/classes/current-year').then(r => { if (active && r.data?.name) setYearName(r.data.name); }).catch(() => {}); }; loadYear(); window.addEventListener('academic-year-changed', loadYear); return () => { active = false; window.removeEventListener('academic-year-changed', loadYear); }; }, []);
-  const activeRole = user?.roles?.find((role) => roleNames.includes(role.toUpperCase()))?.toUpperCase();
-  const visibleRole = roleLabel(activeRole || 'User');
+  const userRoles = (user?.roles || []).map((role) => role.toUpperCase());
+  const heldRoles = roleNames.filter((role) => userRoles.includes(role));
+  const activeRole = heldRoles[0];
+  const visibleRole = heldRoles.length ? heldRoles.map((role) => roleLabel(role)).join(' · ') : roleLabel('User');
   const navItems = [
     { to: '/', label: t("Dashboard"), icon: navigationVisuals['/'].icon, roles: ['ADMIN', 'DIRECTEUR', 'COMPTABLE'] },
     { to: '/students', label: t("Enrollment & Students"), icon: navigationVisuals['/students'].icon, roles: ['ADMIN', 'DIRECTEUR', 'COMPTABLE', 'ENSEIGNANT', 'PARENT'] },

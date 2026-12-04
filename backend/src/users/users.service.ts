@@ -18,6 +18,17 @@ import { ActingUser, actorStamp } from '../audit/actor';
 
 const APP_ROLES = ['ADMIN', 'DIRECTEUR', 'COMPTABLE', 'ENSEIGNANT', 'PARENT', 'CONTROLEUR_PRESENCE', 'SURVEILLANT_INTERNAT', 'ASSOCIATION_PARENTS'];
 
+/** One or several roles: `roles` (list) or the former single `role`. */
+export function requestedRoles(input: { role?: string; roles?: string[] }) {
+  const raw = Array.isArray(input?.roles) ? input.roles : input?.role ? [input.role] : [];
+  const roles = [...new Set(raw.map(role => String(role || '').toUpperCase()))];
+  if (!roles.length || roles.length > APP_ROLES.length || roles.some(role => !APP_ROLES.includes(role))) {
+    throw new BadRequestException('Choisissez au moins un rôle valide.');
+  }
+  // Keep the priority order: the first one is the account's main role.
+  return APP_ROLES.filter(role => roles.includes(role));
+}
+
 @Injectable()
 export class UsersService {
   private cachedToken: string | null = null;
@@ -128,7 +139,14 @@ export class UsersService {
       }),
     );
     await Promise.all(managedUsers.map((user) => this.syncLocalUser(user)));
-    return managedUsers;
+    const locals = await this.prisma.user.findMany({ where: { keycloakId: { in: managedUsers.map(user => user.id) } },
+      select: { keycloakId: true, phone: true, parentId: true, parent: { select: { firstName: true, lastName: true, phone: true } } } });
+    const byId = new Map(locals.map(local => [local.keycloakId, local]));
+    return managedUsers.map(user => {
+      const local = byId.get(user.id);
+      return { ...user, phone: local?.phone || '', parentId: local?.parentId || null,
+        parentName: local?.parent ? `${local.parent.firstName} ${local.parent.lastName}`.trim() + (local.parent.phone ? ` · ${local.parent.phone}` : '') : null };
+    });
   }
 
   async create(input: {
@@ -137,16 +155,18 @@ export class UsersService {
     firstName: string;
     lastName: string;
     password?: string;
-    role: string;
+    role?: string;
+    roles?: string[];
+    phone?: string;
+    parentId?: string | null;
   }) {
     const username = input.username?.trim();
     const email = input.email?.trim();
-    const roleName = input.role?.toUpperCase();
+    const roleNames = requestedRoles(input);
+    const phone = this.cleanPhone(input.phone);
+    const parentId = await this.linkableParent(roleNames, input.parentId);
     if (!username || !email || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || !input.firstName?.trim() || !input.lastName?.trim()) {
       throw new BadRequestException('Le nom d’utilisateur, l’adresse e-mail, le prénom et le nom sont obligatoires.');
-    }
-    if (!APP_ROLES.includes(roleName)) {
-      throw new BadRequestException('Le rôle sélectionné est invalide.');
     }
     const initialPassword = input.password && input.password.length >= 8 ? input.password : randomBytes(24).toString('base64url');
 
@@ -173,14 +193,14 @@ export class UsersService {
         method: 'PUT',
         body: JSON.stringify({ type: 'password', value: initialPassword, temporary: true }),
       });
-      const role = await this.ensureRealmRole(roleName);
+      const roles = await Promise.all(roleNames.map(name => this.ensureRealmRole(name)));
       await this.request(`/users/${encodeURIComponent(user.id)}/role-mappings/realm`, {
         method: 'POST',
-        body: JSON.stringify([role]),
+        body: JSON.stringify(roles),
       });
-      const safeUser = this.publicUser(user, [role]);
+      const safeUser = this.publicUser(user, roles);
       await this.syncLocalUser(safeUser);
-      await this.prisma.user.updateMany({ where: { keycloakId: user.id }, data: { mustChangePassword: false } });
+      await this.prisma.user.updateMany({ where: { keycloakId: user.id }, data: { mustChangePassword: false, phone, parentId } });
       await this.sendAccountActions(user.id, ['VERIFY_EMAIL', 'UPDATE_PASSWORD']);
       return { ...safeUser, invitationSent: true };
     } catch (error) {
@@ -293,16 +313,17 @@ export class UsersService {
     return { sent: true, verified: false };
   }
 
-  async update(id: string, input: { email: string; firstName: string; lastName: string; role: string }, actorId: string) {
+  async update(id: string, input: { email: string; firstName: string; lastName: string; role?: string; roles?: string[]; phone?: string; parentId?: string | null }, actorId: string) {
     const email = input.email?.trim().toLowerCase();
     const firstName = input.firstName?.trim();
     const lastName = input.lastName?.trim();
-    const roleName = input.role?.toUpperCase();
+    const roleNames = requestedRoles(input);
+    const phone = this.cleanPhone(input.phone);
+    const parentId = await this.linkableParent(roleNames, input.parentId, id);
     if (!email || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || !firstName || !lastName) {
       throw new BadRequestException('Adresse e-mail, prénom et nom valides sont obligatoires.');
     }
-    if (!APP_ROLES.includes(roleName)) throw new BadRequestException('Rôle invalide.');
-    if (id === actorId && roleName !== 'ADMIN') {
+    if (id === actorId && !roleNames.includes('ADMIN')) {
       throw new ConflictException('Vous ne pouvez pas retirer votre propre rôle administrateur.');
     }
 
@@ -312,23 +333,25 @@ export class UsersService {
       body: JSON.stringify({ id, email, firstName, lastName, emailVerified: user.email?.toLowerCase() === email ? Boolean(user.emailVerified) : false }),
     });
     const mappings: any[] = await this.request(`/users/${encodeURIComponent(id)}/role-mappings/realm`);
-    const oldAppRoles = mappings.filter((role) => APP_ROLES.includes(role.name) && role.name !== roleName);
+    const oldAppRoles = mappings.filter((role) => APP_ROLES.includes(role.name) && !roleNames.includes(role.name));
     if (oldAppRoles.length) {
       await this.request(`/users/${encodeURIComponent(id)}/role-mappings/realm`, {
         method: 'DELETE',
         body: JSON.stringify(oldAppRoles),
       });
     }
-    if (!mappings.some((role) => role.name === roleName)) {
-      const role = await this.ensureRealmRole(roleName);
+    const missing = roleNames.filter(name => !mappings.some((role) => role.name === name));
+    if (missing.length) {
+      const roles = await Promise.all(missing.map(name => this.ensureRealmRole(name)));
       await this.request(`/users/${encodeURIComponent(id)}/role-mappings/realm`, {
         method: 'POST',
-        body: JSON.stringify([role]),
+        body: JSON.stringify(roles),
       });
     }
-    const safeUser = this.publicUser({ ...user, email, firstName, lastName }, [{ name: roleName }]);
+    const safeUser = this.publicUser({ ...user, email, firstName, lastName }, roleNames.map(name => ({ name })));
     await this.syncLocalUser(safeUser);
-    return safeUser;
+    await this.prisma.user.updateMany({ where: { keycloakId: id }, data: { phone, parentId } });
+    return { ...safeUser, phone, parentId };
   }
 
   // ── Parent accounts: sign-in with the mobile number, linked to one parent record ──
@@ -481,11 +504,29 @@ export class UsersService {
     return { id, deleted: true };
   }
 
+  private cleanPhone(value?: string | null) {
+    const phone = String(value || '').trim();
+    if (!phone) return null;
+    if (phone.length > 30 || !/^[+\d\s().-]+$/.test(phone)) throw new BadRequestException('Numéro de téléphone invalide.');
+    return phone;
+  }
+
+  /** A staff account that also has the parent role is linked to the family's parent record. */
+  private async linkableParent(roles: string[], parentId?: string | null, keycloakId?: string) {
+    if (!roles.includes('PARENT') || !parentId) return null;
+    const parent = await this.prisma.parent.findUnique({ where: { id: parentId }, select: { id: true } });
+    if (!parent) throw new BadRequestException('Fiche parent introuvable.');
+    const holder = await this.prisma.user.findFirst({ where: { parentId, ...(keycloakId ? { keycloakId: { not: keycloakId } } : {}) }, select: { username: true } });
+    if (holder) throw new ConflictException(`Cette fiche parent est déjà liée au compte « ${holder.username} ».`);
+    return parentId;
+  }
+
   async syncLocalUser(user: { id: string; username: string; email: string; firstName: string; lastName: string; roles: string[] }) {
     if (!user.id || !user.email || !user.username) return;
-    const roleName = ['ADMIN', 'DIRECTEUR', 'COMPTABLE', 'ENSEIGNANT', 'PARENT', 'CONTROLEUR_PRESENCE', 'SURVEILLANT_INTERNAT', 'ASSOCIATION_PARENTS']
-      .find((candidate) => user.roles.includes(candidate)) || 'ENSEIGNANT';
+    const roles = APP_ROLES.filter(role => user.roles.includes(role));
+    const roleName = roles[0] || 'ENSEIGNANT';
     const data = {
+      roles,
       keycloakId: user.id,
       username: user.username,
       email: user.email.toLowerCase(),
@@ -503,9 +544,7 @@ export class UsersService {
   }
 
   private publicUser(user: any, roleMappings: any[] = []) {
-    const roles = roleMappings
-      .map((role) => role.name)
-      .filter((role: string) => APP_ROLES.includes(role));
+    const roles = APP_ROLES.filter(role => roleMappings.some((mapping) => mapping.name === role));
     return {
       id: user.id,
       username: user.username,
