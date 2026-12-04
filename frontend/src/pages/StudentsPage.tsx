@@ -48,6 +48,8 @@ export const StudentsPage: React.FC = () => {
   const { isEnabled } = useFeatures();
   const halkhas = isEnabled('quranCircles');
   // Teachers land on this page: today's prayer times are shown at the top, as on the dashboard.
+  // Families' names and phone numbers are for the administration (admin, director, accountant) only.
+  const familiesVisible = !roles.includes('ENSEIGNANT') || roles.some(role => ['ADMIN', 'DIRECTEUR', 'COMPTABLE'].includes(role));
   const teacherHome = roles.includes('ENSEIGNANT') && !manager && !roles.includes('COMPTABLE') && isEnabled('islamicLife');
   const { data: islamicToday } = useIslamicToday(teacherHome);
   const isAccountant = roles.includes('COMPTABLE') || roles.includes('ADMIN');
@@ -457,7 +459,7 @@ export const StudentsPage: React.FC = () => {
           const balance = student.invoices?.reduce((sum: number, inv: any) => sum + inv.balance, 0) || 0;
           return <article key={student.id} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
             <div className="flex items-start gap-3"><div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-amber-50 font-bold text-amber-800">{student.firstName?.[0]}{student.lastName?.[0]}</div><div className="min-w-0 flex-1"><h3 className="break-words text-sm font-bold text-slate-900">{student.firstName} {student.lastName}{student.departure && <span className="ml-2 rounded bg-amber-50 px-2 py-1 text-xs text-amber-800">{t("A quitté l’établissement")}</span>}</h3><p className="mt-1 break-all font-mono text-xs text-amber-700">{student.matricule}</p><p className="mt-1 text-xs text-slate-500">{classroom?.name || t('Unassigned')} · {t(student.gender === 'MALE' ? 'Boy' : 'Girl')}</p><p className="mt-1 text-xs font-semibold text-emerald-700" dir={student.quranCircle ? 'rtl' : undefined}>{student.quranCircle || 'Halkha non affectée'}</p></div></div>
-            <div className="mt-4 rounded-xl bg-slate-50 p-3"><p className="text-xs text-slate-500">{t('Parent / guardian')}</p><p className="mt-1 text-sm font-medium text-slate-800">{student.parent ? `${student.parent.firstName} ${student.parent.lastName}` : t('Not provided')}</p>{student.parent?.phone && <a href={`tel:${student.parent.phone.replace(/[^+0-9]/g, '')}`} className="inline-flex min-h-11 items-center text-sm font-semibold text-amber-700">{student.parent.phone}</a>}</div>
+            {familiesVisible && <div className="mt-4 rounded-xl bg-slate-50 p-3"><p className="text-xs text-slate-500">{t('Parent / guardian')}</p><p className="mt-1 text-sm font-medium text-slate-800">{student.parent ? `${student.parent.firstName} ${student.parent.lastName}` : t('Not provided')}</p>{student.parent?.phone && <a href={`tel:${student.parent.phone.replace(/[^+0-9]/g, '')}`} className="inline-flex min-h-11 items-center text-sm font-semibold text-amber-700">{student.parent.phone}</a>}</div>}
             <div className="mt-3 flex items-center justify-between gap-2">{canSeeFinances ? <span className={`rounded-full px-2.5 py-1.5 text-xs font-medium ${balance > 0 ? 'bg-amber-50 text-amber-800' : 'bg-amber-50 text-amber-800'}`}>{balance > 0 ? `${t('Balance:')} ${balance.toLocaleString()} ${t('F')}` : t('Paid up')}</span> : <span />}<button onClick={() => void handleOpenDetails(student.id)} className="flex min-h-11 items-center gap-2 rounded-xl bg-amber-600 px-4 text-sm font-semibold text-white"><Eye className="h-4 w-4" />{t('Dossier')}</button></div>
           </article>;
         })}
@@ -467,11 +469,11 @@ export const StudentsPage: React.FC = () => {
         <div className="overflow-x-auto">
           <table className="w-full min-w-[1050px] text-left text-xs">
             <thead className="border-b border-slate-200 bg-slate-50 font-semibold uppercase tracking-wider text-slate-600"><tr>
-              <th className="px-5 py-3.5">{t("Student ID & name")}</th><th className="px-4 py-3.5">{t("Class")}</th>{halkhas && <th className="px-4 py-3.5">Halkha coranique</th>}<th className="px-4 py-3.5">{t("Gender")}</th><th className="px-4 py-3.5">{t("Parent / guardian")}</th>{canSeeFinances && <th className="px-4 py-3.5">{t("Financial status")}</th>}<th className="px-5 py-3.5 text-right">{t("Actions")}</th>
+              <th className="px-5 py-3.5">{t("Student ID & name")}</th><th className="px-4 py-3.5">{t("Class")}</th>{halkhas && <th className="px-4 py-3.5">Halkha coranique</th>}<th className="px-4 py-3.5">{t("Gender")}</th>{familiesVisible && <th className="px-4 py-3.5">{t("Parent / guardian")}</th>}{canSeeFinances && <th className="px-4 py-3.5">{t("Financial status")}</th>}<th className="px-5 py-3.5 text-right">{t("Actions")}</th>
             </tr></thead>
             <tbody className="divide-y divide-slate-100">
-              {loading ? <tr><td colSpan={(canSeeFinances ? 7 : 6) - (halkhas ? 0 : 1)} className="p-8 text-center text-slate-400">{t("Loading records…")}</td></tr>
-                : students.length === 0 ? <tr><td colSpan={(canSeeFinances ? 7 : 6) - (halkhas ? 0 : 1)} className="p-8 text-center text-slate-400">{t("No students found.")}</td></tr>
+              {loading ? <tr><td colSpan={(canSeeFinances ? 7 : 6) - (halkhas ? 0 : 1) - (familiesVisible ? 0 : 1)} className="p-8 text-center text-slate-400">{t("Loading records…")}</td></tr>
+                : students.length === 0 ? <tr><td colSpan={(canSeeFinances ? 7 : 6) - (halkhas ? 0 : 1) - (familiesVisible ? 0 : 1)} className="p-8 text-center text-slate-400">{t("No students found.")}</td></tr>
                   : students.map((student) => {
                     const classroom = student.enrollments?.[0]?.classroom;
                     const balance = student.invoices?.reduce((total: number, invoice: any) => total + invoice.balance, 0) || 0;
@@ -480,7 +482,7 @@ export const StudentsPage: React.FC = () => {
                       <td className="px-4 py-3.5"><span className="rounded-md bg-slate-100 px-2.5 py-1 font-semibold text-slate-700">{classroom?.name || t("Unassigned")}</span></td>
                       {halkhas && <td className="px-4 py-3.5"><span className={student.quranCircle ? 'font-semibold text-emerald-700' : 'italic text-slate-400'} dir={student.quranCircle ? 'rtl' : undefined}>{student.quranCircle || 'Non affectée'}</span></td>}
                       <td className="px-4 py-3.5 text-slate-600">{student.gender === 'MALE' ? t("Boy") : t("Girl")}</td>
-                      <td className="px-4 py-3.5">{student.parent ? <><p className="font-medium text-slate-700">{student.parent.firstName} {student.parent.lastName}</p><p className="text-[11px] text-slate-400">{student.parent.phone}</p></> : <span className="italic text-slate-400">{t("Not provided")}</span>}</td>
+                      {familiesVisible && <td className="px-4 py-3.5">{student.parent ? <><p className="font-medium text-slate-700">{student.parent.firstName} {student.parent.lastName}</p><p className="text-[11px] text-slate-400">{student.parent.phone}</p></> : <span className="italic text-slate-400">{t("Not provided")}</span>}</td>}
                       {canSeeFinances && <td className="px-4 py-3.5">{balance === 0 ? <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-medium text-amber-800"><CheckCircle2 className="h-3 w-3" />{t("Paid up")}</span> : <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-medium text-amber-800"><AlertTriangle className="h-3 w-3" />{t("Balance:")}{balance.toLocaleString()} {t("F")}</span>}</td>}
                       <td className="px-5 py-3.5 text-right"><button onClick={() => void handleOpenDetails(student.id)} className="inline-flex items-center gap-1 rounded-lg bg-slate-100 px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-200"><Eye className="h-3.5 w-3.5" /><span>{t("Dossier")}</span></button></td>
                     </tr>;

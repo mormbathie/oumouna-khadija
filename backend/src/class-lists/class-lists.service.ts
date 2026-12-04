@@ -1,4 +1,4 @@
-import { taughtBy, teacherEmails, teaches } from '../auth/teacher-scope';
+import { seesFamilies, taughtBy, teacherEmails, teaches } from '../auth/teacher-scope';
 import { BadRequestException, ForbiddenException, Injectable } from '@nestjs/common';
 import ExcelJS from 'exceljs';
 import { Prisma } from '@prisma/client';
@@ -26,6 +26,9 @@ export const CLASS_LIST_COLUMNS = [
 ] as const;
 export const DEFAULT_COLUMNS = ['index', 'matricule', 'lastName', 'firstName', 'dateOfBirth'];
 const COLUMN_KEYS = new Set<string>(CLASS_LIST_COLUMNS.map(column => column.key));
+// Families' names and phone numbers are for the administration, not for teachers.
+const FAMILY_COLUMNS = new Set(['parentName', 'parentPhone']);
+const teacherOnly = (requester: any) => { const roles: string[] = requester?.roles || []; return roles.includes('ENSEIGNANT') && !seesFamilies(roles); };
 const SORTS = ['lastName', 'firstName', 'matricule', 'dateOfBirth'] as const;
 
 type Query = { classId?: string; sort?: string; gender?: string; regime?: string; columns?: string };
@@ -35,7 +38,7 @@ const day = (value?: Date | null) => value ? `${String(value.getUTCDate()).padSt
 export class ClassListsService {
   constructor(private readonly prisma: PrismaService) {}
 
-  columns() { return { columns: CLASS_LIST_COLUMNS, defaults: DEFAULT_COLUMNS }; }
+  columns(requester?: any) { return { columns: CLASS_LIST_COLUMNS.filter(column => !FAMILY_COLUMNS.has(column.key) || !teacherOnly(requester)), defaults: DEFAULT_COLUMNS }; }
 
   /** Current-year classes with their active pupils, filtered and sorted; teachers only see their classes. */
   async lists(query: Query, requester: any) {
@@ -43,10 +46,10 @@ export class ClassListsService {
     if (query.gender && !['MALE', 'FEMALE'].includes(query.gender)) throw new BadRequestException('Filtre sexe invalide.');
     if (query.regime && !['BOARDER', 'DAY'].includes(query.regime)) throw new BadRequestException('Filtre régime invalide.');
     const roles: string[] = requester?.roles || [];
-    const teacherOnly = roles.includes('ENSEIGNANT') && !roles.some(role => ['ADMIN', 'DIRECTEUR', 'COMPTABLE'].includes(role));
+    const forTeacher = teacherOnly(requester);
     const classWhere: Prisma.ClassroomWhereInput = { academicYear: { isCurrent: true } };
     if (query.classId) classWhere.id = String(query.classId);
-    if (teacherOnly) {
+    if (forTeacher) {
       if (!requester?.email) throw new ForbiddenException('Aucune classe ne vous est affectée.');
       Object.assign(classWhere, taughtBy(requester.email));
     }
@@ -74,14 +77,15 @@ export class ClassListsService {
           dateOfBirth: day(student.dateOfBirth), placeOfBirth: student.placeOfBirth || '', gender: student.gender === 'FEMALE' ? 'F' : 'M', classroom: classroom.name,
           regime: student.isBoarder ? 'Interne' : 'Externe', registrationKind: student.registrationKind === 'RENEWAL' ? 'Réinscription' : 'Nouvelle',
           schoolEntryDate: day(student.schoolEntryDate), quranCircle: student.quranCircle || '',
-          parentName: student.parent ? `${student.parent.firstName} ${student.parent.lastName}`.trim() : '', parentPhone: student.parent?.phone || '', signature: '',
+          // Families' names and phone numbers stay with the administration: blank on a teacher's list.
+          parentName: !forTeacher && student.parent ? `${student.parent.firstName} ${student.parent.lastName}`.trim() : '', parentPhone: forTeacher ? '' : student.parent?.phone || '', signature: '',
         })) };
     });
   }
 
   /** Branded workbook: one sheet per class, chosen columns, totals and print settings. */
   async workbook(query: Query, requester: any) {
-    const keys = String(query.columns || DEFAULT_COLUMNS.join(',')).split(',').map(key => key.trim()).filter(key => COLUMN_KEYS.has(key));
+    const keys = String(query.columns || DEFAULT_COLUMNS.join(',')).split(',').map(key => key.trim()).filter(key => COLUMN_KEYS.has(key) && !(FAMILY_COLUMNS.has(key) && teacherOnly(requester)));
     if (!keys.length) throw new BadRequestException('Choisissez au moins une colonne.');
     const columns = CLASS_LIST_COLUMNS.filter(column => keys.includes(column.key));
     const lists = await this.lists(query, requester);

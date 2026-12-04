@@ -29,16 +29,22 @@ const { requestedRoles } = require('../dist/src/users/users.service');
     const classes = new ClassesService(db, { findAll: async () => [] });
     const as = (u, roles = ['ENSEIGNANT']) => ({ userId: u.keycloakId, username: u.username, email: u.email, roles });
 
-    // A co-teacher sees the class, its pupils and the parents' phone numbers.
+    // A co-teacher sees the class and its pupils, but not the families (only admin, director and accountant do).
     assert.equal((await students.findAll({}, as(arabic))).length, 0, 'not yet a teacher of the class');
     await classes.update(classroom.id, { coTeacherIds: [arabic.id] });
     const seen = await students.findAll({}, as(arabic));
     assert.deepEqual(seen.map(s => s.id), [pupil.id]);
+    assert.equal(seen[0].parent, null, 'no parent in the teacher list');
+    assert.deepEqual(seen[0].guardians, []);
     const record = await students.findOne(pupil.id, as(arabic));
-    assert.equal(record.parent.phone, '770001122', 'teacher sees the parent phone');
+    assert.equal(record.parent, null, 'teacher does not see the parent');
+    assert.deepEqual(record.guardians, []);
+    assert.equal((await students.findOne(pupil.id, as(arabic, ['ENSEIGNANT', 'COMPTABLE']))).parent.phone, '770001122', 'an accountant who teaches sees the family');
     assert.equal(record.invoices, undefined, 'but not the finances');
     assert.equal((await classes.findAll(as(arabic))).length, 1);
-    assert.equal((await classes.findOne(classroom.id, as(arabic))).id, classroom.id);
+    const taughtClass = await classes.findOne(classroom.id, as(arabic));
+    assert.equal(taughtClass.id, classroom.id);
+    assert.equal(taughtClass.enrollments[0].student.parent, undefined, 'no parent on the class page either');
     await assert.rejects(students.findOne(pupil.id, as(other)), /non trouvé/);
     await assert.rejects(classes.update(classroom.id, { coTeacherIds: ['missing'] }), /introuvable/);
 
@@ -46,6 +52,7 @@ const { requestedRoles } = require('../dist/src/users/users.service');
     await db.user.update({ where: { id: other.id }, data: { parentId: parent.id, roles: ['ENSEIGNANT', 'PARENT'] } });
     const mine = await students.findAll({}, as(other, ['ENSEIGNANT', 'PARENT']));
     assert.deepEqual(mine.map(s => s.id).sort(), [pupil.id, child.id].sort());
+    assert.ok(mine.every(s => s.parent?.phone === '770001122'), 'a teacher-parent sees the family of their own children');
     assert.equal((await students.findOne(child.id, as(other, ['ENSEIGNANT', 'PARENT']))).id, child.id);
 
     // Roles: several at once, kept in priority order; unknown roles refused.
@@ -58,7 +65,7 @@ const { requestedRoles } = require('../dist/src/users/users.service');
     const auth = new AuthService({ get: () => undefined }, db);
     assert.equal(await auth.resolveLogin('77 000 11 22'), other.username);
     assert.equal(await auth.resolveLogin(main.username), main.username, 'usernames unchanged');
-    console.log('PASS: co-teachers see their pupils and parents, teacher-parents see their children, several roles, phone sign-in');
+    console.log('PASS: co-teachers see their pupils but not the families, teacher-parents see their children, several roles, phone sign-in');
   } finally {
     await db.student.deleteMany({ where: { id: { in: ids.students } } });
     await db.classroom.deleteMany({ where: { id: { in: ids.classes } } });

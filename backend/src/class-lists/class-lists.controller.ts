@@ -17,7 +17,7 @@ export class ClassListsController {
   constructor(private readonly service: ClassListsService) {}
 
   @Get('columns') @Roles('ADMIN', 'DIRECTEUR', 'COMPTABLE', 'ENSEIGNANT')
-  columns() { return this.service.columns(); }
+  columns(@CurrentUser() user: any) { return this.service.columns(user); }
 
   @Get() @Roles('ADMIN', 'DIRECTEUR', 'COMPTABLE', 'ENSEIGNANT')
   @ApiOperation({ summary: 'Listes nominatives par classe (année en cours)' })

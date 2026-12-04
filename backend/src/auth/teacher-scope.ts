@@ -21,3 +21,11 @@ export function teaches(classroom: { teacher?: { email: string } | null; coTeach
 /** Holds a role, from the token roles or from the local account's role list. */
 export const holdsRole = (user: { role?: string | null; roles?: string[] | null } | null | undefined, role: string) =>
   Boolean(user && (user.role === role || user.roles?.includes(role)));
+
+/** Parents, guardians and their phone numbers are for the administration only (admin, director, accountant), not for teachers. */
+export const seesFamilies = (roles: string[] | null | undefined) => Boolean(roles?.some(role => ['ADMIN', 'DIRECTEUR', 'COMPTABLE'].includes(role)));
+
+/** Removes the family from a pupil record shown to a teacher. */
+export function withoutFamily<T extends Record<string, any>>(student: T): T {
+  return { ...student, parent: null, parentId: null, guardians: [] };
+}

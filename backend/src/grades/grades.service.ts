@@ -321,7 +321,7 @@ export class GradesService {
       where: { studentId, classroomId, term, academicYearId: yrId },
       include: {
         student: {
-          include: { parent: (await this.assignedClassIds(requester)) ? { select: { id: true, firstName: true, lastName: true, phone: true, relation: true } } : true },
+          include: { parent: !(await this.assignedClassIds(requester)) }, // teachers do not see the family
         },
         classroom: {
           include: { teacher: true },

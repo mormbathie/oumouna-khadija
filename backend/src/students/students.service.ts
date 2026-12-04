@@ -1,4 +1,4 @@
-import { taughtBy, teacherEmails, teaches } from '../auth/teacher-scope';
+import { seesFamilies, taughtBy, teacherEmails, teaches, withoutFamily } from '../auth/teacher-scope';
 import { findOrCreateParent } from '../parents/parent-identity';
 import { syncOpenTuition } from '../finances/tuition-sync';
 import { syncRegistrationInvoice } from '../finances/registration-sync';
@@ -68,7 +68,7 @@ export class StudentsService {
       where.enrollments = { some: { classroomId: classId } };
     }
 
-    return this.prisma.student.findMany({
+    const students = await this.prisma.student.findMany({
       where,
       include: {
         departure: true,
@@ -92,6 +92,16 @@ export class StudentsService {
       },
       orderBy: { lastName: 'asc' },
     });
+    if (!isTeacher || seesFamilies(roles)) return students;
+    // Teachers do not see the families, except their own children's when they are parents too.
+    const own = roles.includes('PARENT') ? await this.ownChildIds(requester) : new Set<string>();
+    return students.map(student => own.has(student.id) ? student : withoutFamily(student));
+  }
+
+  private async ownChildIds(requester: any) {
+    const scope = await parentStudentScope(this.prisma, requester).catch(() => null);
+    if (!scope) return new Set<string>();
+    return new Set((await this.prisma.student.findMany({ where: scope, select: { id: true } })).map(row => row.id));
   }
 
   async findOne(id: string, requester: any) {
@@ -147,6 +157,7 @@ export class StudentsService {
       if (student.parent) delete (student.parent as any).documents;
     }
 
+    const hideFamily = isTeacher && !seesFamilies(roles) && !(roles.includes('PARENT') && await this.ownChild(id, requester));
     const [attendanceGroups, actionHistory] = await Promise.all([this.prisma.attendance.groupBy({
       by: ['status'],
       where: { studentId: id },
@@ -163,7 +174,7 @@ export class StudentsService {
       late: attendanceGroups.find((group) => group.status === 'LATE')?._count._all || 0,
       excused: attendanceGroups.find((group) => group.status === 'EXCUSED')?._count._all || 0,
     };
-    return { ...student, actionHistory, attendanceSummary, calculatedFees: student.enrollments[0] ? feeBreakdown({ ...student, registrationKind: student.enrollments[0].registrationKind === 'RENEWAL' ? 'RENEWAL' : 'NEW' }, student.enrollments[0].classroom) : null };
+    return { ...(hideFamily ? withoutFamily(student) : student), actionHistory, attendanceSummary, calculatedFees: student.enrollments[0] ? feeBreakdown({ ...student, registrationKind: student.enrollments[0].registrationKind === 'RENEWAL' ? 'RENEWAL' : 'NEW' }, student.enrollments[0].classroom) : null };
   }
 
   private async ownChild(id: string, requester: any) {

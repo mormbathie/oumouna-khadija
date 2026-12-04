@@ -1,4 +1,4 @@
-import { taughtBy, teaches } from '../auth/teacher-scope';
+import { seesFamilies, taughtBy, teaches } from '../auth/teacher-scope';
 import { PROGRAMS, LEVELS, schoolFees, optionTariffs } from '../school/school-options';
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
@@ -79,8 +79,11 @@ export class ClassesService {
           include: {
             student: {
               include: {
-                parent: true,
-                guardians: { include: { parent: true }, orderBy: [{ isPrimary: 'desc' as const }, { createdAt: 'asc' as const }] },
+                // Teachers see their pupils, not the families' contacts.
+                ...(isTeacher && !seesFamilies(roles) ? {} : {
+                  parent: true,
+                  guardians: { include: { parent: true }, orderBy: [{ isPrimary: 'desc' as const }, { createdAt: 'asc' as const }] },
+                }),
               },
             },
           },
