@@ -37,6 +37,8 @@ export const Layout: React.FC = () => {
     { to: '/', label: t("Dashboard"), icon: navigationVisuals['/'].icon, roles: ['ADMIN', 'DIRECTEUR', 'COMPTABLE'] },
     { to: '/students', label: t("Enrollment & Students"), icon: navigationVisuals['/students'].icon, roles: ['ADMIN', 'DIRECTEUR', 'COMPTABLE', 'ENSEIGNANT', 'PARENT'] },
     { to: '/class-lists', feature: 'classLists', label: 'Listes nominatives', icon: navigationVisuals['/class-lists'].icon, roles: ['ADMIN', 'DIRECTEUR', 'COMPTABLE', 'ENSEIGNANT'] },
+    { to: '/quran-memorization', feature: 'quranMemorization', label: 'Mémorisation du Coran', icon: navigationVisuals['/quran-memorization'].icon, roles: ['ADMIN', 'DIRECTEUR', 'ENSEIGNANT'] },
+    { to: '/islamic-life', feature: 'islamicLife', label: 'Vie islamique', icon: navigationVisuals['/islamic-life'].icon, roles: ['ADMIN', 'DIRECTEUR', 'COMPTABLE', 'ENSEIGNANT', 'CONTROLEUR_PRESENCE', 'SURVEILLANT_INTERNAT', 'ASSOCIATION_PARENTS', 'PARENT'] },
     { to: '/quran-circles', feature: 'quranCircles', label: t("Quran circles"), icon: navigationVisuals['/quran-circles'].icon, roles: ['ADMIN', 'DIRECTEUR'] },
     { to: '/boarding', feature: 'boarding', label: t("Boarding"), icon: navigationVisuals['/boarding'].icon, roles: ['ADMIN', 'DIRECTEUR', 'SURVEILLANT_INTERNAT'] },
     { to: '/preschool', feature: 'preschool', label: 'Préscolaire', icon: navigationVisuals['/preschool'].icon, roles: ['ADMIN', 'DIRECTEUR', 'ENSEIGNANT', 'CONTROLEUR_PRESENCE'] },

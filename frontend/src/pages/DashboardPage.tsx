@@ -4,6 +4,8 @@ import { Link } from 'react-router-dom';
 import { AlertCircle, ArrowDownRight, ArrowUpRight, BedDouble, CalendarCheck, CreditCard, ReceiptText, UserPlus, Users, Wallet } from 'lucide-react';
 import { dashboardApi } from '../services/api';
 import { useAuth } from '../auth/AuthContext';
+import { useFeatures } from '../auth/FeaturesContext';
+import { HadithCard, PrayerBand, VerseCard, useIslamicToday } from '../components/islamic/IslamicWidgets';
 import { CollectionCalendar, Donut, MonthlyAreaChart, RingMeter, SERIES, Sparkline, fcfa, monthLabel } from '../components/dashboard/DashboardCharts';
 
 const card = 'rounded-2xl border border-[#e8e0cb] bg-white p-5 shadow-[0_1px_2px_rgba(48,51,31,0.04),0_8px_24px_-12px_rgba(48,51,31,0.12)]';
@@ -36,6 +38,9 @@ export const DashboardPage: React.FC = () => {
       .catch(err => { if (active) { setError(err.response?.data?.message || t('Unable to load dashboard')); setLoading(false); } });
     return () => { active = false; };
   }, [filter.mode, filter.start, filter.end]);
+  const { isEnabled } = useFeatures();
+  const islamicOn = isEnabled('islamicLife');
+  const { data: islamic } = useIslamicToday(islamicOn);
   useEffect(() => { dashboardApi.getOverview().then(setOverview).catch(() => setOverview(null)); }, []);
 
   if (loading && !data) return <div className="flex h-64 items-center justify-center"><div className="h-10 w-10 animate-spin rounded-full border-b-2 border-amber-600" /></div>;
@@ -61,7 +66,7 @@ export const DashboardPage: React.FC = () => {
       {/* Greeting and shortcuts */}
       <section className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
         <div>
-          <p className="text-xs font-medium capitalize text-[#8a6a14]">{dateLabel} · Année {data?.academicYear}</p>
+          <p className="text-xs font-medium capitalize text-[#8a6a14]">{dateLabel}{islamicOn && islamic ? ` · ${islamic.hijri.label}` : ''} · Année {data?.academicYear}</p>
           <h1 className="mt-1 text-3xl font-bold tracking-tight text-[#30331f] md:text-4xl">{hour < 18 ? 'Bonjour' : 'Bonsoir'}{user?.firstName ? ` ${user.firstName}` : ''} !</h1>
           <p className="mt-1 text-sm text-stone-600">Voici l’essentiel de l’Institut Oumouna Khadija aujourd’hui.</p>
         </div>
@@ -71,6 +76,8 @@ export const DashboardPage: React.FC = () => {
           <Link to="/attendance" className="inline-flex items-center gap-2 rounded-xl border border-[#d9cba3] bg-white px-4 py-2.5 text-sm font-semibold text-[#30331f] hover:bg-[#fbf7ec]"><CalendarCheck className="h-4 w-4" />Faire l’appel</Link>
         </div>
       </section>
+
+      {islamicOn && islamic && <PrayerBand data={islamic} />}
 
       {/* Stat tiles */}
       <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -151,6 +158,11 @@ export const DashboardPage: React.FC = () => {
           </div>
         </div>
       </section>
+
+      {islamicOn && (islamic?.verse || islamic?.hadith) && <section className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        {islamic.verse && <VerseCard verse={islamic.verse} />}
+        {islamic.hadith && <HadithCard hadith={islamic.hadith} />}
+      </section>}
 
       {/* Class occupancy */}
       <section className={card}>

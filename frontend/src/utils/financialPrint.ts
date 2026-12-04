@@ -1,9 +1,11 @@
 import { school } from '../config/school';
+import { hijriLabel } from './hijri';
 import { getLanguage, locale, roleLabel, statusLabel, t } from '../i18n';
 
 const escape = (value: unknown) => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
 const amount = (value: number) => escape(new Intl.NumberFormat(locale()).format(Number(value) || 0) + ' FCFA');
 const date = (value?: string | Date) => value && Number.isFinite(new Date(value).getTime()) ? new Date(value).toLocaleDateString(locale()) : '—';
+const withHijri = (value?: string | Date) => { const shown = date(value); const hijri = value ? hijriLabel(value) : ''; return hijri && shown !== '—' ? `${shown} · ${hijri}` : shown; };
 const field = (label: string, value: unknown) => `<div class="field"><span>${escape(t(label))}</span><strong>${escape(value || '—')}</strong></div>`;
 const discountLabel = (type?: string) => ({ DISCOUNT: 'Réduction accordée', SOCIAL_CASE: 'Cas social', STAFF_CHILD_NP: 'Enfant personnel NP', STAFF_CHILD_P: 'Enfant personnel P' }[type || ''] || 'Réduction accordée');
 
@@ -18,7 +20,7 @@ export function financialPrintHtml(invoice: any, payment?: any, refund?: any) {
   const copy = (label: string) => `<article class="copy">
     <header><img src="${escape(new URL(school.logo, window.location.origin).href)}" alt="${escape(school.shortName)}"><div class="school"><h1>${escape(school.name)}</h1><p>${escape(school.address)}</p><p>${escape(school.phones.join(' / '))}</p><p>${escape(school.email)} · ${escape(school.website)}</p></div><span class="copy-label">${escape(t(label))}</span></header>
     <div class="heading"><h2>${escape(title)}</h2><span>${escape(t('Année scolaire'))} ${escape(invoice.academicYear?.name || school.year)}</span></div>
-    <div class="metadata">${field(refund ? 'Référence du remboursement' : payment ? 'Receipt number' : 'Invoice number', number)}${field(refund ? 'Date du remboursement' : payment ? 'Payment date' : 'Date d’émission', date(refund?.refundedOn || payment?.paymentDate || invoice.createdAt))}</div>
+    <div class="metadata">${field(refund ? 'Référence du remboursement' : payment ? 'Receipt number' : 'Invoice number', number)}${field(refund ? 'Date du remboursement' : payment ? 'Payment date' : 'Date d’émission', withHijri(refund?.refundedOn || payment?.paymentDate || invoice.createdAt))}</div>
     <section class="identity"><div>${field('Student', `${student.firstName || ''} ${student.lastName || ''}`)}${field('Student ID', student.matricule)}${field('Class', classroom)}</div><div>${field('Parent / payer', `${parent.firstName || ''} ${parent.lastName || ''}`.trim())}${field('Phone', parent.phone)}${field(payment ? 'Invoice number' : 'Due date', payment ? invoice.invoiceNumber : date(invoice.dueDate))}</div></section>
     <section class="purpose"><span>${escape(t('Description'))}</span><strong>${escape(refund ? (refund.reason.length > 200 ? refund.reason.slice(0, 197) + '…' : refund.reason) : invoice.title || '—')}</strong>${invoice.billingMonth ? `<small>${escape(t('Mois de facturation'))} : ${escape(invoice.billingMonth)}</small>` : ''}</section>
     ${payment ? `<div class="metadata">${field('Payment method', methods[refund?.paymentMethod || payment.paymentMethod] || payment.paymentMethod)}${field(refund ? 'Reçu initial' : 'Référence', refund ? payment.paymentNumber : payment.reference)}</div><div class="received"><span>${escape(t(refund ? 'Montant remboursé' : 'Amount received'))}</span><strong>${amount(refund?.amount || payment.amount)}</strong></div>` : ''}

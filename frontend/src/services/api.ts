@@ -191,6 +191,20 @@ export const preschoolApi = {
   createHealthLog: (data: any) => api.post('/preschool/health-logs', data).then((r) => r.data),
 };
 
+export const islamicApi = {
+  today: () => api.get('/islamic/today').then((r) => r.data),
+  prayerTimes: (month?: string) => api.get('/islamic/prayer-times', { params: { month } }).then((r) => r.data),
+  events: (academicYearId?: string) => api.get('/islamic/events', { params: { academicYearId } }).then((r) => r.data),
+  setAdjustment: (adjustment: number) => api.put('/islamic/hijri-adjustment', { adjustment }).then((r) => r.data),
+};
+
+export const quranMemorizationApi = {
+  overview: (params?: { classroomId?: string; quranCircle?: string }) => api.get('/quran-memorization', { params }).then((r) => r.data),
+  student: (id: string) => api.get(`/quran-memorization/students/${id}`).then((r) => r.data),
+  setSurah: (id: string, surah: number, data: { status: string | null; appreciation?: string | null; comment?: string | null; recitedAt?: string | null }) =>
+    api.put(`/quran-memorization/students/${id}/surahs/${surah}`, data).then((r) => r.data),
+};
+
 export const dashboardApi = {
   getSummary: (params?: {mode?:string;start?:string;end?:string}) => api.get('/dashboard/summary', {params}).then((r) => r.data),
   getOverview: () => api.get('/dashboard/overview').then((r) => r.data),

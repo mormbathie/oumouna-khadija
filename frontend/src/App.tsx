@@ -32,6 +32,8 @@ import { StaffAttendancePage } from './pages/StaffAttendancePage';
 import { DataTransferPage } from './pages/DataTransferPage';
 import { FeeSettingsPage } from './pages/FeeSettingsPage';
 import { QuranCirclesPage } from './pages/QuranCirclesPage';
+import { QuranMemorizationPage } from './pages/QuranMemorizationPage';
+import { IslamicLifePage } from './pages/IslamicLifePage';
 import { NotificationsPage } from './pages/NotificationsPage';
 import { BoardingPage } from './pages/BoardingPage';
 
@@ -75,6 +77,8 @@ export const App: React.FC = () => (
           <Route index element={<RequireRoles roles={['ADMIN', 'DIRECTEUR', 'COMPTABLE']}><DashboardPage /></RequireRoles>} />
           <Route path="students" element={<RequireRoles roles={['ADMIN', 'DIRECTEUR', 'COMPTABLE', 'ENSEIGNANT', 'PARENT']}><StudentsPage /></RequireRoles>} />
           <Route path="class-lists" element={<RequireFeature feature="classLists"><RequireRoles roles={['ADMIN', 'DIRECTEUR', 'COMPTABLE', 'ENSEIGNANT']}><ClassListsPage /></RequireRoles></RequireFeature>} />
+          <Route path="quran-memorization" element={<RequireFeature feature="quranMemorization"><RequireRoles roles={['ADMIN', 'DIRECTEUR', 'ENSEIGNANT']}><QuranMemorizationPage /></RequireRoles></RequireFeature>} />
+          <Route path="islamic-life" element={<RequireFeature feature="islamicLife"><RequireRoles roles={['ADMIN', 'DIRECTEUR', 'COMPTABLE', 'ENSEIGNANT', 'CONTROLEUR_PRESENCE', 'SURVEILLANT_INTERNAT', 'ASSOCIATION_PARENTS', 'PARENT']}><IslamicLifePage /></RequireRoles></RequireFeature>} />
           <Route path="quran-circles" element={<RequireFeature feature="quranCircles"><RequireRoles roles={['ADMIN', 'DIRECTEUR']}><QuranCirclesPage /></RequireRoles></RequireFeature>} />
           <Route path="notifications" element={<RequireFeature feature="whatsapp"><RequireRoles roles={['ADMIN', 'DIRECTEUR', 'COMPTABLE']}><NotificationsPage /></RequireRoles></RequireFeature>} />
           <Route path="boarding" element={<RequireFeature feature="boarding"><RequireRoles roles={['ADMIN', 'DIRECTEUR', 'SURVEILLANT_INTERNAT']}><BoardingPage /></RequireRoles></RequireFeature>} />

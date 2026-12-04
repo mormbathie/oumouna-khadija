@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
-import { BookHeart, CalendarCheck, FileText, GraduationCap, Receipt, UserRound } from 'lucide-react';
-import api, { preschoolApi, studentsApi } from '../services/api';
+import { BookHeart, BookOpenText, CalendarCheck, FileText, GraduationCap, Receipt, UserRound } from 'lucide-react';
+import api, { preschoolApi, quranMemorizationApi, studentsApi } from '../services/api';
+import { APPRECIATIONS, STATUS, printMemorizationSheet } from './QuranMemorizationPage';
+import { SURAHS } from '../config/quranSurahs';
 import { useFeatures } from '../auth/FeaturesContext';
 import { MEALS, MOODS, NAPS } from './PreschoolPage';
 import { printInvoice, printSchoolDocument, escapeHtml } from '../utils/schoolDocuments';
@@ -8,7 +10,7 @@ import { printPaymentReceipt } from '../utils/receipt';
 import { money } from '../config/school';
 import { useAuth } from '../auth/AuthContext';
 
-type Tab = 'invoices' | 'attendance' | 'grades' | 'documents' | 'diary';
+type Tab = 'invoices' | 'attendance' | 'grades' | 'quran' | 'documents' | 'diary';
 const tabs: { id: Tab; label: string; icon: typeof Receipt }[] = [
   { id: 'invoices', label: 'Factures et reçus', icon: Receipt },
   { id: 'attendance', label: 'Présences', icon: CalendarCheck },
@@ -46,8 +48,14 @@ export function ParentPortalPage() {
       .finally(() => setLoading(false));
     if (isEnabled('preschool') && isEnabled('preschool.diary')) preschoolApi.forParent().then((rows: any[]) => setPreschool(Object.fromEntries(rows.map(row => [row.id, row])))).catch(() => undefined);
   }, []);
+  const [quran, setQuran] = useState<any>(null);
+  useEffect(() => {
+    setQuran(null);
+    if (student && tab === 'quran') quranMemorizationApi.student(student.id).then(setQuran).catch(() => setQuran({ entries: [], summary: null }));
+  }, [student?.id, tab]); // eslint-disable-line react-hooks/exhaustive-deps
   const notebook = student ? preschool[student.id] : null;
-  const shownTabs = notebook ? [...tabs, { id: 'diary' as Tab, label: 'Cahier de liaison', icon: BookHeart }] : tabs;
+  const withQuran = isEnabled('quranMemorization') ? [...tabs.slice(0, 3), { id: 'quran' as Tab, label: 'Coran', icon: BookOpenText }, ...tabs.slice(3)] : tabs;
+  const shownTabs = notebook ? [...withQuran, { id: 'diary' as Tab, label: 'Cahier de liaison', icon: BookHeart }] : withQuran;
   const download = async (doc: any) => {
     try {
       const response = await api.get(`/parent-portal/students/${student.id}/documents/${doc.id}`, { responseType: 'blob' });
@@ -103,6 +111,17 @@ export function ParentPortalPage() {
           </div>)}</div>}
           <ul className="divide-y divide-stone-100">{student.grades?.map((row: any) => <li key={row.id} className="flex items-center justify-between py-2 text-sm"><span>{row.subject?.name}<span className="block text-xs text-stone-500">{termLabels[row.term] || row.term}</span></span><b className="text-stone-900">{row.score}/{row.maxScore}</b></li>)}</ul>
           {!student.grades?.length && !student.reportCards?.length && <p className="text-sm text-stone-500">Aucune note pour le moment.</p>}
+        </div>}
+
+        {tab === 'quran' && <div className="space-y-4">
+          {!quran ? <p className="text-sm text-stone-500">Chargement…</p> : !quran.entries?.length ? <p className="text-sm text-stone-500">Aucune récitation enregistrée pour le moment.</p> : <>
+            <div className="grid grid-cols-3 gap-2 text-center">{([['Mémorisées', quran.summary.memorized, 'text-emerald-700'], ['En cours', quran.summary.learning, 'text-amber-700'], ['Juz’ Amma', `${quran.summary.juzAmma}/${quran.summary.juzAmmaTotal}`, 'text-stone-900']] as const).map(([label, value, color]) => <div key={label} className="rounded-xl bg-stone-50 p-3"><p className={`text-xl font-bold ${color}`}>{value}</p><p className="text-xs text-stone-500">{label}</p></div>)}</div>
+            <button className={button} onClick={() => printMemorizationSheet(quran)}>Imprimer la fiche</button>
+            <ul className="divide-y divide-stone-100">{quran.entries.map((entry: any) => { const surah = SURAHS[entry.surah - 1]; const state = STATUS[entry.status as keyof typeof STATUS]; return <li key={entry.id} className="flex items-center justify-between gap-3 py-2 text-sm">
+              <span className="min-w-0"><b className="text-stone-900">{surah[0]}. {surah[2]}</b> <span dir="rtl" lang="ar" className="text-stone-600">{surah[1]}</span><span className="block text-xs text-stone-500">{entry.recitedAt ? `Récitée le ${new Date(entry.recitedAt).toLocaleDateString('fr-FR', { timeZone: 'UTC' })}` : ''}{entry.appreciation ? ` · ${APPRECIATIONS[entry.appreciation]}` : ''}{entry.comment ? ` · ${entry.comment}` : ''}</span></span>
+              <span className={`shrink-0 rounded px-2 py-0.5 text-xs font-semibold ${state?.badge || 'bg-stone-100'}`}>{state?.label || entry.status}</span>
+            </li>; })}</ul>
+          </>}
         </div>}
 
         {tab === 'diary' && notebook && <div className="space-y-4">

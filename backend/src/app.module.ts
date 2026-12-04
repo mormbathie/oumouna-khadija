@@ -21,6 +21,7 @@ import { FeeGridModule } from './fee-grid/fee-grid.module';
 import { CashbookModule } from './cashbook/cashbook.module';
 import { ApeModule } from './ape/ape.module';
 import { PreschoolModule } from './preschool/preschool.module';
+import { IslamicModule } from './islamic/islamic.module';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 
@@ -51,6 +52,7 @@ import { AppService } from './app.service';
     CashbookModule,
     ApeModule,
     PreschoolModule,
+    IslamicModule,
   ],
   controllers: [AppController],
   providers: [AppService],

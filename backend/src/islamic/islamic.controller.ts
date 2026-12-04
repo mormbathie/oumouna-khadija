@@ -1,0 +1,71 @@
+import { Body, Controller, Get, Param, Put, Query, UseGuards } from '@nestjs/common';
+import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
+import { RolesGuard } from '../auth/guards/roles.guard';
+import { Roles } from '../auth/decorators/roles.decorator';
+import { CurrentUser } from '../auth/decorators/current-user.decorator';
+import { RequireFeature } from '../features/feature.decorator';
+import { IslamicService } from './islamic.service';
+import { QuranMemorizationService } from './quran-memorization.service';
+
+const STAFF = ['ADMIN', 'DIRECTEUR', 'COMPTABLE', 'ENSEIGNANT', 'CONTROLEUR_PRESENCE', 'SURVEILLANT_INTERNAT', 'ASSOCIATION_PARENTS'];
+
+@ApiTags('Vie islamique')
+@Controller('islamic')
+@UseGuards(JwtAuthGuard, RolesGuard)
+@ApiBearerAuth()
+export class IslamicController {
+  constructor(private readonly islamic: IslamicService) {}
+
+  @Get('today')
+  @RequireFeature('islamicLife')
+  @Roles(...STAFF, 'PARENT')
+  @ApiOperation({ summary: 'Date hégirienne, heures de prière, Ramadan, verset et hadith du jour' })
+  today() { return this.islamic.today(); }
+
+  @Get('prayer-times')
+  @RequireFeature('islamicLife')
+  @Roles(...STAFF, 'PARENT')
+  @ApiOperation({ summary: 'Heures de prière de chaque jour d’un mois (AAAA-MM)' })
+  prayerTimes(@Query('month') month?: string) { return this.islamic.month(month); }
+
+  @Get('events')
+  @RequireFeature('islamicLife')
+  @Roles(...STAFF)
+  @ApiOperation({ summary: 'Fêtes et événements islamiques de l’année scolaire' })
+  events(@Query('academicYearId') academicYearId?: string) { return this.islamic.events(academicYearId); }
+
+  @Put('hijri-adjustment')
+  @RequireFeature('islamicLife')
+  @Roles('ADMIN', 'DIRECTEUR')
+  @ApiOperation({ summary: 'Décaler le calendrier hégirien (observation locale de la lune)' })
+  setAdjustment(@Body() body: { adjustment: number }, @CurrentUser() actor: any) { return this.islamic.setAdjustment(body?.adjustment, actor); }
+}
+
+@ApiTags('Mémorisation du Coran')
+@RequireFeature('quranMemorization')
+@Controller('quran-memorization')
+@UseGuards(JwtAuthGuard, RolesGuard)
+@ApiBearerAuth()
+export class QuranMemorizationController {
+  constructor(private readonly memorization: QuranMemorizationService) {}
+
+  @Get()
+  @Roles('ADMIN', 'DIRECTEUR', 'ENSEIGNANT')
+  @ApiOperation({ summary: 'Progression des élèves (filtrable par classe ou halkha)' })
+  overview(@Query('classroomId') classroomId?: string, @Query('quranCircle') quranCircle?: string) {
+    return this.memorization.overview({ classroomId, quranCircle });
+  }
+
+  @Get('students/:id')
+  @Roles('ADMIN', 'DIRECTEUR', 'ENSEIGNANT', 'PARENT')
+  @ApiOperation({ summary: 'Fiche de mémorisation d’un élève' })
+  student(@Param('id') id: string, @CurrentUser() user: any) { return this.memorization.student(id, user); }
+
+  @Put('students/:id/surahs/:surah')
+  @Roles('ADMIN', 'DIRECTEUR', 'ENSEIGNANT')
+  @ApiOperation({ summary: 'Enregistrer le statut d’une sourate pour un élève (statut vide = effacer)' })
+  setSurah(@Param('id') id: string, @Param('surah') surah: string, @Body() body: any, @CurrentUser() actor: any) {
+    return this.memorization.setSurah(id, surah, body, actor);
+  }
+}

@@ -269,6 +269,7 @@ model Student {
   pickupLogs        PickupLog[]
   preschoolDiary    PreschoolDiary[]
   preschoolHealth   PreschoolHealthLog[]
+  quranMemorization QuranMemorization[]
 
   @@index([schoolMatricule])
   @@index([quranCircle])
@@ -931,4 +932,23 @@ model ApeEntry {
   cancelledByName    String?
 
   @@index([date])
+}
+
+// Suivi de mémorisation du Coran (hifz) : une ligne par élève et par sourate.
+model QuranMemorization {
+  id             String    @id @default(uuid())
+  studentId      String
+  student        Student   @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  surah          Int // 1 à 114
+  status         String // LEARNING (en cours), MEMORIZED (mémorisée), REVIEW (à revoir)
+  appreciation   String? // EXCELLENT, TRES_BIEN, BIEN, PASSABLE, INSUFFISANT
+  comment        String?
+  recitedAt      DateTime?
+  recordedById   String?
+  recordedByName String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@unique([studentId, surah])
+  @@index([status])
 }

@@ -1,4 +1,6 @@
 import { printSchoolDocument, escapeHtml } from '../utils/schoolDocuments';
+import { quranBulletinSection } from '../utils/quranBulletin';
+import { useFeatures } from '../auth/FeaturesContext';
 import { SchoolHeader } from '../components/SchoolHeader';
 import { t } from "../i18n/index";
 import React, { useEffect, useState } from 'react';
@@ -13,7 +15,7 @@ import {
   X,
   FileText
 } from 'lucide-react';
-import { gradesApi, classesApi } from '../services/api';
+import { gradesApi, classesApi, quranMemorizationApi } from '../services/api';
 
 export const GradesPage: React.FC = () => {
   const [classes, setClasses] = useState<any[]>([]);
@@ -160,6 +162,9 @@ export const GradesPage: React.FC = () => {
     }
   };
 
+  const { isEnabled } = useFeatures();
+  const [quranSheet, setQuranSheet] = useState<any>(null);
+
   const handleViewBulletin = async (studentId: string) => {
     try {
       setLoading(true);
@@ -169,6 +174,8 @@ export const GradesPage: React.FC = () => {
         term: selectedTerm,
       });
       setSelectedReportCard(details);
+      setQuranSheet(null);
+      if (isEnabled('quranMemorization')) quranMemorizationApi.student(studentId).then(setQuranSheet).catch(() => setQuranSheet(null));
       setShowReportCardModal(true);
     } catch (err: any) {
       alert(t("No report card has been calculated for this student yet. Generate report cards first."));
@@ -505,6 +512,11 @@ export const GradesPage: React.FC = () => {
                 </table>
               </div>
 
+              {quranSheet?.entries?.length > 0 && <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-900">
+                <p className="font-bold">Mémorisation du Coran</p>
+                <p className="mt-1">{quranSheet.summary.memorized} sourate(s) mémorisée(s) · {quranSheet.summary.ayahsMemorized} versets · Juz’ Amma {quranSheet.summary.juzAmma}/{quranSheet.summary.juzAmmaTotal} · {quranSheet.summary.learning} en cours · {quranSheet.summary.review} à revoir</p>
+              </div>}
+
               {/* Statistics & Ranking */}
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-slate-50 p-4 rounded-xl border border-slate-200 text-xs text-center">
                 <div>
@@ -554,7 +566,7 @@ export const GradesPage: React.FC = () => {
                 {t("Close")}</button>
               <button
                 type="button"
-                onClick={() => printSchoolDocument(t("Print Report Card"), `<h3>${escapeHtml(selectedReportCard.student?.firstName)} ${escapeHtml(selectedReportCard.student?.lastName)}</h3><p>${escapeHtml(t("Matricule"))}: ${escapeHtml(selectedReportCard.student?.matricule)} · ${escapeHtml(t("Class"))}: ${escapeHtml(selectedReportCard.classroom?.name)}</p><table><thead><tr><th>${escapeHtml(t("Subject"))}</th><th>${escapeHtml(t("Coefficient"))}</th><th>${escapeHtml(t("Average"))}</th><th>${escapeHtml(t("Appreciation"))}</th></tr></thead><tbody>${(selectedReportCard.subjectBreakdown || []).map((s:any)=>`<tr><td>${escapeHtml(s.subjectName)}</td><td>${escapeHtml(s.coefficient)}</td><td>${escapeHtml(s.average)}</td><td>${escapeHtml(s.appreciation)}</td></tr>`).join('')}</tbody></table><p>${escapeHtml(t("Average"))}: ${escapeHtml(selectedReportCard.overallAverage)} / 20</p><p>${escapeHtml(t("Student Rank"))}: ${escapeHtml(selectedReportCard.rank ?? '-')}</p><p>${escapeHtml(t("Class Average"))}: ${escapeHtml(selectedReportCard.classAverage ?? '—')}</p><p>${escapeHtml(selectedReportCard.appreciation)}</p><div class="signatures"><span>${escapeHtml(t("Teacher"))}</span><span>${escapeHtml(t("Principal’s Approval"))}</span><span>${escapeHtml(t("Parent’s Signature"))}</span></div>`, selectedReportCard.academicYear?.name || '2026/2027') }
+                onClick={() => printSchoolDocument(t("Print Report Card"), `<h3>${escapeHtml(selectedReportCard.student?.firstName)} ${escapeHtml(selectedReportCard.student?.lastName)}</h3><p>${escapeHtml(t("Matricule"))}: ${escapeHtml(selectedReportCard.student?.matricule)} · ${escapeHtml(t("Class"))}: ${escapeHtml(selectedReportCard.classroom?.name)}</p><table><thead><tr><th>${escapeHtml(t("Subject"))}</th><th>${escapeHtml(t("Coefficient"))}</th><th>${escapeHtml(t("Average"))}</th><th>${escapeHtml(t("Appreciation"))}</th></tr></thead><tbody>${(selectedReportCard.subjectBreakdown || []).map((s:any)=>`<tr><td>${escapeHtml(s.subjectName)}</td><td>${escapeHtml(s.coefficient)}</td><td>${escapeHtml(s.average)}</td><td>${escapeHtml(s.appreciation)}</td></tr>`).join('')}</tbody></table><p>${escapeHtml(t("Average"))}: ${escapeHtml(selectedReportCard.overallAverage)} / 20</p><p>${escapeHtml(t("Student Rank"))}: ${escapeHtml(selectedReportCard.rank ?? '-')}</p><p>${escapeHtml(t("Class Average"))}: ${escapeHtml(selectedReportCard.classAverage ?? '—')}</p><p>${escapeHtml(selectedReportCard.appreciation)}</p>${quranBulletinSection(quranSheet)}<div class="signatures"><span>${escapeHtml(t("Teacher"))}</span><span>${escapeHtml(t("Principal’s Approval"))}</span><span>${escapeHtml(t("Parent’s Signature"))}</span></div>`, selectedReportCard.academicYear?.name || '2026/2027') }
                 className="inline-flex items-center space-x-1.5 px-4 py-2 bg-amber-600 hover:bg-amber-700 text-white rounded-lg text-xs font-semibold shadow-md"
               >
                 <Printer className="w-3.5 h-3.5" />

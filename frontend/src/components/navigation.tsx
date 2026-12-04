@@ -1,4 +1,4 @@
-import { createLucideIcon, LayoutDashboard, GraduationCap, ContactRound, UsersRound, CalendarRange, CalendarClock, ReceiptText, ShieldCheck, ChartColumnIncreasing, Fingerprint, BookOpenCheck, ClipboardCheck, ScanQrCode, School, UserRoundCog, ArrowLeftRight, Landmark, CircleUserRound, KeyRound, BadgeDollarSign, LibraryBig, MessageCircle, BedDouble, ToggleRight, ListOrdered, Wallet, Baby, HandHeart } from 'lucide-react';
+import { createLucideIcon, LayoutDashboard, GraduationCap, ContactRound, UsersRound, CalendarRange, CalendarClock, ReceiptText, ShieldCheck, ChartColumnIncreasing, Fingerprint, BookOpenCheck, ClipboardCheck, ScanQrCode, School, UserRoundCog, ArrowLeftRight, Landmark, CircleUserRound, KeyRound, BadgeDollarSign, LibraryBig, BookOpenText, MoonStar, MessageCircle, BedDouble, ToggleRight, ListOrdered, Wallet, Baby, HandHeart } from 'lucide-react';
 
 // A kimono collar, sleeves and belt: a distinct symbol for the school uniform sale.
 const KimonoIcon = createLucideIcon('Kimono', [
@@ -13,6 +13,8 @@ export const navigationVisuals = {
   '/': { icon: LayoutDashboard, color: 'text-sky-300 bg-sky-400/10 border-sky-400/15', light: 'text-sky-700 bg-sky-50 border-sky-100' },
   '/students': { icon: GraduationCap, color: 'text-amber-300 bg-amber-400/10 border-amber-400/15', light: 'text-amber-700 bg-amber-50 border-amber-100' },
   '/quran-circles': { icon: LibraryBig, color: 'text-emerald-300 bg-emerald-400/10 border-emerald-400/15', light: 'text-emerald-700 bg-emerald-50 border-emerald-100' },
+  '/quran-memorization': { icon: BookOpenText, color: 'text-emerald-300 bg-emerald-400/10 border-emerald-400/15', light: 'text-emerald-700 bg-emerald-50 border-emerald-100' },
+  '/islamic-life': { icon: MoonStar, color: 'text-amber-300 bg-amber-400/10 border-amber-400/15', light: 'text-amber-700 bg-amber-50 border-amber-100' },
   '/class-lists': { icon: ListOrdered, color: 'text-teal-300 bg-teal-400/10 border-teal-400/15', light: 'text-teal-700 bg-teal-50 border-teal-100' },
   '/features': { icon: ToggleRight, color: 'text-emerald-300 bg-emerald-400/10 border-emerald-400/15', light: 'text-emerald-700 bg-emerald-50 border-emerald-100' },
   '/boarding': { icon: BedDouble, color: 'text-indigo-300 bg-indigo-400/10 border-indigo-400/15', light: 'text-indigo-700 bg-indigo-50 border-indigo-100' },
@@ -44,7 +46,7 @@ export const navigationVisuals = {
 } as const;
 export const navigationCategories = [
   { id: 'overview', label: 'Vue d’ensemble', routes: ['/'] },
-  { id: 'school', label: 'Scolarité & familles', routes: ['/students', '/class-lists', '/quran-circles', '/parents', '/notifications', '/parent-portal', '/classes', '/grades', '/academic-transition'] },
+  { id: 'school', label: 'Scolarité & familles', routes: ['/students', '/class-lists', '/quran-memorization', '/islamic-life', '/quran-circles', '/parents', '/notifications', '/parent-portal', '/classes', '/grades', '/academic-transition'] },
   { id: 'boarding', label: 'Internat & préscolaire', routes: ['/boarding', '/preschool'] },
   { id: 'ape', label: 'Association des parents', routes: ['/ape'] },
   { id: 'finance', label: 'Comptabilité', routes: ['/finances', '/cashbook', '/refunds', '/registration-report', '/finance-control'] },

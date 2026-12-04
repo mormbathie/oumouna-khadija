@@ -1,3 +1,4 @@
+import { hijriDate } from '../islamic/islamic-calendar';
 import { Injectable } from '@nestjs/common';
 import PDFDocument = require('pdfkit');
 
@@ -17,7 +18,8 @@ export class FinancialPdfService {
       document.fillColor('#202617').fontSize(13).text(payment ? 'REÇU DE PAIEMENT' : 'FACTURE', { align: 'center' });
       document.moveDown(1.5).fontSize(10).fillColor('#333333');
       document.text(`Référence : ${payment?.paymentNumber || invoice.invoiceNumber}`);
-      document.text(`Date : ${new Date(payment?.paymentDate || invoice.createdAt).toLocaleDateString('fr-FR')}`);
+      const issuedOn = new Date(payment?.paymentDate || invoice.createdAt);
+      document.text(`Date : ${issuedOn.toLocaleDateString('fr-FR')} · ${hijriDate(issuedOn).label}`);
       document.moveDown().text(`Élève : ${student.firstName || ''} ${student.lastName || ''}`.trim());
       document.text(`Matricule : ${student.matricule || '—'}`);
       document.text(`Parent / payeur : ${`${parent.firstName || ''} ${parent.lastName || ''}`.trim() || '—'}`);
