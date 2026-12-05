@@ -12,10 +12,10 @@
   "duplicateEmailsAllowed": false,
   "resetPasswordAllowed": true,
   "editUsernameAllowed": false,
-  "ssoSessionIdleTimeout": 93600,
-  "ssoSessionMaxLifespan": 604800,
-  "clientSessionIdleTimeout": 93600,
-  "clientSessionMaxLifespan": 604800,
+  "ssoSessionIdleTimeout": 2592000,
+  "ssoSessionMaxLifespan": 7776000,
+  "clientSessionIdleTimeout": 2592000,
+  "clientSessionMaxLifespan": 7776000,
   "roles": {
     "realm": [
       {

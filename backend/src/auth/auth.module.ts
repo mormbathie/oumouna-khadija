@@ -1,4 +1,5 @@
 import { AccountSecurityService } from './account-security.service';
+import { AppLockService } from './app-lock.service';
 import { Module } from '@nestjs/common';
 import { PassportModule } from '@nestjs/passport';
 import { AuthService } from './auth.service';
@@ -10,7 +11,7 @@ import { RolesGuard } from './guards/roles.guard';
 @Module({
   imports: [PassportModule.register({ defaultStrategy: 'jwt' })],
   controllers: [AuthController],
-  providers: [AccountSecurityService, AuthService, JwtStrategy, JwtAuthGuard, RolesGuard],
+  providers: [AccountSecurityService, AppLockService, AuthService, JwtStrategy, JwtAuthGuard, RolesGuard],
   exports: [AccountSecurityService, AuthService, JwtAuthGuard, RolesGuard],
 })
 export class AuthModule {}

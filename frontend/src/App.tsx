@@ -10,6 +10,7 @@ import { t } from "./i18n/index";
 import React, { lazy, Suspense } from 'react';
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { AuthProvider, useAuth } from './auth/AuthContext';
+import { AppLock } from './auth/AppLock';
 import { FeaturesProvider, useFeatures } from './auth/FeaturesContext';
 import { FeaturesPage } from './pages/FeaturesPage';
 import { ClassListsPage } from './pages/ClassListsPage';
@@ -46,6 +47,8 @@ const RequireAuth: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   if (initializing) return <div className="grid min-h-screen place-items-center text-slate-500">{t("Checking your session…")}</div>;
   // A temporary password (parent access, administrator reset) must be replaced before anything else.
   if (authenticated && user?.mustChangePassword && location.pathname !== '/password') return <Navigate to="/password" replace />;
+  // Phone number, unlock code and lock screen come right after the temporary password.
+  if (authenticated && location.pathname !== '/password') return <AppLock>{children}</AppLock>;
   return authenticated ? <>{children}</> : <Navigate to="/login" replace state={location.pathname === '/teacher-badge' ? { returnTo: location.pathname + location.hash } : undefined} />;
 };
 

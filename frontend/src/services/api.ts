@@ -39,6 +39,14 @@ api.interceptors.response.use(
   },
 );
 
+// Application lock: unlock code and phone number of the signed-in account.
+export const lockApi = {
+  status: () => api.get('/auth/lock').then(r => r.data as { hasPin: boolean; needsPhone: boolean }),
+  setPin: (pin: string, currentPin?: string) => api.put('/auth/pin', { pin, currentPin }).then(r => r.data),
+  verifyPin: (pin: string) => api.post('/auth/pin/verify', { pin }).then(r => r.data as { unlocked: boolean }),
+  savePhone: (phone: string) => api.put('/auth/phone', { phone }).then(r => r.data as { phone: string }),
+};
+
 export const usersApi = {
   twoFactorStatus: () => api.get('/users/me/two-factor').then(r => r.data),
   enableTwoFactor: () => api.post('/users/me/two-factor').then(r => r.data),

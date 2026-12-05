@@ -84,8 +84,21 @@ model AccountProfile {
   updatedAt  DateTime @updatedAt
 }
 
+// Code that unlocks the application after a period without use (scrypt hash, never returned by the API).
+// Kept apart from User so that no `include: { user: true }` can ever expose it.
+model AccountPin {
+  keycloakId String   @id
+  user       User     @relation(fields: [keycloakId], references: [keycloakId], onDelete: Cascade)
+  hash       String
+  failures   Int      @default(0)
+  // Last sign-in with the password: a forgotten code may be replaced shortly after it.
+  signedInAt DateTime?
+  updatedAt  DateTime @updatedAt
+}
+
 model User {
   profile            AccountProfile?
+  pin                AccountPin?
   id                 String          @id @default(uuid())
   keycloakId         String?         @unique
   email              String          @unique

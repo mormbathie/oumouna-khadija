@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Select the school login theme on the existing production realm."""
+"""Select the school login theme and the session lifetimes on the existing production realm."""
 import json
 import os
 from pathlib import Path
@@ -8,6 +8,8 @@ import urllib.parse
 import urllib.request
 
 THEME = 'oumouna-khadija'
+SESSION_IDLE_SECONDS = 30 * 24 * 3600
+SESSION_MAX_SECONDS = 90 * 24 * 3600
 
 
 def main():
@@ -35,6 +37,12 @@ def main():
         'emailTheme': THEME,
         'internationalizationEnabled': False,
         'defaultLocale': 'fr',
+        # Signed out after 30 days without use, and after 90 days at most; in between, the
+        # application locks itself after a few minutes and asks for the account's code.
+        'ssoSessionIdleTimeout': SESSION_IDLE_SECONDS,
+        'ssoSessionMaxLifespan': SESSION_MAX_SECONDS,
+        'clientSessionIdleTimeout': SESSION_IDLE_SECONDS,
+        'clientSessionMaxLifespan': SESSION_MAX_SECONDS,
     }
     if any(realm.get(key) != value for key, value in desired.items()):
         update = urllib.request.Request(realm_url, data=json.dumps(desired).encode(), headers=headers, method='PUT')
@@ -43,8 +51,8 @@ def main():
     with urllib.request.urlopen(urllib.request.Request(realm_url, headers=headers), timeout=30) as response:
         saved = json.load(response)
         if any(saved.get(key) != value for key, value in desired.items()):
-            raise SystemExit('Keycloak did not save the school themes and French locale.')
-    print('Oumouna Khadija login/email themes and French locale are active.')
+            raise SystemExit('Keycloak did not save the school themes, French locale and session lifetimes.')
+    print('Oumouna Khadija login/email themes, French locale and 30-day sessions are active.')
 
 
 if __name__ == '__main__':

@@ -1,5 +1,6 @@
 import { AccountSecurityService } from './account-security.service';
-import { Controller, Get, Post, Body, UseGuards, Req, Res, UnauthorizedException } from '@nestjs/common';
+import { AppLockService } from './app-lock.service';
+import { Controller, Get, Post, Put, Body, UseGuards, Req, Res, UnauthorizedException } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import { ApiTags, ApiOperation, ApiBearerAuth, ApiBody } from '@nestjs/swagger';
 import { AuthService } from './auth.service';
@@ -10,7 +11,7 @@ import { JwtAuthGuard } from './guards/jwt-auth.guard';
 @ApiTags('Authentification & Keycloak')
 @Controller('auth')
 export class AuthController {
-  constructor(private readonly authService: AuthService, private readonly security: AccountSecurityService) {}
+  constructor(private readonly authService: AuthService, private readonly security: AccountSecurityService, private readonly appLock: AppLockService) {}
 
   private sessionCookie(request: Request, response: Response, token: string) {
     response.cookie('school_refresh', token, {
@@ -18,7 +19,8 @@ export class AuthController {
       secure: request.secure || request.headers['x-forwarded-proto'] === 'https',
       sameSite: 'lax',
       path: '/api/auth',
-      maxAge: 7 * 24 * 60 * 60 * 1000,
+      // As long as the longest Keycloak session (90 days); Keycloak itself ends it after 30 days without use.
+      maxAge: 90 * 24 * 60 * 60 * 1000,
     });
   }
 
@@ -47,6 +49,7 @@ export class AuthController {
     }
     const tokens = await this.authService.directLogin(body.username, body.password, body.totp);
     (request as Request & { user?: unknown }).user = tokens.user;
+    await this.appLock.passwordSignIn((tokens.user as { keycloakId?: string | null })?.keycloakId);
     this.sessionCookie(request, response, tokens.refresh_token);
     const { refresh_token: _refreshToken, ...publicTokens } = tokens;
     return publicTokens;
@@ -84,5 +87,30 @@ export class AuthController {
   @ApiOperation({ summary: 'Profil de l\'utilisateur connecté (Keycloak + Base de données)' })
   async getProfile(@CurrentUser() user: any) {
     return this.authService.getProfile(user);
+  }
+
+  /** Unlock code and phone number of the signed-in account (whether they are set; never the code itself). */
+  @Get('lock')
+  @UseGuards(JwtAuthGuard)
+  lockStatus(@CurrentUser() user: any) {
+    return this.appLock.status(user);
+  }
+
+  @Put('pin')
+  @UseGuards(JwtAuthGuard)
+  setPin(@CurrentUser() user: any, @Body() body: { pin?: string; currentPin?: string }) {
+    return this.appLock.setPin(user, body);
+  }
+
+  @Post('pin/verify')
+  @UseGuards(JwtAuthGuard)
+  verifyPin(@CurrentUser() user: any, @Body() body: { pin?: string }) {
+    return this.appLock.verifyPin(user, body?.pin);
+  }
+
+  @Put('phone')
+  @UseGuards(JwtAuthGuard)
+  savePhone(@CurrentUser() user: any, @Body() body: { phone?: string }) {
+    return this.appLock.savePhone(user, body?.phone);
   }
 }

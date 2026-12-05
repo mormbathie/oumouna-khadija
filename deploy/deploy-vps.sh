@@ -159,11 +159,12 @@ for name in backend frontend; do
 done
 
 app_url=https://gestion.oumounakhadidja-academie.com
-curl --fail --silent --show-error --retry 5 --retry-delay 2 "$app_url/api/health" > /dev/null
+# --retry-all-errors: also retry TLS errors, e.g. while the CDN in front renews its certificate.
+curl --fail --silent --show-error --retry 5 --retry-delay 2 --retry-all-errors "$app_url/api/health" > /dev/null
 frontend_id=$("${compose[@]}" ps -q frontend)
 served_html=$(mktemp)
 
-curl --fail --silent --show-error --header 'Cache-Control: no-cache' "$app_url/?deploy=$APP_VERSION" > "$served_html"
+curl --fail --silent --show-error --retry 5 --retry-delay 2 --retry-all-errors --header 'Cache-Control: no-cache' "$app_url/?deploy=$APP_VERSION" > "$served_html"
 if ! docker exec "$frontend_id" cat /usr/share/nginx/html/index.html | cmp -s - "$served_html"; then
   printf 'Public frontend HTML differs from the running image.\n' >&2
   exit 1
