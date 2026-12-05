@@ -127,6 +127,10 @@ trap finish_deployment EXIT
 "${compose[@]}" up -d --no-build --no-deps --wait --wait-timeout 180 keycloak
 python3 deploy/apply-keycloak-theme.py
 
+# Caddy stays in place; a changed Caddyfile is applied gracefully, without dropping connections.
+# An invalid one is refused and the running configuration is kept (the deployment then stops).
+docker exec "$("${compose[@]}" ps -q caddy)" caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile
+
 # Only stateless application containers are recreated below; databases and Caddy stay in place.
 if ! "${compose[@]}" up -d --no-build --no-deps --wait --wait-timeout 300 backend frontend; then
   # Capture startup diagnostics from the new containers even when healthchecks fail.
