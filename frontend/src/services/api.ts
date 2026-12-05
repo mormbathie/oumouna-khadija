@@ -40,6 +40,8 @@ api.interceptors.response.use(
 );
 
 // Application lock: unlock code and phone number of the signed-in account.
+export type OustazAssignment = { id: string; name: string; username: string | null; circles: string[] };
+
 export const lockApi = {
   status: () => api.get('/auth/lock').then(r => r.data as { hasPin: boolean; needsPhone: boolean }),
   setPin: (pin: string, currentPin?: string) => api.put('/auth/pin', { pin, currentPin }).then(r => r.data),
@@ -216,6 +218,8 @@ export const quranMemorizationApi = {
   overview: (params?: { classroomId?: string; quranCircle?: string }) => api.get('/quran-memorization', { params }).then((r) => r.data),
   student: (id: string) => api.get(`/quran-memorization/students/${id}`).then((r) => r.data),
   myCircles: () => api.get('/quran-memorization/my-circles').then((r) => r.data as { circles: string[] | null }),
+  oustaz: () => api.get('/quran-memorization/oustaz').then((r) => r.data as OustazAssignment[]),
+  assignOustaz: (userId: string, circles: string[]) => api.put(`/quran-memorization/oustaz/${userId}/circles`, { circles }).then((r) => r.data as OustazAssignment),
   setLevel: (id: string, quranLevel: string) => api.put(`/quran-memorization/students/${id}/level`, { quranLevel }).then((r) => r.data),
   setSurah: (id: string, surah: number, data: { status: string | null; appreciation?: string | null; comment?: string | null; recitedAt?: string | null }) =>
     api.put(`/quran-memorization/students/${id}/surahs/${surah}`, data).then((r) => r.data),

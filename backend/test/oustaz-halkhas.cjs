@@ -61,9 +61,24 @@ const { QURAN_CIRCLES } = require('../dist/src/students/quran-circles');
 
     // The direction still sees every halkha.
     assert.equal(await memorization.circlesOf({ ...as, roles: ['DIRECTEUR', 'OUSTAZ'] }), null);
-    console.log('PASS: the oustaz sees and manages only his halkhas, without the families');
+
+    // The director (like the administrator) assigns the halkhas of an oustaz; the change is audited.
+    const director = { userId: `${tag}-d`, username: `${tag}-d`, firstName: 'Directeur', lastName: tag, roles: ['DIRECTEUR'] };
+    const listed = (await memorization.oustazAssignments()).find(row => row.id === oustaz.id);
+    assert.deepEqual(listed.circles, [mine]);
+    const reassigned = await memorization.assignOustaz(oustaz.id, { circles: [mine, theirs] }, director);
+    assert.deepEqual([...reassigned.circles].sort(), [mine, theirs].sort());
+    assert.deepEqual([...await memorization.circlesOf(as)].sort(), [mine, theirs].sort());
+    assert.ok(await db.businessAudit.findFirst({ where: { action: 'OUSTAZ_HALKHAS_UPDATED', entityId: oustaz.id, actorName: { contains: 'Directeur' } } }));
+    await assert.rejects(memorization.assignOustaz(oustaz.id, { circles: ['inconnue'] }, director), /invalide/);
+    const teacher = await db.user.create({ data: { keycloakId: `${tag}-t`, username: `${tag}-t`, email: `${tag}-t@qa.test`, firstName: 'Prof', lastName: tag, role: 'ENSEIGNANT', roles: ['ENSEIGNANT'] } });
+    ids.users.push(teacher.id);
+    await assert.rejects(memorization.assignOustaz(teacher.id, { circles: [mine] }, director), /rôle Oustaz/);
+    await memorization.assignOustaz(oustaz.id, { circles: [] }, director);
+    assert.deepEqual(await memorization.circlesOf(as), []);
+    console.log('PASS: the oustaz sees and manages only his halkhas, without the families; the director assigns them');
   } finally {
-    await db.businessAudit.deleteMany({ where: { createdAt: { gte: started }, entityId: { in: ids.students } } });
+    await db.businessAudit.deleteMany({ where: { createdAt: { gte: started }, entityId: { in: [...ids.students, ...ids.users] } } });
     await db.student.deleteMany({ where: { id: { in: ids.students } } });
     await db.user.deleteMany({ where: { id: { in: ids.users } } });
     await db.parent.deleteMany({ where: { id: { in: ids.parents } } });

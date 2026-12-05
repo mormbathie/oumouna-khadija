@@ -63,6 +63,16 @@ export class QuranMemorizationController {
   @ApiOperation({ summary: 'Halkhas de l’oustaz connecté (null : toutes)' })
   async myCircles(@CurrentUser() user: any) { return { circles: await this.memorization.circlesOf(user) }; }
 
+  @Get('oustaz')
+  @Roles('ADMIN', 'DIRECTEUR')
+  @ApiOperation({ summary: 'Oustaz de l’internat et halkhas qui leur sont confiées' })
+  oustaz() { return this.memorization.oustazAssignments(); }
+
+  @Put('oustaz/:userId/circles')
+  @Roles('ADMIN', 'DIRECTEUR')
+  @ApiOperation({ summary: 'Affecter des halkhas à un oustaz de l’internat' })
+  assignOustaz(@Param('userId') userId: string, @Body() body: any, @CurrentUser() actor: any) { return this.memorization.assignOustaz(userId, body, actor); }
+
   @Put('students/:id/level')
   @Roles('ADMIN', 'DIRECTEUR', 'OUSTAZ')
   @ApiOperation({ summary: 'Niveau du Coran (étape de mémorisation) d’un élève' })

@@ -2,7 +2,7 @@ import { BadRequestException, ForbiddenException, Injectable, NotFoundException 
 import { PrismaService } from '../prisma/prisma.service';
 import { ActingUser, actorStamp } from '../audit/actor';
 import { parentStudentScope } from '../auth/parent-scope';
-import { oustazCircles, oustazOnly } from '../auth/halkha-scope';
+import { oustazCircles, oustazOnly, validCircles } from '../auth/halkha-scope';
 import { JUZ_AMMA_FIRST, SURAHS } from './quran-surahs';
 
 export const MEMORIZATION_STATUSES = ['LEARNING', 'MEMORIZED', 'REVIEW'] as const;
@@ -169,5 +169,32 @@ export class QuranMemorizationService {
         details: JSON.stringify({ previous: before.quranLevel, quranLevel: quranLevel || null }) } }),
     ]);
     return this.student(studentId);
+  }
+
+  /** Boarding oustaz accounts and the halkhas each one manages (administration and direction). */
+  async oustazAssignments() {
+    const users = await this.prisma.user.findMany({
+      where: { OR: [{ role: 'OUSTAZ' }, { roles: { has: 'OUSTAZ' } }] },
+      select: { id: true, firstName: true, lastName: true, username: true, quranCircles: { select: { circle: true }, orderBy: { circle: 'asc' } } },
+      orderBy: [{ lastName: 'asc' }, { firstName: 'asc' }],
+    });
+    return users.map(user => ({ id: user.id, name: `${user.firstName} ${user.lastName}`.trim() || user.username, username: user.username, circles: user.quranCircles.map(row => row.circle) }));
+  }
+
+  /** Replaces the halkhas of one oustaz; the change is kept in the audit log. */
+  async assignOustaz(userId: string, body: { circles?: unknown }, actor: ActingUser) {
+    let circles: string[];
+    try { circles = validCircles(body?.circles); } catch (error: any) { throw new BadRequestException(error.message); }
+    const user = await this.prisma.user.findUnique({ where: { id: userId }, select: { id: true, role: true, roles: true, firstName: true, lastName: true, quranCircles: { select: { circle: true } } } });
+    if (!user) throw new NotFoundException('Compte introuvable.');
+    if (user.role !== 'OUSTAZ' && !user.roles.includes('OUSTAZ')) throw new BadRequestException('Ce compte n’a pas le rôle Oustaz de l’internat.');
+    const author = actorStamp(actor);
+    await this.prisma.$transaction([
+      this.prisma.quranCircleTeacher.deleteMany({ where: { userId, circle: { notIn: circles } } }),
+      ...circles.map(circle => this.prisma.quranCircleTeacher.upsert({ where: { circle_userId: { circle, userId } }, update: {}, create: { circle, userId } })),
+      this.prisma.businessAudit.create({ data: { action: 'OUSTAZ_HALKHAS_UPDATED', entityId: userId, actorId: author.id, actorName: author.name, actorRole: author.role,
+        details: JSON.stringify({ oustaz: `${user.firstName} ${user.lastName}`.trim(), previous: user.quranCircles.map(row => row.circle).sort(), circles: [...circles].sort() }) } }),
+    ]);
+    return (await this.oustazAssignments()).find(row => row.id === userId);
   }
 }
