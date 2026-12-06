@@ -23,6 +23,7 @@ import { ApeModule } from './ape/ape.module';
 import { PreschoolModule } from './preschool/preschool.module';
 import { IslamicModule } from './islamic/islamic.module';
 import { InboxModule } from './inbox/inbox.module';
+import { RequestsModule } from './requests/requests.module';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 
@@ -55,6 +56,7 @@ import { AppService } from './app.service';
     PreschoolModule,
     IslamicModule,
     InboxModule,
+    RequestsModule,
   ],
   controllers: [AppController],
   providers: [AppService],

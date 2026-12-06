@@ -16,6 +16,7 @@ import { FeaturesPage } from './pages/FeaturesPage';
 import { ClassListsPage } from './pages/ClassListsPage';
 import { CashbookPage } from './pages/CashbookPage';
 import { ApePage } from './pages/ApePage';
+import { RequestsPage } from './pages/RequestsPage';
 import { PreschoolPage } from './pages/PreschoolPage';
 import { Layout } from './components/Layout';
 import { DashboardPage } from './pages/DashboardPage';
@@ -93,6 +94,7 @@ export const App: React.FC = () => (
           <Route path="kimono" element={<RequireFeature feature="activities"><RequireRoles roles={['ADMIN','DIRECTEUR','COMPTABLE']}><ActivityPaymentsPage category="KIMONO" /></RequireRoles></RequireFeature>} />
           <Route path="karate" element={<RequireFeature feature="activities"><RequireRoles roles={['ADMIN','DIRECTEUR','COMPTABLE']}><ActivityPaymentsPage category="KARATE" /></RequireRoles></RequireFeature>} />
           <Route path="preschool" element={<RequireFeature feature="preschool"><RequireRoles roles={['ADMIN', 'DIRECTEUR', 'ENSEIGNANT', 'CONTROLEUR_PRESENCE']}><PreschoolPage /></RequireRoles></RequireFeature>} />
+          <Route path="requests" element={<RequireRoles roles={['ADMIN', 'DIRECTEUR', 'COMPTABLE', 'ENSEIGNANT', 'CONTROLEUR_PRESENCE', 'SURVEILLANT_INTERNAT', 'OUSTAZ', 'ASSOCIATION_PARENTS']}><RequestsPage /></RequireRoles>} />
           <Route path="ape" element={<RequireFeature feature="ape"><RequireRoles roles={['ADMIN', 'DIRECTEUR', 'ASSOCIATION_PARENTS']}><ApePage /></RequireRoles></RequireFeature>} />
           <Route path="cashbook" element={<RequireFeature feature="cashbook"><RequireRoles roles={['ADMIN', 'DIRECTEUR', 'COMPTABLE']}><CashbookPage /></RequireRoles></RequireFeature>} />
           <Route path="refunds" element={<RequireRoles roles={['ADMIN', 'DIRECTEUR', 'COMPTABLE']}><RefundsPage /></RequireRoles>} />

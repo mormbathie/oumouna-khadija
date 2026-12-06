@@ -1035,3 +1035,26 @@ model InboxPreference {
   muted     String[] @default([])
   updatedAt DateTime @updatedAt
 }
+
+// Requests to the direction (discount, cancellation, expense, leave…): the direction accepts or refuses.
+model StaffRequest {
+  id             String    @id @default(uuid())
+  number         String    @unique // DEM-2026-XXXXXX
+  kind           String // DISCOUNT, CANCELLATION, EXPENSE, LEAVE, OTHER
+  subject        String
+  message        String
+  amount         Int?
+  status         String    @default("PENDING") // PENDING, APPROVED, REJECTED, CANCELLED
+  authorId       String // keycloakId
+  authorName     String
+  authorRole     String
+  decidedById    String?
+  decidedByName  String?
+  decisionNote   String?
+  decidedAt      DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@index([status, createdAt])
+  @@index([authorId, createdAt])
+}

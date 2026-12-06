@@ -66,9 +66,14 @@ export class InboxService implements OnModuleInit, OnModuleDestroy {
     const userId = this.requireUser(actor);
     const row = await this.prisma.inboxPreference.findUnique({ where: { userId } });
     const muted = new Set(row?.muted || []);
-    // School settings only concern the administration.
-    const administration = (actor.roles || []).some(role => ADMINISTRATION.includes(String(role).toUpperCase()));
-    return { categories: Object.entries(INBOX_CATEGORIES).filter(([key]) => administration || key !== 'administration').map(([key, label]) => ({ key, label, enabled: !muted.has(key) })) };
+    // School settings concern the direction; sign-ins and accounts only the administrator.
+    const roles = (actor.roles || []).map(role => String(role).toUpperCase());
+    const hidden = new Set<string>([
+      ...(roles.some(role => ADMINISTRATION.includes(role)) ? [] : ['administration']),
+      ...(roles.includes('ADMIN') ? [] : ['securite']),
+      ...(roles.some(role => role !== 'PARENT') ? [] : ['demandes']),
+    ]);
+    return { categories: Object.entries(INBOX_CATEGORIES).filter(([key]) => !hidden.has(key)).map(([key, label]) => ({ key, label, enabled: !muted.has(key) })) };
   }
 
   async saveSettings(actor: Actor, body: { muted?: string[] }) {
@@ -93,7 +98,8 @@ export class InboxService implements OnModuleInit, OnModuleDestroy {
     // School staff get the staff link even when they are also a parent of the pupil.
     const add = (users: { keycloakId: string | null }[]) => users.forEach(user => { if (user.keycloakId) recipients.set(user.keycloakId, false); });
     if (event.staff !== false) {
-      add(await this.prisma.user.findMany({ where: { keycloakId: { not: null }, OR: [{ roles: { hasSome: ADMINISTRATION } }, { role: { in: ADMINISTRATION as any } }] }, select: { keycloakId: true } }));
+      const roles = event.audience === 'admin' ? ['ADMIN'] : ADMINISTRATION;
+      add(await this.prisma.user.findMany({ where: { keycloakId: { not: null }, OR: [{ roles: { hasSome: roles } }, { role: { in: roles as any } }] }, select: { keycloakId: true } }));
     }
     if (event.userIds?.length) add(await this.prisma.user.findMany({ where: { id: { in: event.userIds } }, select: { keycloakId: true } }));
     if (event.keycloakIds?.length) event.keycloakIds.filter(Boolean).forEach(id => { if (!recipients.has(id)) recipients.set(id, false); });

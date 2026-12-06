@@ -40,6 +40,7 @@ export const Layout: React.FC = () => {
   const visibleRole = heldRoles.length ? heldRoles.map((role) => roleLabel(role)).join(' · ') : roleLabel('User');
   const navItems = [
     { to: '/', label: t("Dashboard"), icon: navigationVisuals['/'].icon, roles: ['ADMIN', 'DIRECTEUR', 'COMPTABLE'] },
+    { to: '/requests', label: 'Demandes à la direction', icon: navigationVisuals['/requests'].icon, roles: ['ADMIN', 'DIRECTEUR', 'COMPTABLE', 'ENSEIGNANT', 'CONTROLEUR_PRESENCE', 'SURVEILLANT_INTERNAT', 'OUSTAZ', 'ASSOCIATION_PARENTS'] },
     { to: '/students', label: t("Enrollment & Students"), icon: navigationVisuals['/students'].icon, roles: ['ADMIN', 'DIRECTEUR', 'COMPTABLE', 'ENSEIGNANT', 'PARENT'] },
     { to: '/class-lists', feature: 'classLists', label: 'Listes nominatives', icon: navigationVisuals['/class-lists'].icon, roles: ['ADMIN', 'DIRECTEUR', 'COMPTABLE', 'ENSEIGNANT'] },
     { to: '/quran-memorization', feature: 'quranMemorization', label: 'Mémorisation du Coran', icon: navigationVisuals['/quran-memorization'].icon, roles: ['ADMIN', 'DIRECTEUR', 'ENSEIGNANT', 'OUSTAZ'] },
@@ -76,7 +77,7 @@ export const Layout: React.FC = () => {
 
   const groups = navigationCategories.map(category => ({ ...category, items: category.routes.map(route => navItems.find(item => item.to === route)).filter((item): item is typeof navItems[number] => Boolean(item)) })).filter(category => category.items.length);
 
-  const mobileShortNames: Record<string, string> = { '/': 'Accueil', '/parent-portal': 'Mes enfants', '/students': 'Élèves', '/finances': 'Paiements', '/attendance/scan': 'Scanner', '/attendance': 'Présences', '/grades': 'Notes', '/profile': 'Profil', '/teacher-badge': 'Pointage', '/quran': 'Coran', '/staff-attendance': 'Pointage', '/quran-memorization': 'Hifz', '/quran-circles': 'Halkhas', '/boarding': 'Internat', '/ape': 'APE' };
+  const mobileShortNames: Record<string, string> = { '/': 'Accueil', '/parent-portal': 'Mes enfants', '/students': 'Élèves', '/finances': 'Paiements', '/attendance/scan': 'Scanner', '/attendance': 'Présences', '/grades': 'Notes', '/profile': 'Profil', '/teacher-badge': 'Pointage', '/quran': 'Coran', '/staff-attendance': 'Pointage', '/quran-memorization': 'Hifz', '/quran-circles': 'Halkhas', '/boarding': 'Internat', '/ape': 'APE', '/requests': 'Demandes' };
   // Phone tab bar: the Quran and clocking in come first, right after each role's main page.
   const mobilePriority = activeRole === 'PARENT' ? ['/parent-portal', '/quran', '/students', '/profile']
     : activeRole === 'ENSEIGNANT' ? ['/teacher-badge', '/quran', '/students', '/grades']
@@ -84,7 +85,7 @@ export const Layout: React.FC = () => {
     : activeRole === 'SURVEILLANT_INTERNAT' ? ['/boarding', '/quran', '/profile']
     : activeRole === 'OUSTAZ' ? ['/quran-memorization', '/quran', '/quran-circles', '/profile']
     : activeRole === 'ASSOCIATION_PARENTS' ? ['/ape', '/quran', '/profile']
-    : ['/', '/quran', '/staff-attendance', '/students', '/finances', '/attendance/scan', '/profile'];
+    : ['/', '/requests', '/quran', '/staff-attendance', '/students', '/finances', '/attendance/scan', '/profile'];
   const mobileTabs = mobilePriority
     .map(to => navItems.find(item => item.to === to)).filter((item): item is typeof navItems[number] => Boolean(item)).slice(0, 4);
   const currentPage = navItems.find(item => item.to === pathname);

@@ -60,6 +60,15 @@ export const inboxApi = {
   saveSettings: (muted: string[]) => api.put('/inbox/settings', { muted }).then(r => r.data as { categories: { key: string; label: string; enabled: boolean }[] }),
 };
 
+// Requests to the direction (discount, cancellation, expense, leave…).
+export type StaffRequest = { id: string; number: string; kind: string; subject: string; message: string; amount: number | null; status: 'PENDING' | 'APPROVED' | 'REJECTED' | 'CANCELLED'; authorId: string; authorName: string; authorRole: string; decidedByName: string | null; decisionNote: string | null; decidedAt: string | null; createdAt: string; mine?: boolean; canAnswer?: boolean };
+export const requestsApi = {
+  list: (status?: string) => api.get('/requests', { params: { status: status || undefined } }).then(r => r.data as { items: StaffRequest[]; pending: number; canDecide: boolean; kinds: Record<string, string> }),
+  create: (body: { kind: string; subject: string; message: string; amount?: string }) => api.post('/requests', body).then(r => r.data as StaffRequest),
+  decide: (id: string, decision: 'APPROVED' | 'REJECTED', note: string) => api.post(`/requests/${id}/decision`, { decision, note }).then(r => r.data as StaffRequest),
+  cancel: (id: string) => api.post(`/requests/${id}/cancel`).then(r => r.data as StaffRequest),
+};
+
 export const usersApi = {
   twoFactorStatus: () => api.get('/users/me/two-factor').then(r => r.data),
   enableTwoFactor: () => api.post('/users/me/two-factor').then(r => r.data),

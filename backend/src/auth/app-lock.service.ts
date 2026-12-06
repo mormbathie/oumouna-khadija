@@ -3,6 +3,7 @@ import { randomBytes, scrypt as scryptCallback, timingSafeEqual } from 'node:cry
 import { promisify } from 'node:util';
 import { PrismaService } from '../prisma/prisma.service';
 import { whatsappNumber } from '../notifications/whatsapp-templates';
+import { announce } from '../inbox/inbox-events';
 
 const scrypt = promisify(scryptCallback) as (password: string, salt: Buffer, keylen: number) => Promise<Buffer>;
 
@@ -75,6 +76,8 @@ export class AppLockService {
     }
     const hash = await hashPin(pin);
     await this.prisma.accountPin.upsert({ where: { keycloakId: user.keycloakId! }, create: { keycloakId: user.keycloakId!, hash }, update: { hash, failures: 0 } });
+    announce({ sourceKey: `pin:${user.keycloakId}:${Date.now()}`, category: 'securite', audience: 'admin', actorId: user.keycloakId, link: '/users',
+      title: existing ? 'Code de verrouillage changé' : 'Code de verrouillage choisi', body: `${user.username || 'Un utilisateur'} a ${existing ? 'changé' : 'choisi'} son code de déverrouillage.` });
     return { hasPin: true };
   }
 
@@ -95,6 +98,8 @@ export class AppLockService {
     if (failures >= MAX_PIN_FAILURES) {
       // The session is closed by the client; the counter restarts for the next password sign-in.
       await this.prisma.accountPin.update({ where: { keycloakId: stored.keycloakId }, data: { failures: 0 } });
+      announce({ sourceKey: `pin-locked:${stored.keycloakId}:${Date.now()}`, category: 'securite', audience: 'admin', actorId: stored.keycloakId, link: '/users',
+        title: `Code de verrouillage bloqué : ${user.username || ''}`.trim(), body: `${MAX_PIN_FAILURES} codes incorrects de suite : la session de ${user.username || 'ce compte'} a été fermée, le mot de passe est redemandé.` });
       throw new ForbiddenException({ code: 'PIN_LOCKED', message: 'Trop de codes incorrects. Reconnectez-vous avec votre mot de passe.' });
     }
     await this.prisma.accountPin.update({ where: { keycloakId: stored.keycloakId }, data: { failures } });
@@ -112,6 +117,8 @@ export class AppLockService {
       throw new ConflictException('Ce numéro est déjà utilisé par un autre compte. Contactez l’administration.');
     }
     await this.prisma.user.update({ where: { id: user.id }, data: { phone } });
+    announce({ sourceKey: `own-phone:${user.keycloakId}:${Date.now()}`, category: 'securite', audience: 'admin', actorId: user.keycloakId, link: '/users',
+      title: `Numéro enregistré : ${user.username || ''}`.trim(), body: `${user.username || 'Un utilisateur'} a enregistré son numéro ${phone} pour se connecter.` });
     return { phone, needsPhone: false };
   }
 }

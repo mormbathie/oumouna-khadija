@@ -273,6 +273,8 @@ export class UsersService {
       body: JSON.stringify({ type: 'password', value: newPassword, temporary: false }),
     });
     await this.prisma.user.updateMany({ where: { keycloakId: actor.userId }, data: { mustChangePassword: false } });
+    announce({ sourceKey: `own-password:${actor.userId}:${Date.now()}`, category: 'securite', audience: 'admin', actorId: actor.userId, link: '/users',
+      title: 'Mot de passe changé', body: `${actor.username} a changé son mot de passe.` });
     return { updated: true };
   }
 
@@ -311,7 +313,17 @@ export class UsersService {
       method: 'PUT',
       body: JSON.stringify({ id: actor.userId, firstName, lastName, email, emailVerified: emailChanged ? false : Boolean(current.emailVerified) }),
     });
+    const before = await this.prisma.user.findUnique({ where: { keycloakId: actor.userId }, select: { phone: true } });
     await this.prisma.user.updateMany({ where: { keycloakId: actor.userId }, data: { firstName, lastName, email, phone } });
+    const changes = [
+      (current.firstName || '') !== firstName || (current.lastName || '') !== lastName ? `nom : ${[current.firstName, current.lastName].filter(Boolean).join(' ') || '—'} → ${firstName} ${lastName}` : '',
+      emailChanged ? `e-mail : ${current.email || '—'} → ${email}` : '',
+      (before?.phone || null) !== phone ? `téléphone : ${before?.phone || '—'} → ${phone || '—'}` : '',
+    ].filter(Boolean);
+    if (changes.length) {
+      announce({ sourceKey: `own-profile:${actor.userId}:${Date.now()}`, category: 'securite', audience: 'admin', actorId: actor.userId, link: '/users',
+        title: `Informations modifiées : ${firstName} ${lastName}`, body: `${current.username || ''} a modifié son profil — ${changes.join(' ; ')}.`.trim() });
+    }
     return this.getOwnProfile(actor);
   }
 

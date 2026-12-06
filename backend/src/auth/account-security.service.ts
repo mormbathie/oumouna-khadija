@@ -1,4 +1,5 @@
 import { BadRequestException, ForbiddenException, Injectable, Logger, ServiceUnavailableException } from '@nestjs/common';
+import { announce } from '../inbox/inbox-events';
 import { ConfigService } from '@nestjs/config';
 
 @Injectable()
@@ -54,7 +55,12 @@ export class AccountSecurityService {
     try {
       const users = await this.request(`/users?email=${encodeURIComponent(address)}&exact=true&max=2`);
       const user = users?.find((item: any) => item.enabled && item.email?.toLowerCase() === address);
-      if (user) await this.sendActions(user.id, ['UPDATE_PASSWORD']);
+      if (user) {
+        await this.sendActions(user.id, ['UPDATE_PASSWORD']);
+        const name = [user.firstName, user.lastName].filter(Boolean).join(' ') || user.username;
+        announce({ sourceKey: `forgot:${user.id}:${Date.now()}`, category: 'securite', audience: 'admin', actorId: user.id, link: '/users',
+          title: `Mot de passe oublié : ${name}`, body: `${name} (${address}) a demandé un lien pour réinitialiser son mot de passe — IP ${ip.replace(/^::ffff:/, '')}.` });
+      }
     } catch {
       // Keep the public response identical, without exposing whether the account exists.
       this.logger.warn('Password recovery request could not be processed.');
