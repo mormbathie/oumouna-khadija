@@ -1058,3 +1058,17 @@ model StaffRequest {
   @@index([status, createdAt])
   @@index([authorId, createdAt])
 }
+
+// Phones and browsers that receive the notifications when the application is closed (Web Push).
+model PushSubscription {
+  id         String   @id @default(uuid())
+  endpoint   String   @unique
+  userId     String // keycloakId
+  p256dh     String
+  auth       String
+  device     String?
+  createdAt  DateTime @default(now())
+  lastSentAt DateTime?
+
+  @@index([userId])
+}

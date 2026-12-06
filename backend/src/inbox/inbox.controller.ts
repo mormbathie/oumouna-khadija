@@ -1,16 +1,17 @@
-import { Body, Controller, Get, Post, Put, Query, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Headers, Post, Put, Query, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { InboxService } from './inbox.service';
 import { LiveChanges } from './live-changes';
+import { PushService } from './push.service';
 
 @ApiTags('Notifications de l’application')
 @Controller()
 @UseGuards(JwtAuthGuard)
 @ApiBearerAuth()
 export class InboxController {
-  constructor(private readonly inbox: InboxService, private readonly changes: LiveChanges) {}
+  constructor(private readonly inbox: InboxService, private readonly changes: LiveChanges, private readonly push: PushService) {}
 
   @Get('changes') @ApiOperation({ summary: 'Compteurs de modifications par domaine et notifications non lues (interrogé toutes les 5 secondes)' })
   async live(@CurrentUser() user: any) {
@@ -28,4 +29,13 @@ export class InboxController {
 
   @Put('inbox/settings') @ApiOperation({ summary: 'Choisir les catégories de notifications reçues' })
   saveSettings(@CurrentUser() user: any, @Body() body: { muted?: string[] }) { return this.inbox.saveSettings(user, body); }
+
+  @Get('inbox/push/key') @ApiOperation({ summary: 'Clé publique pour recevoir les notifications sur le téléphone' })
+  pushKey() { return this.push.publicKey(); }
+
+  @Post('inbox/push/subscribe') @ApiOperation({ summary: 'Recevoir les notifications sur cet appareil, même application fermée' })
+  subscribe(@CurrentUser() user: any, @Body() body: any, @Headers('user-agent') userAgent?: string) { return this.push.subscribe(user?.userId, body, userAgent); }
+
+  @Post('inbox/push/unsubscribe') @ApiOperation({ summary: 'Ne plus recevoir les notifications sur cet appareil' })
+  unsubscribe(@CurrentUser() user: any, @Body() body: { endpoint?: string }) { return this.push.unsubscribe(user?.userId, body); }
 }

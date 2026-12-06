@@ -1,4 +1,5 @@
-import { BadRequestException, Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger, OnModuleDestroy, OnModuleInit, Optional } from '@nestjs/common';
+import { PushService } from './push.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { INBOX_CATEGORIES, InboxCategory, InboxEvent, inboxEvents } from './inbox-events';
 import { auditEvent } from './audit-events';
@@ -26,7 +27,7 @@ export class InboxService implements OnModuleInit, OnModuleDestroy {
   private readonly seen = new Map<string, number>();
   private readonly listener = (event: InboxEvent) => { this.publish(event).catch(error => this.logger.warn(`notification non créée : ${error?.message}`)); };
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly prisma: PrismaService, @Optional() private readonly push?: PushService) {}
 
   onModuleInit() {
     inboxEvents.on('event', this.listener);
@@ -117,14 +118,24 @@ export class InboxService implements OnModuleInit, OnModuleDestroy {
     const muted = await this.prisma.inboxPreference.findMany({ where: { userId: { in: [...recipients.keys()] }, muted: { has: event.category } }, select: { userId: true } });
     muted.forEach(row => recipients.delete(row.userId));
     if (!recipients.size) return 0;
+    const sourceKey = event.sourceKey.slice(0, 190);
+    // Already notified (the same source read again): neither a second row nor a second push.
+    const already = await this.prisma.inboxNotification.findMany({ where: { sourceKey, userId: { in: [...recipients.keys()] } }, select: { userId: true } });
+    already.forEach(row => recipients.delete(row.userId));
+    if (!recipients.size) return 0;
+    const title = event.title.slice(0, 160), body = event.body.slice(0, 600);
+    const linkOf = (parent: boolean) => (parent ? event.parentLink ?? '/parent-portal' : event.link) || null;
     const result = await this.prisma.inboxNotification.createMany({
-      data: [...recipients].map(([userId, parent]) => ({
-        userId, category: event.category, sourceKey: event.sourceKey.slice(0, 190),
-        title: event.title.slice(0, 160), body: event.body.slice(0, 600),
-        link: (parent ? event.parentLink ?? '/parent-portal' : event.link) || null,
-      })),
+      data: [...recipients].map(([userId, parent]) => ({ userId, category: event.category, sourceKey, title, body, link: linkOf(parent) })),
       skipDuplicates: true,
     });
+    if (this.push) {
+      const groups = new Map<string | null, string[]>();
+      recipients.forEach((parent, userId) => { const link = linkOf(parent); groups.set(link, [...(groups.get(link) || []), userId]); });
+      for (const [link, userIds] of groups) {
+        this.push.send(userIds, { title, body, link, category: event.category }).catch(error => this.logger.warn(`envoi au téléphone impossible : ${error?.message}`));
+      }
+    }
     return result.count;
   }
 

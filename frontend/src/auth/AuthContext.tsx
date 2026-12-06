@@ -2,6 +2,7 @@ import { t, translateMessage } from "../i18n/index";
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import { clearSession, refreshAccessToken, tokenExpiresSoon } from './session';
 import { startUnlockedSession } from './appLock';
+import { forgetDevice } from '../live/push';
 
 export interface AuthUser {
   userId?: string;
@@ -151,6 +152,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const logout = () => {
+    forgetDevice(localStorage.getItem('token'), apiBaseUrl);
     void fetch(`${apiBaseUrl}/auth/logout`, { method: 'POST', credentials: 'include' }).catch(() => {});
     clearSession();
   };

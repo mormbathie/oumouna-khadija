@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { Bell, CheckCheck, Settings, X } from 'lucide-react';
+import { Bell, BellRing, CheckCheck, Settings, Smartphone, X } from 'lucide-react';
+import { disablePush, enablePush, pushState, type PushState } from '../live/push';
 import { inboxApi, type InboxItem } from '../services/api';
 import { useLive } from '../live/LiveContext';
 
@@ -93,9 +94,48 @@ export function NotificationBell({ tone = 'light' }: { tone?: 'light' | 'plain' 
             </span>
           </button>
         </li>)}</ul>
+        <PushToggle compact />
         {more && <button type="button" onClick={older} className="w-full border-t border-stone-100 py-3 text-sm font-semibold text-amber-700 hover:bg-stone-50">Voir les plus anciennes</button>}
       </div>
     </div>}
+  </div>;
+}
+
+const PUSH_TEXT: Record<PushState, string> = {
+  on: 'Activées sur cet appareil : vous êtes prévenu(e) même quand l’application est fermée.',
+  off: 'Recevez les notifications sur cet appareil, même quand l’application est fermée.',
+  denied: 'Les notifications sont bloquées pour ce site. Autorisez-les dans les réglages du navigateur (icône à gauche de l’adresse), puis revenez ici.',
+  'install-first': 'Sur iPhone : touchez Partager puis « Sur l’écran d’accueil », ouvrez l’application depuis l’écran d’accueil, puis activez les notifications ici.',
+  unsupported: 'Ce navigateur ne permet pas les notifications quand l’application est fermée. Utilisez Chrome sur Android ou l’application installée.',
+};
+
+/** Notifications on this phone or computer, even when the application is closed. */
+export function PushToggle({ compact = false }: { compact?: boolean }) {
+  const [state, setState] = useState<PushState | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  useEffect(() => { pushState().then(setState).catch(() => setState('unsupported')); }, []);
+  const change = async (on: boolean) => {
+    setBusy(true); setError('');
+    try { setState(await (on ? enablePush() : disablePush())); }
+    catch { setError('Activation impossible pour le moment. Réessayez.'); }
+    finally { setBusy(false); }
+  };
+  if (!state) return null;
+  if (compact) {
+    if (state !== 'off') return null;
+    return <button type="button" disabled={busy} onClick={() => change(true)} className="flex w-full items-center gap-2 border-t border-stone-100 bg-amber-50/60 px-4 py-3 text-left text-sm font-semibold text-amber-800 hover:bg-amber-50 disabled:opacity-50">
+      <BellRing className="h-4 w-4 shrink-0" />{busy ? 'Activation…' : 'Recevoir aussi sur cet appareil, application fermée'}
+    </button>;
+  }
+  return <div className="mt-4 rounded-xl border border-stone-200 bg-stone-50 p-4">
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <p className="flex items-center gap-2 text-sm font-semibold text-stone-800"><Smartphone className="h-5 w-5 text-amber-700" />Sur ce téléphone ou cet ordinateur</p>
+      {state === 'on' && <button type="button" disabled={busy} onClick={() => change(false)} className="rounded-lg border border-stone-300 bg-white px-4 py-2 text-sm font-semibold text-stone-700 disabled:opacity-50">Désactiver</button>}
+      {state === 'off' && <button type="button" disabled={busy} onClick={() => change(true)} className="rounded-lg bg-amber-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">{busy ? 'Activation…' : 'Activer'}</button>}
+    </div>
+    <p className={`mt-2 text-sm ${state === 'on' ? 'text-emerald-700' : 'text-stone-600'}`}>{PUSH_TEXT[state]}</p>
+    {error && <p role="alert" className="mt-2 text-sm text-rose-700">{error}</p>}
   </div>;
 }
 
@@ -120,6 +160,7 @@ export function NotificationSettings() {
   return <section id="notifications" className="scroll-mt-4 rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">
     <h3 className="flex items-center gap-2 text-lg font-bold"><Bell className="h-5 w-5 text-amber-700" />Mes notifications</h3>
     <p className="mt-1 text-sm text-stone-600">Choisissez ce que la cloche vous signale. Vous ne recevez que ce qui vous concerne.</p>
+    <PushToggle />
     {categories && <ul className="mt-4 grid gap-2 sm:grid-cols-2">{categories.map(row => <li key={row.key}>
       <label className="flex min-h-12 cursor-pointer items-center justify-between gap-3 rounded-xl border border-stone-200 px-4 py-2 text-sm font-medium hover:border-amber-300">
         <span className="flex items-center gap-2"><span aria-hidden="true" className={`h-2.5 w-2.5 rounded-full ${CATEGORY_COLORS[row.key] || 'bg-amber-500'}`} />{row.label}</span>

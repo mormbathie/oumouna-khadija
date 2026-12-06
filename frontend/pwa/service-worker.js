@@ -43,3 +43,24 @@ self.addEventListener('fetch', event => {
     return (await cache.match(OFFLINE_URL)) || Response.error();
   }));
 });
+// Notifications of the school (payments, absences, requests…), shown even when the application is closed.
+// Only the title, the short text and the page to open are received; nothing is stored.
+self.addEventListener('push', event => {
+  let data = {};
+  try { data = event.data ? event.data.json() : {}; } catch { data = { body: event.data ? event.data.text() : '' }; }
+  const title = data.title || 'Nouvelle notification';
+  event.waitUntil(self.registration.showNotification(title, {
+    body: data.body || '', icon: '/pwa/icon-192.png', badge: '/pwa/icon-192.png', tag: data.tag ? data.tag + ':' + title : undefined,
+    data: { link: typeof data.link === 'string' && data.link.startsWith('/') ? data.link : '/' },
+  }));
+});
+self.addEventListener('notificationclick', event => {
+  event.notification.close();
+  const link = event.notification.data?.link || '/';
+  event.waitUntil((async () => {
+    const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    const open = windows.find(client => new URL(client.url).origin === self.location.origin);
+    if (open) { await open.focus(); if ('navigate' in open) return open.navigate(link).catch(() => undefined); return undefined; }
+    return self.clients.openWindow(link);
+  })());
+});

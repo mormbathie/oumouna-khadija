@@ -70,3 +70,23 @@ test('manifest contains a stable identity and real correctly-sized icons', () =>
   }
   assert.ok(manifest.icons.some(icon => icon.purpose === 'maskable'));
 });
+
+test('a pushed notification is shown and opens its page inside the application', async () => {
+  const events = {}, shown = [], opened = [];
+  vm.runInNewContext(workerSource.replace('__BUILD_VERSION__', 'test-version'), {
+    self: { location: { origin: 'https://school.test' }, addEventListener: (name, fn) => events[name] = fn, registration: { showNotification: async (title, options) => shown.push({ title, options }) },
+      clients: { matchAll: async () => [], openWindow: async url => opened.push(url) } },
+    caches: {}, Request: class {}, URL, Response, fetch: async () => new Response(''),
+  });
+  let pending;
+  events.push({ data: { json: () => ({ title: 'Paiement reçu : 10 000 F', body: 'Awa — Mensualité', link: '/parent-portal', tag: 'finances' }) }, waitUntil: value => pending = value });
+  await pending;
+  assert.equal(shown[0].title, 'Paiement reçu : 10 000 F');
+  assert.equal(shown[0].options.data.link, '/parent-portal');
+  events.push({ data: { json: () => ({ title: 'x', link: 'https://evil.test' }) }, waitUntil: value => pending = value });
+  await pending;
+  assert.equal(shown[1].options.data.link, '/', 'only pages of the application are opened');
+  events.notificationclick({ notification: { close: () => {}, data: { link: '/parent-portal' } }, waitUntil: value => pending = value });
+  await pending;
+  assert.deepEqual(opened, ['/parent-portal']);
+});
