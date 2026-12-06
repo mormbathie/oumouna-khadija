@@ -1,4 +1,5 @@
 import { programs, programFor } from '../config/school';
+import { useLiveReload } from '../live/LiveContext';
 import { t } from "../i18n/index";
 import React, { useEffect, useState } from 'react';
 import {
@@ -41,9 +42,9 @@ export const ClassesPage: React.FC = () => {
   const [subCode, setSubCode] = useState('');
   const [subCoeff, setSubCoeff] = useState(1.0);
 
-  const loadData = async () => {
+  const loadData = async (background = false) => {
     try {
-      setLoading(true);
+      if (!background) setLoading(true);
       const [cls, subs, teacherList] = await Promise.all([
         classesApi.getAll(), classesApi.getSubjects(), canManage ? classesApi.getTeachers() : Promise.resolve([]),
       ]);
@@ -60,6 +61,7 @@ export const ClassesPage: React.FC = () => {
   useEffect(() => {
     loadData();
   }, []);
+  useLiveReload(() => loadData(true));
 
   const handleAssignTeacher = async (classId: string, teacherId: string) => {
     try {

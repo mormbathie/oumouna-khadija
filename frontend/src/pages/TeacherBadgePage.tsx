@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useLiveReload } from '../live/LiveContext';
 import { useLocation } from 'react-router-dom';
 import { useQrScanner } from '../utils/useQrScanner';
 import { ScannerControls } from '../components/ScannerControls';
@@ -17,6 +18,7 @@ export function TeacherBadgePage() {
   const video=useRef<HTMLVideoElement>(null),pending=useRef(false);
   const load=()=>api.get('/staff-attendance/me').then(r=>setHistory(r.data)).catch(()=>{});
   useEffect(()=>{void load();},[]);
+  useLiveReload(() => load(), ['staff-attendance']);
   useEffect(()=>{if(hash){try{setCode(doorCode(hash.slice(1)));}catch{setError(t('QR code de porte invalide.'));}}},[hash]);
   const scanner=useQrScanner(video,camera,text=>{try{setCode(doorCode(text));setCamera(false);setError('');}catch(e:any){setError(e.message);}},()=>{setError(t('Caméra indisponible. Ouvrez le QR code avec la caméra du téléphone.'));setCamera(false);});
   const punch=async()=>{

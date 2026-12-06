@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useLiveReload } from '../live/LiveContext';
 import type { ReactNode } from 'react';
 import { BedDouble, CalendarCheck, CheckSquare2, DoorOpen, HeartPulse, LayoutGrid, Plus, RefreshCw, Search, Trash2, UserCheck, Wallet } from 'lucide-react';
 import { boardingApi, classesApi, studentsApi } from '../services/api';
@@ -97,12 +98,13 @@ function Regime({ run, reloadBoarders }: Shared) {
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [filters, setFilters] = useState({ search: '', classId: '', regime: '' });
   const [loading, setLoading] = useState(true);
-  const load = async () => {
-    setLoading(true);
+  const load = async (background = false) => {
+    if (!background) setLoading(true);
     try { const [rows, classRows] = await Promise.all([studentsApi.getAll({ status: 'ACTIVE' }), classesApi.getAll()]); setStudents(rows); setClasses(classRows); }
     catch { /* shown by actions */ } finally { setLoading(false); }
   };
   useEffect(() => { void load(); }, []);
+  useLiveReload(() => load(true));
   const filtered = useMemo(() => {
     const needle = filters.search.trim().toLocaleLowerCase();
     return students.filter(student => {

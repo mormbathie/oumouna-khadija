@@ -1,4 +1,5 @@
 import { t, roleLabel } from "../i18n/index";
+import { useLiveReload } from '../live/LiveContext';
 import React, { useCallback, useEffect, useState } from 'react';
 import { KeyRound, LogOut, Pencil, Plus, RefreshCw, ShieldCheck, ShieldOff, Trash2, UserCog, X } from 'lucide-react';
 import { parentsApi, usersApi } from '../services/api';
@@ -92,9 +93,8 @@ export const UsersPage: React.FC = () => {
   const [editingUser, setEditingUser] = useState<ManagedUser | null>(null);
   const [editForm, setEditForm] = useState({ email: '', firstName: '', lastName: '', roles: ['ENSEIGNANT'] as string[], phone: '', parentId: '', quranCircles: [] as string[] });
 
-  const loadUsers = useCallback(async () => {
-    setLoading(true);
-    setError('');
+  const loadUsers = useCallback(async (background = false) => {
+    if (!background) { setLoading(true); setError(''); }
     try {
       setUsers(await usersApi.getAll());
     } catch (err) {
@@ -105,6 +105,7 @@ export const UsersPage: React.FC = () => {
   }, []);
 
   useEffect(() => { void loadUsers(); }, [loadUsers]);
+  useLiveReload(() => loadUsers(true), ['users', 'parents']);
 
   const createUser = async (event: React.FormEvent) => {
     event.preventDefault();

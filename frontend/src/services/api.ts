@@ -49,6 +49,17 @@ export const lockApi = {
   savePhone: (phone: string) => api.put('/auth/phone', { phone }).then(r => r.data as { phone: string }),
 };
 
+// In-app notifications (bell) and the change feed that refreshes the screens every 5 seconds.
+export type InboxItem = { id: string; category: string; title: string; body: string; link: string | null; readAt: string | null; createdAt: string };
+export type LiveSnapshot = { version: string; areas: Record<string, number>; unread: number };
+export const inboxApi = {
+  changes: () => api.get('/changes').then(r => r.data as LiveSnapshot),
+  list: (params: { before?: string; unread?: boolean } = {}) => api.get('/inbox', { params: { before: params.before, unread: params.unread ? 'true' : undefined } }).then(r => r.data as { items: InboxItem[]; unread: number; more: boolean }),
+  read: (body: { ids?: string[]; all?: boolean }) => api.post('/inbox/read', body).then(r => r.data as { unread: number }),
+  settings: () => api.get('/inbox/settings').then(r => r.data as { categories: { key: string; label: string; enabled: boolean }[] }),
+  saveSettings: (muted: string[]) => api.put('/inbox/settings', { muted }).then(r => r.data as { categories: { key: string; label: string; enabled: boolean }[] }),
+};
+
 export const usersApi = {
   twoFactorStatus: () => api.get('/users/me/two-factor').then(r => r.data),
   enableTwoFactor: () => api.post('/users/me/two-factor').then(r => r.data),

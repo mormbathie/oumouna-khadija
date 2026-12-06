@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useLiveReload } from '../live/LiveContext';
 import { BookOpenText, Printer, Search, X } from 'lucide-react';
 import { classesApi, quranMemorizationApi } from '../services/api';
 import { quranCircles as allCircles } from '../config/quranCircles';
@@ -178,6 +179,7 @@ export function QuranMemorizationPage() {
     setClasses(current => current.length ? current : [...byId.values()].sort((a, b) => String(a.name).localeCompare(String(b.name), 'fr')));
   }, [oustaz, data]);
   useEffect(() => { void load(); }, [classroomId, circle]); // eslint-disable-line react-hooks/exhaustive-deps
+  useLiveReload(() => load());
 
   const students = useMemo(() => {
     const needle = search.trim().toLocaleLowerCase();

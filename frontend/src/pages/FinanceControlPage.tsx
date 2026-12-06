@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useLiveReload } from '../live/LiveContext';
 import api, { financesApi, notificationsApi } from '../services/api';
 import { useAuth } from '../auth/AuthContext';
 import { WhatsAppModal } from '../components/WhatsAppLinks';
@@ -28,6 +29,7 @@ export function FinanceControlPage() {
     } catch (e: any) { setError(e.response?.data?.message || 'Chargement impossible.'); }
   };
   useEffect(() => { void load(); }, [day]);
+  useLiveReload(() => load());
   const act = async (fn: () => Promise<any>) => {
     setBusy(true); setError('');
     try { await fn(); await load(); } catch (e: any) { setError(e.response?.data?.message || 'Action impossible.'); }

@@ -1,4 +1,5 @@
 import { t, locale } from "../i18n/index";
+import { useLiveReload } from '../live/LiveContext';
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { AlertCircle, ArrowDownRight, ArrowUpRight, BedDouble, CalendarCheck, CreditCard, ReceiptText, UserPlus, Users, Wallet } from 'lucide-react';
@@ -42,6 +43,8 @@ export const DashboardPage: React.FC = () => {
   const islamicOn = isEnabled('islamicLife');
   const { data: islamic } = useIslamicToday(islamicOn);
   useEffect(() => { dashboardApi.getOverview().then(setOverview).catch(() => setOverview(null)); }, []);
+  // Figures follow what the others record (checked every 5 seconds), without the loading screen.
+  useLiveReload(() => { dashboardApi.getSummary(filter).then(setData).catch(() => undefined); dashboardApi.getOverview().then(setOverview).catch(() => undefined); });
 
   if (loading && !data) return <div className="flex h-64 items-center justify-center"><div className="h-10 w-10 animate-spin rounded-full border-b-2 border-amber-600" /></div>;
 

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useLiveReload } from '../live/LiveContext';
 import { ArrowDownCircle, ArrowUpCircle, Ban, Download, FolderCog, Plus, Trash2, Wallet, X } from 'lucide-react';
 import { cashbookApi } from '../services/api';
 import type { CashCategory, CashEntry, CashField, CashQuery } from '../services/api';
@@ -43,6 +44,7 @@ export function CashbookPage() {
     return cashbookApi.entries(params).then(setData).catch(e => setError(e.response?.data?.message || 'Chargement impossible.')).finally(() => setLoading(false));
   };
   useEffect(() => { void loadCategories(); }, []);
+  useLiveReload(() => load());
   useEffect(() => { const timer = setTimeout(() => void load(), filters.search ? 300 : 0); return () => clearTimeout(timer); }, [filters]);
 
   const choosePreset = (value: string) => { setPreset(value); if (value !== 'custom') setFilters(current => ({ ...current, ...periodOf(value) })); };

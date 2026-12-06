@@ -1,4 +1,5 @@
 import { DoorBadgeSettings } from '../components/DoorBadgeSettings';
+import { useLiveReload } from '../live/LiveContext';
 import { t, locale, statusLabel } from "../i18n/index";
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useQrScanner } from '../utils/useQrScanner';
@@ -32,6 +33,7 @@ export const StaffAttendancePage = () => {
     catch (err) { setError(errorMessage(err)); }
   }, [date]);
   useEffect(() => { void load(); }, [load]);
+  useLiveReload(() => load(), ['staff-attendance']);
 
   const scan = useCallback(async (raw: string) => {
     const value = raw.trim();

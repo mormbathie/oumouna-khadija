@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useLiveReload } from '../live/LiveContext';
 import { CheckSquare2, Search, UserCog, UsersRound } from 'lucide-react';
 import { classesApi, quranMemorizationApi, studentsApi, type OustazAssignment } from '../services/api';
 import { quranCircles as allCircles } from '../config/quranCircles';
@@ -76,9 +77,8 @@ export function QuranCirclesPage() {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
 
-  const load = async () => {
-    setLoading(true);
-    setError('');
+  const load = async (background = false) => {
+    if (!background) { setLoading(true); setError(''); }
     try {
       if (oustaz) {
         const [studentRows, own] = await Promise.all([studentsApi.getAll(), quranMemorizationApi.myCircles()]);
@@ -101,6 +101,7 @@ export function QuranCirclesPage() {
   };
 
   useEffect(() => { void load(); }, []);
+  useLiveReload(() => load(true), ['students', 'quran-memorization', 'users', 'classes']);
 
   const filtered = useMemo(() => {
     const needle = search.trim().toLocaleLowerCase();

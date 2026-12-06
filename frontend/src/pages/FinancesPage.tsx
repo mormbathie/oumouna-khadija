@@ -1,4 +1,5 @@
 import { useAuth } from '../auth/AuthContext';
+import { useLiveReload } from '../live/LiveContext';
 import { printInvoice } from '../utils/schoolDocuments';
 import { SchoolHeader } from '../components/SchoolHeader';
 import { t, locale, roleLabel } from "../i18n/index";
@@ -190,6 +191,7 @@ export const FinancesPage: React.FC = () => {
     return () => { ++requestVersion.current; requestPending.current = false; };
   }, [statusFilter, classFilter, searchFilter, yearFilter, billingMonthFilter, typeFilter, financeGroup]);
 
+  useLiveReload(() => { if (!(showPaymentModal || showBatchModal || showReceiptModal || settlementInvoices.length || correctionInvoice)) void loadFinances(true); });
   useEffect(() => {
     // Keep open forms and receipts stable; refresh only while this tab is visible.
     if (showPaymentModal || showBatchModal || showReceiptModal || settlementInvoices.length || correctionInvoice) return;

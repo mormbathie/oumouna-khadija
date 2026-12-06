@@ -1,4 +1,5 @@
 import { t } from "../i18n/index";
+import { useLiveReload } from '../live/LiveContext';
 import React, { useEffect, useState } from 'react';
 import { FamilyBillingModal } from '../components/FamilyBillingModal';
 import { useAuth } from '../auth/AuthContext';
@@ -75,9 +76,9 @@ export const ParentsPage: React.FC = () => {
     relation: 'Father',
   });
 
-  const loadParents = async () => {
+  const loadParents = async (background = false) => {
     try {
-      setLoading(true);
+      if (!background) setLoading(true);
       const res = await parentsApi.getAll(search);
       setParents(res);
     } catch (err) {
@@ -87,6 +88,7 @@ export const ParentsPage: React.FC = () => {
     }
   };
 
+  useLiveReload(() => loadParents(true));
   useEffect(() => {
     loadParents();
   }, []);
@@ -186,8 +188,8 @@ export const ParentsPage: React.FC = () => {
                     <Phone className="w-3.5 h-3.5 text-amber-600 shrink-0" />
                     <span className="font-medium text-slate-800">{p.phone}</span>
                   </div>
-                  {isEnabled('whatsapp') && <ParentWhatsApp key={`${p.id}-${p.whatsappPhone || ''}-${p.whatsappOptOut}`} parent={p} onSaved={loadParents} />}
-                  {isEnabled('parentPortal') && <ParentAccess parent={p} onChanged={loadParents} />}
+                  {isEnabled('whatsapp') && <ParentWhatsApp key={`${p.id}-${p.whatsappPhone || ''}-${p.whatsappOptOut}`} parent={p} onSaved={() => loadParents()} />}
+                  {isEnabled('parentPortal') && <ParentAccess parent={p} onChanged={() => loadParents()} />}
                   {p.email && (
                     <div className="flex items-center space-x-2">
                       <Mail className="w-3.5 h-3.5 text-slate-400 shrink-0" />

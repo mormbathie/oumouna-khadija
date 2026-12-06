@@ -58,8 +58,8 @@ export class UsersController {
   }
 
   @Post(':id/reset-password')
-  resetPassword(@Param('id') id: string, @Body() body: { password: string }) {
-    return this.usersService.resetPassword(id, body?.password);
+  resetPassword(@Param('id') id: string, @Body() body: { password: string }, @CurrentUser() actor: any) {
+    return this.usersService.resetPassword(id, body?.password, actor?.userId);
   }
 
   @Post(':id/send-activation')

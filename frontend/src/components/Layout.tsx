@@ -12,6 +12,8 @@ import { useAuth } from '../auth/AuthContext';
 import { LanguageSelector } from './LanguageSelector';
 import { roleLabel } from '../i18n';
 import { AdhanScheduler } from './islamic/IslamicWidgets';
+import { NotificationBell } from './NotificationBell';
+import { LiveProvider } from '../live/LiveContext';
 
 const roleNames = ['ADMIN', 'DIRECTEUR', 'COMPTABLE', 'ENSEIGNANT', 'PARENT', 'CONTROLEUR_PRESENCE', 'SURVEILLANT_INTERNAT', 'OUSTAZ', 'ASSOCIATION_PARENTS'];
 
@@ -106,6 +108,7 @@ export const Layout: React.FC = () => {
   };
 
   return (
+    <LiveProvider>
     <div className="mobile-app flex h-dvh min-h-0 overflow-hidden bg-[#f5f1e7] text-stone-800">
       <aside id="desktop-sidebar" aria-label={t('Menu principal')} data-collapsed={sidebarCollapsed} className={`hidden lg:flex lg:shrink-0 lg:flex-col border-e border-[#b3973f]/30 bg-[#30331f] text-white shadow-2xl transition-[width] duration-200 motion-reduce:transition-none ${sidebarCollapsed ? 'lg:w-20' : 'lg:w-72'}`}>
         <div className={`flex min-h-20 shrink-0 items-center gap-3 border-b border-white/10 bg-[#282b1a] ${sidebarCollapsed ? 'justify-center px-2' : 'px-5'}`}>
@@ -138,13 +141,14 @@ export const Layout: React.FC = () => {
           <div className="flex shrink-0 items-center gap-2">
             <button type="button" onClick={() => setPaletteOpen(true)} aria-label="Rechercher un module" title="Rechercher un module (Ctrl+K)" className="flex h-10 w-10 items-center justify-center rounded-xl border border-stone-200 bg-white text-stone-500 hover:border-amber-300 xl:hidden"><Search className="h-4 w-4" /></button>
             <button type="button" onClick={() => setPaletteOpen(true)} className="hidden h-10 w-72 items-center gap-2 rounded-xl border border-stone-200 bg-white px-3 text-sm text-stone-500 hover:border-amber-300 xl:flex"><Search className="h-4 w-4" /><span className="flex-1 text-left">Rechercher un module…</span><kbd className="rounded border border-stone-200 bg-stone-50 px-1.5 text-[10px] font-semibold text-stone-500">Ctrl K</kbd></button>
+            <NotificationBell />
             <LanguageSelector />
             <span className="rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-800">{visibleRole}</span>
           </div>
         </header>
         <header className="mobile-topbar z-20 flex shrink-0 items-center justify-between gap-2 border-b border-slate-200 bg-white px-4 lg:hidden">
           <div className="flex min-w-0 items-center gap-2.5"><img src={school.logo} alt="" className="h-10 w-10 shrink-0 rounded-xl border border-amber-100 object-contain" /><div className="min-w-0"><p className="truncate text-sm font-bold text-slate-900">{school.shortName}</p><p className="truncate text-xs text-slate-500">{mobileMenuOpen ? t('Tous les modules') : currentPage?.label || school.shortName}</p></div></div>
-          <div className="flex shrink-0 items-center gap-2"><LanguageSelector /><button onClick={() => navigate('/profile')} aria-label={t('My Profile')} className="flex h-11 w-11 items-center justify-center rounded-full bg-amber-100 font-bold uppercase text-amber-800"><ProfileAvatar fallback={user?.firstName?.[0] || user?.username?.[0] || 'U'} /></button></div>
+          <div className="flex shrink-0 items-center gap-2"><NotificationBell tone="plain" /><LanguageSelector /><button onClick={() => navigate('/profile')} aria-label={t('My Profile')} className="flex h-11 w-11 items-center justify-center rounded-full bg-amber-100 font-bold uppercase text-amber-800"><ProfileAvatar fallback={user?.firstName?.[0] || user?.username?.[0] || 'U'} /></button></div>
         </header>
         <main ref={content} className="mobile-content oumouna-canvas min-h-0 min-w-0 flex-1 overflow-y-auto p-4 sm:p-7"><div key={pathname} className="page-enter"><Outlet /></div></main><AdhanScheduler enabled={isEnabled('islamicLife')} />
         <CommandPalette items={paletteItems} open={paletteOpen} onClose={() => setPaletteOpen(false)} />
@@ -159,5 +163,6 @@ export const Layout: React.FC = () => {
         </nav>
       </div>
     </div>
+    </LiveProvider>
   );
 };

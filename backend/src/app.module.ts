@@ -22,6 +22,7 @@ import { CashbookModule } from './cashbook/cashbook.module';
 import { ApeModule } from './ape/ape.module';
 import { PreschoolModule } from './preschool/preschool.module';
 import { IslamicModule } from './islamic/islamic.module';
+import { InboxModule } from './inbox/inbox.module';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 
@@ -53,6 +54,7 @@ import { AppService } from './app.service';
     ApeModule,
     PreschoolModule,
     IslamicModule,
+    InboxModule,
   ],
   controllers: [AppController],
   providers: [AppService],

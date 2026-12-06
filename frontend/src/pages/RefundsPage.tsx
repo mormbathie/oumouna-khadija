@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useLiveReload } from '../live/LiveContext';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
 import { financesApi, refundsApi, studentsApi } from '../services/api';
@@ -25,6 +26,7 @@ export function RefundsPage() {
     setStudents(s); setRefunds(r); setDepartures(d); setStats(totals);
   };
   useEffect(() => { void load().catch(e => setError(e.response?.data?.message || t('Unable to load data.'))).finally(() => setLoading(false)); }, []);
+  useLiveReload(() => load().catch(() => undefined));
   const loadPayments = async (id: string) => {
     const sequence = ++paymentRequest.current;
     setPayments([]); setPaymentId('');

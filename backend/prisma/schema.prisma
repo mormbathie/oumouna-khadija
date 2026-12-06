@@ -1010,3 +1010,28 @@ model QuranCircleTeacher {
   @@unique([circle, userId])
   @@index([userId])
 }
+
+// In-app notifications ("cloche"): one row per recipient account (Keycloak id).
+model InboxNotification {
+  id        String    @id @default(uuid())
+  userId    String // keycloakId of the recipient
+  category  String // finances, eleves, presences, notes, coran, ape, compte, administration
+  title     String
+  body      String
+  link      String?
+  // What produced it (audit row, payment, report card…): the same source never notifies an account twice.
+  sourceKey String
+  readAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@unique([userId, sourceKey])
+  @@index([userId, readAt])
+  @@index([userId, createdAt])
+}
+
+// Notification categories an account does not want to receive.
+model InboxPreference {
+  userId    String   @id // keycloakId
+  muted     String[] @default([])
+  updatedAt DateTime @updatedAt
+}

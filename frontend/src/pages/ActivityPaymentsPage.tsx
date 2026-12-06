@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useLiveReload } from '../live/LiveContext';
 import { studentsApi, financesApi } from '../services/api';
 import { money } from '../config/school';
 import { t, locale } from '../i18n';
@@ -24,6 +25,7 @@ export function ActivityPaymentsPage({ category }: { category: 'KIMONO' | 'KARAT
     setStudents(s); setInvoices(i);
   }
   useEffect(()=>{setStudentId('');setError('');setNotice('');void load().catch(e=>setError(e.response?.data?.message || t('Unable to load payments')));},[category]);
+  useLiveReload(() => load().catch(() => undefined));
   const selectable = students.filter(s=>(category==='KIMONO' || (eligible(s)&&s.karate)) && `${s.firstName} ${s.lastName} ${s.matricule}`.toLowerCase().includes(search.toLowerCase()));
   const selected = students.find(s=>s.id===studentId);
   async function create(e:React.FormEvent) {

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useLiveReload } from '../live/LiveContext';
 import type { ReactNode } from 'react';
 import { AlertTriangle, Baby, BookHeart, DoorOpen, HeartPulse, Phone, Plus, Save, Search, ShieldCheck, UserRound, X } from 'lucide-react';
 import { preschoolApi } from '../services/api';
@@ -177,6 +178,7 @@ function PickupsTab({ classrooms }: { classrooms: any[] }) {
   const [other, setOther] = useState<any>(null);
   const load = () => preschoolApi.board(date, classroomId || undefined).then(setRows).catch(e => setError(errorText(e, 'Chargement impossible.')));
   useEffect(() => { void load(); }, [date, classroomId]);
+  useLiveReload(() => load());
   const record = async (body: any) => { setError(''); try { await preschoolApi.logPickup(body); await load(); } catch (e: any) { setError(errorText(e, 'Enregistrement impossible.')); } };
   const visible = rows.filter(row => !search.trim() || row.name.toLowerCase().includes(search.trim().toLowerCase()));
   const gone = rows.filter(row => row.logs.length).length;

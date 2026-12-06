@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useLiveReload } from '../live/LiveContext';
 import { BookHeart, BookOpenText, CalendarCheck, FileText, GraduationCap, HandHeart, Receipt, UserRound } from 'lucide-react';
 import api, { apeApi, preschoolApi, quranMemorizationApi, studentsApi } from '../services/api';
 import { APE_REFRESH_MS } from './ApePage';
@@ -85,6 +86,12 @@ export function ParentPortalPage() {
       .finally(() => setLoading(false));
     if (isEnabled('preschool') && isEnabled('preschool.diary')) preschoolApi.forParent().then((rows: any[]) => setPreschool(Object.fromEntries(rows.map(row => [row.id, row])))).catch(() => undefined);
   }, []);
+  // What the school records (payment, absence, report card…) appears without reloading the page.
+  useLiveReload(() => {
+    studentsApi.getAll().then(setChildren).catch(() => undefined);
+    if (student) studentsApi.getOne(student.id).then(setStudent).catch(() => undefined);
+    if (student && tab === 'quran') quranMemorizationApi.student(student.id).then(setQuran).catch(() => undefined);
+  });
   const [quran, setQuran] = useState<any>(null);
   useEffect(() => {
     setQuran(null);

@@ -1,4 +1,5 @@
 import { useFeatures } from '../auth/FeaturesContext';
+import { useLiveReload } from '../live/LiveContext';
 import { RegistrationFees } from '../components/RegistrationFees';
 import { SchoolOptions } from '../components/SchoolOptions';
 import { programFor, effectiveFees, money, supportsFullDay, transportTrips } from '../config/school';
@@ -108,9 +109,9 @@ export const StudentsPage: React.FC = () => {
     } catch (error: any) { alert(formatError(error)); }
   };
 
-  const loadData = async () => {
+  const loadData = async (background = false) => {
     try {
-      setLoading(true);
+      if (!background) setLoading(true);
       const [studentsRes, classesRes, parentsRes] = await Promise.all([
         studentsApi.getAll({ search, classId: selectedClass || undefined, quranCircle: selectedQuranCircle || undefined }),
         parentPortal ? Promise.resolve([]) : classesApi.getAll(),
@@ -130,6 +131,7 @@ export const StudentsPage: React.FC = () => {
   };
 
   useEffect(() => { void loadData(); }, [selectedClass, selectedQuranCircle]);
+  useLiveReload(() => loadData(true));
 
   useEffect(() => {
     let active = true;

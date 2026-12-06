@@ -16,6 +16,9 @@ import { randomBytes, randomInt } from 'node:crypto';
 import { PARENT_EMAIL_DOMAIN, isTechnicalParentEmail } from '../auth/parent-scope';
 import { whatsappNumber } from '../notifications/whatsapp-templates';
 import { ActingUser, actorStamp } from '../audit/actor';
+import { announce } from '../inbox/inbox-events';
+
+const ROLE_NAMES: Record<string, string> = { ADMIN: 'Administrateur', DIRECTEUR: 'Directeur', COMPTABLE: 'Comptable', ENSEIGNANT: 'Enseignant', PARENT: 'Parent', CONTROLEUR_PRESENCE: 'Contrôleur des présences', SURVEILLANT_INTERNAT: 'Surveillant de l’internat', OUSTAZ: 'Oustaz', ASSOCIATION_PARENTS: 'Association des parents' };
 
 const APP_ROLES = ['ADMIN', 'DIRECTEUR', 'COMPTABLE', 'ENSEIGNANT', 'PARENT', 'CONTROLEUR_PRESENCE', 'SURVEILLANT_INTERNAT', 'OUSTAZ', 'ASSOCIATION_PARENTS'];
 
@@ -237,7 +240,7 @@ export class UsersService {
     return { sent: true };
   }
 
-  async resetPassword(id: string, password: string) {
+  async resetPassword(id: string, password: string, actorId?: string) {
     if (!password || password.length < 8) {
       throw new BadRequestException('Le mot de passe doit contenir au moins 8 caractères.');
     }
@@ -253,6 +256,8 @@ export class UsersService {
       });
     }
     await this.prisma.user.updateMany({ where: { keycloakId: id }, data: { mustChangePassword: true } });
+    announce({ sourceKey: `password:${id}:${Date.now()}`, category: 'compte', actorId, keycloakIds: [id], link: '/profile',
+      title: 'Mot de passe réinitialisé', body: `Le mot de passe du compte ${user?.username || ''} a été changé par l’administration.`.replace('  ', ' ') });
     return { updated: true, temporary: false };
   }
 
@@ -357,6 +362,10 @@ export class UsersService {
     await this.syncLocalUser(safeUser);
     await this.prisma.user.updateMany({ where: { keycloakId: id }, data: { phone, parentId } });
     await this.saveCircles(id, circles);
+    if (oldAppRoles.length || missing.length) {
+      announce({ sourceKey: `roles:${id}:${Date.now()}`, category: 'compte', actorId, keycloakIds: [id], link: '/profile',
+        title: 'Rôles du compte modifiés', body: `${firstName} ${lastName} : ${roleNames.map(name => ROLE_NAMES[name] || name).join(', ') || 'aucun rôle'}.` });
+    }
     return { ...safeUser, phone, parentId, quranCircles: circles };
   }
 

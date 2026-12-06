@@ -3,6 +3,7 @@ import { BadRequestException, ForbiddenException, Injectable, NotFoundException 
 import { PrismaService } from '../prisma/prisma.service';
 import { AttendanceStatus } from '@prisma/client';
 import { ActingUser, actorStamp } from '../audit/actor';
+import { announce } from '../inbox/inbox-events';
 
 @Injectable()
 export class AttendanceService {
@@ -95,6 +96,7 @@ export class AttendanceService {
       throw new NotFoundException('La feuille contient un élève qui n’est pas inscrit dans cette classe.');
     }
     const day = this.schoolDay(data.date);
+    const before = new Map((await this.prisma.attendance.findMany({ where: { classroomId: data.classroomId, date: day }, select: { studentId: true, status: true } }) || []).map(row => [row.studentId, row.status]));
 
     for (const record of data.records) {
       await this.prisma.attendance.upsert({
@@ -123,7 +125,32 @@ export class AttendanceService {
       });
     }
 
+    const marked = data.records.filter(record => (record.status === AttendanceStatus.ABSENT || record.status === AttendanceStatus.LATE) && before.get(record.studentId) !== record.status);
+    void this.announceAbsences(data.classroomId, day, marked, requester?.userId);
     return this.getClassAttendanceSheet(data.classroomId, data.date, requester);
+  }
+
+  /** Parents learn of an absence or a lateness; the administration gets one summary per class sheet. */
+  private async announceAbsences(classroomId: string, day: Date, records: { studentId: string; status: AttendanceStatus }[], actorId?: string) {
+    try {
+      if (!records.length) return;
+      const [classroom, students] = await Promise.all([
+        this.prisma.classroom.findUnique({ where: { id: classroomId }, select: { name: true } }),
+        this.prisma.student.findMany({ where: { id: { in: records.map(record => record.studentId) } }, select: { id: true, firstName: true, lastName: true } }),
+      ]);
+      const names = new Map((students || []).map(student => [student.id, `${student.firstName} ${student.lastName}`.trim()]));
+      const date = day.toISOString().slice(0, 10).split('-').reverse().join('/');
+      for (const record of records) {
+        const late = record.status === AttendanceStatus.LATE;
+        announce({ sourceKey: `attendance:${record.studentId}:${day.toISOString().slice(0, 10)}:${record.status}`, category: 'presences', staff: false, actorId,
+          title: late ? 'Retard' : 'Absence', body: `${names.get(record.studentId) || 'Votre enfant'} ${late ? 'est arrivé(e) en retard' : 'est absent(e)'} le ${date}${classroom?.name ? ` (${classroom.name})` : ''}.`,
+          parentLink: '/parent-portal', studentIds: [record.studentId] });
+      }
+      const absent = records.filter(record => record.status === AttendanceStatus.ABSENT).length, late = records.length - absent;
+      announce({ sourceKey: `attendance-sheet:${classroomId}:${day.toISOString().slice(0, 10)}:${Date.now()}`, category: 'presences', actorId,
+        title: `Présences ${classroom?.name || ''}`.trim(), body: `${date} : ${[absent ? `${absent} absence(s)` : '', late ? `${late} retard(s)` : ''].filter(Boolean).join(', ')} — ${records.map(record => names.get(record.studentId)).filter(Boolean).slice(0, 8).join(', ')}${records.length > 8 ? '…' : ''}.`,
+        link: '/attendance' });
+    } catch { /* notifications never block attendance */ }
   }
 
   async getScanRoster(classroomId: string, dateStr?: string) {
@@ -309,6 +336,7 @@ export class AttendanceService {
       },
     });
     if (!classroom) throw new NotFoundException('Classe introuvable.');
+    const scanned = new Set((await this.prisma.attendance.findMany({ where: { classroomId, date: day }, select: { studentId: true } }) || []).map(row => row.studentId));
 
     const result = await this.prisma.attendance.createMany({
       data: classroom.enrollments.map(({ studentId }) => ({
@@ -319,6 +347,7 @@ export class AttendanceService {
       })),
       skipDuplicates: true,
     });
+    if (result.count) void this.announceAbsences(classroomId, day, classroom.enrollments.filter(({ studentId }) => !scanned.has(studentId)).map(({ studentId }) => ({ studentId, status: AttendanceStatus.ABSENT })));
     return {
       ...await this.getScanRoster(classroomId, dateStr),
       absencesRecorded: result.count,
