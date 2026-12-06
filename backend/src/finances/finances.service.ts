@@ -183,6 +183,8 @@ export class FinancesService {
     notes?: string;
     paymentDate?: string | Date;
     clientRequestId?: string;
+    /** false: no receipt e-mail (payments of the past brought in by an import). */
+    sendReceipt?: boolean;
   }, actor: ActingUser) {
     const author = actorStamp(actor);
     const clientRequestId = typeof data.clientRequestId === 'string' && /^[A-Za-z0-9-]{8,64}$/.test(data.clientRequestId) ? data.clientRequestId : undefined;
@@ -280,6 +282,7 @@ export class FinancesService {
       throw error;
     }
     let emailDelivery: any = { sent: false, reason: 'NO_PARENT_EMAIL' };
+    if (data.sendReceipt === false) return { ...result, emailDelivery: { sent: false, reason: 'IMPORT' } };
     try { emailDelivery = await this.emailDocument(result, result.createdPayment); }
     catch { emailDelivery = { sent: false, reason: 'DELIVERY_FAILED' }; }
     return { ...result, emailDelivery };

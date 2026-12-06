@@ -3,6 +3,7 @@ import { school } from '../config/school';
 import { t, modelLabel } from "../i18n/index";
 import { useEffect, useState } from 'react';
 import { dataTransferApi } from '../services/api';
+import { ExternalImport } from '../components/ExternalImport';
 
 const messageFrom = (error: any) => error.response?.data?.message || error.message || t("Unable to complete the operation.");
 
@@ -60,6 +61,7 @@ export const DataTransferPage = () => {
     <div><h2 className="text-2xl font-bold">{t("Data Import and Export")}</h2><p className="mt-1 text-sm text-slate-600">{t('Des exports lisibles, aux couleurs de l’école. Réservé aux administrateurs.')}</p></div>
     {error && <p role="alert" className="rounded-lg bg-rose-50 p-3 text-sm text-rose-700">{error}</p>}
     {message && <p role="status" className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">{message}</p>}
+    <ExternalImport />
     <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
       <div className="flex items-center gap-4 border-b border-amber-100 bg-amber-50 p-5 sm:p-6"><img src={school.logo} alt={school.shortName} className="h-16 w-16 shrink-0 rounded-xl bg-white object-contain p-1"/><div><p className="text-xs font-semibold uppercase tracking-wide text-amber-700">{school.shortName}</p><h3 className="mt-1 text-xl font-bold text-amber-950">{t('Préparer mon export')}</h3><p className="mt-1 text-sm text-amber-800">{t('Logo, titres et couleurs dans Excel ; données simples et compatibles dans le CSV.')}</p></div></div>
       <div className="space-y-6 p-5 sm:p-6">

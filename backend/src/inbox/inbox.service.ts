@@ -192,7 +192,7 @@ export class InboxService implements OnModuleInit, OnModuleDestroy {
   private async paymentEvents(since: Date) {
     const payments = await this.prisma.payment.findMany({
       // A corrected receipt is announced by the correction itself.
-      where: { createdAt: { gte: since }, cancelledAt: null, OR: [{ notes: null }, { NOT: { notes: { startsWith: 'Correction du reçu' } } }] },
+      where: { createdAt: { gte: since }, cancelledAt: null, OR: [{ notes: null }, { AND: [{ NOT: { notes: { startsWith: 'Correction du reçu' } } }, { NOT: { notes: { startsWith: 'Import de données' } } }] }] },
       select: { id: true, batchId: true, amount: true, paymentNumber: true, receivedBy: true, receivedById: true, invoice: { select: { title: true, studentId: true, student: { select: { firstName: true, lastName: true } } } } },
       orderBy: { createdAt: 'asc' }, take: 500,
     });

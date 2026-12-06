@@ -1,12 +1,15 @@
 import { requestLog } from './observability/request-log';
 import { RequestErrorFilter } from './observability/request-error.filter';
 import { NestFactory } from '@nestjs/core';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import { AppModule } from './app.module';
 import { ValidationPipe } from '@nestjs/common';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule);
+  const app = await NestFactory.create<NestExpressApplication>(AppModule);
+  // Imported spreadsheets (up to 3 000 lines) are sent as JSON.
+  app.useBodyParser('json', { limit: '5mb' });
 
   // Production requests reach the API through the single trusted reverse proxy.
   app.getHttpAdapter().getInstance().set('trust proxy', 1);

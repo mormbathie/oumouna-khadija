@@ -289,6 +289,8 @@ export class StudentsService {
     isBoarder?: boolean;
     duplicateOverrideReason?: string;
     registrationKind?: 'NEW' | 'RENEWAL';
+    /** 'IMPORT': brought in from another file (one summary notification instead of one per pupil). */
+    source?: 'IMPORT';
   }, actor: ActingUser) {
     const author = actorStamp(actor);
     const schoolMatricule = String(data.schoolMatricule || '').trim() || null;
@@ -440,7 +442,7 @@ export class StudentsService {
     await tx.businessAudit.create({ data: {
       action: 'STUDENT_CREATED', entityId: student.id,
       actorId: author.id, actorName: author.name, actorRole: author.role,
-      details: JSON.stringify({ matricule: student.matricule, schoolEntryDate: student.schoolEntryDate, classroomId: data.classroomId || null }),
+      details: JSON.stringify({ matricule: student.matricule, schoolEntryDate: student.schoolEntryDate, classroomId: data.classroomId || null, ...(data.source === 'IMPORT' ? { imported: true } : {}) }),
     } });
     if (duplicates.length) await tx.businessAudit.create({ data: {
       action: 'STUDENT_DUPLICATE_OVERRIDE', entityId: student.id,

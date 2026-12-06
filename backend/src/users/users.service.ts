@@ -164,6 +164,8 @@ export class UsersService {
     phone?: string;
     parentId?: string | null;
     quranCircles?: string[];
+    /** false: no invitation e-mail; the given password is temporary (changed at the first sign-in). */
+    invite?: boolean;
   }) {
     const username = input.username?.trim();
     const email = input.email?.trim();
@@ -186,7 +188,7 @@ export class UsersService {
         enabled: true,
         emailVerified: false,
         attributes: { locale: ['fr'] },
-        requiredActions: ['VERIFY_EMAIL', 'UPDATE_PASSWORD'],
+        requiredActions: input.invite === false ? ['UPDATE_PASSWORD'] : ['VERIFY_EMAIL', 'UPDATE_PASSWORD'],
       }),
     });
     const user = created || (await this.request(`/users?username=${encodeURIComponent(username)}&exact=true`))?.[0];
@@ -208,6 +210,7 @@ export class UsersService {
       await this.syncLocalUser(safeUser);
       await this.prisma.user.updateMany({ where: { keycloakId: user.id }, data: { mustChangePassword: false, phone, parentId } });
       await this.saveCircles(user.id, circles);
+      if (input.invite === false) return { ...safeUser, invitationSent: false };
       await this.sendAccountActions(user.id, ['VERIFY_EMAIL', 'UPDATE_PASSWORD']);
       return { ...safeUser, invitationSent: true };
     } catch (error) {

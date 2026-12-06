@@ -106,6 +106,20 @@ export const staffAttendanceApi = {
   removeHoliday: (id: string) => api.delete(`/staff-attendance/calendar/holidays/${id}`).then((r) => r.data),
 };
 
+export type ImportKindInfo = { kind: string; label: string; description: string; fields: Array<{ key: string; label: string; required?: boolean; hint?: string }> };
+export type ImportFile = { headers: string[]; rows: string[][]; firstLine: number; suggestions: Record<string, Record<string, number | null>> };
+export type ImportCheck = { rows: Array<{ line: number; status: 'ok' | 'skip' | 'error'; messages: string[]; summary: string }>; counts: { total: number; ok: number; skip: number; error: number } };
+export type ImportRun = { done: number; skipped: number; failed: number; results: Array<{ line: number; status: 'done' | 'skip' | 'error'; message: string }>; extra: Array<{ name: string; username: string; phone?: string; password: string }> };
+type ImportBody = { rows: Record<string, string>[]; firstLine: number; options?: { createInvoices?: boolean; renewal?: boolean } };
+
+/** Data kept elsewhere (another software, Excel lists): read, check line by line, then import. */
+export const externalImportApi = {
+  kinds: () => api.get('/external-import/kinds').then(r => r.data as ImportKindInfo[]),
+  read: (file: File) => { const form = new FormData(); form.append('file', file); return api.post('/external-import/read', form).then(r => r.data as ImportFile); },
+  check: (kind: string, body: ImportBody) => api.post(`/external-import/${kind}/check`, body).then(r => r.data as ImportCheck),
+  run: (kind: string, body: ImportBody) => api.post(`/external-import/${kind}/run`, body, { timeout: 900000 }).then(r => r.data as ImportRun),
+};
+
 export const dataTransferApi = {
   exportModels: () => api.get<Array<{name:string;label:string;importable:boolean}>>('/data-transfer/export-models').then(r=>r.data),
   models: () => api.get<string[]>('/data-transfer/models').then((r) => r.data),

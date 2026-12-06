@@ -66,6 +66,7 @@ export async function auditEvent(db: Db, audit: Audit): Promise<InboxEvent | nul
 
   switch (action) {
     case 'STUDENT_CREATED': {
+      if (details.imported) return null; // announced once for the whole import
       const student = await pupil(db, audit.entityId);
       const classroomId = details.classroomId || student?.classroomId;
       return { ...base, category: 'eleves', title: 'Nouvel élève inscrit', body: `${student?.name || details.matricule || 'Élève'}${details.matricule ? ` (${details.matricule})` : ''}${by}.`, link: '/students', userIds: await teachers(db, classroomId) };
