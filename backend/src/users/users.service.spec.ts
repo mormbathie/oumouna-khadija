@@ -108,3 +108,78 @@ describe('UsersService password changes', () => {
     }));
   });
 });
+
+describe('UsersService username e-mails', () => {
+  const config: any = { get: (key: string) => key === 'CORS_ORIGINS' ? 'https://ecole.example,https://autre.example' : undefined };
+  const auth: any = {};
+  const mailer = () => ({ send: jest.fn().mockResolvedValue({ accepted: true }) });
+
+  it('sends the username and the sign-in address, never a password', async () => {
+    const mail = mailer();
+    const prisma: any = { user: { findFirst: jest.fn().mockResolvedValue({ phone: '77 123 45 67', role: 'ENSEIGNANT', roles: ['ENSEIGNANT'], parent: null }) } };
+    const service = new UsersService(config, prisma, auth, mail as any);
+    jest.spyOn(service as any, 'request').mockResolvedValue({ id: 'kc-1', username: 'awa.diop', firstName: 'Awa', email: 'Awa@Ecole-Mail.sn' });
+    await expect(service.sendUsername('kc-1')).resolves.toEqual({ sent: true, email: 'awa@ecole-mail.sn', username: 'awa.diop' });
+    const [to, subject, text] = mail.send.mock.calls[0];
+    expect(to).toBe('awa@ecole-mail.sn');
+    expect(subject).toMatch(/nom d’utilisateur/);
+    expect(text).toContain('Nom d’utilisateur : awa.diop');
+    expect(text).toContain('https://ecole.example/login');
+    expect(text).toContain('77 123 45 67');
+    expect(text).toMatch(/Mot de passe oublié/);
+    expect(text).not.toMatch(/Mot de passe provisoire :/);
+  });
+
+  it('writes to a parent at the address of their parent record (their account address is technical)', async () => {
+    const mail = mailer();
+    const prisma: any = { user: { findFirst: jest.fn().mockResolvedValue({ phone: '771234567', role: 'PARENT', roles: ['PARENT'], parent: { email: 'papa@gmail.com' } }) } };
+    const service = new UsersService(config, prisma, auth, mail as any);
+    jest.spyOn(service as any, 'request').mockResolvedValue({ id: 'kc-2', username: '221771234567', firstName: 'Moussa', email: '221771234567@parents.invalid' });
+    await service.sendUsername('kc-2', 'created');
+    expect(mail.send.mock.calls[0][0]).toBe('papa@gmail.com');
+    expect(mail.send.mock.calls[0][2]).toContain('Nom d’utilisateur : 221771234567');
+    expect(mail.send.mock.calls[0][2]).not.toContain('aussi vous connecter avec votre numéro');
+  });
+
+  it('refuses accounts without a real mailbox', async () => {
+    const mail = mailer();
+    const prisma: any = { user: { findFirst: jest.fn().mockResolvedValue({ phone: '', role: 'ENSEIGNANT', roles: ['ENSEIGNANT'], parent: null }) } };
+    const service = new UsersService(config, prisma, auth, mail as any);
+    jest.spyOn(service as any, 'request').mockResolvedValue({ id: 'kc-3', username: 'modou.sarr', email: 'modou.sarr@personnel.invalid' });
+    await expect(service.sendUsername('kc-3')).rejects.toBeInstanceOf(BadRequestException);
+    expect(mail.send).not.toHaveBeenCalled();
+  });
+
+  it('lists who can be reached, and who must be told another way', async () => {
+    const prisma: any = { user: { findMany: jest.fn().mockResolvedValue([{ keycloakId: 'p', role: 'PARENT', roles: ['PARENT'], phone: '', parent: { email: 'mere@gmail.com', phone: '' } }]) } };
+    const service = new UsersService(config, prisma, auth, mailer() as any);
+    jest.spyOn(service as any, 'request').mockResolvedValue([
+      { id: 's', username: 'staff', firstName: 'Zoé', lastName: 'B', email: 'staff@yahoo.fr', enabled: true },
+      { id: 'p', username: '221770000000', firstName: 'Aïda', lastName: 'N', email: '221770000000@parents.invalid', enabled: true },
+      { id: 'x', username: 'imported', firstName: 'Ibou', lastName: 'K', email: 'imported@personnel.invalid', enabled: true },
+      { id: 'off', username: 'gone', email: 'gone@gmail.com', enabled: false },
+      { id: 't', username: 'demo', firstName: 'Ibou', lastName: 'A', email: 'demo@example.com', enabled: true },
+    ]);
+    const list = await service.usernameRecipients();
+    expect(list.map(item => [item.id, item.email, item.parent])).toEqual([['p', 'mere@gmail.com', true], ['s', 'staff@yahoo.fr', false], ['t', null, false], ['x', null, false]]);
+  });
+
+  it('creates the account even when the username e-mail cannot be sent', async () => {
+    const mail = { send: jest.fn().mockRejectedValue(new Error('SMTP down')) };
+    const prisma: any = { user: { updateMany: jest.fn(), findFirst: jest.fn().mockResolvedValue(null), upsert: jest.fn(), findUnique: jest.fn().mockResolvedValue(null), create: jest.fn(), update: jest.fn() },
+      userQuranCircle: { deleteMany: jest.fn(), createMany: jest.fn() }, $transaction: jest.fn(async (ops: any) => Array.isArray(ops) ? Promise.all(ops) : ops(prisma)) };
+    const service = new UsersService(config, prisma, auth, mail as any);
+    jest.spyOn(service as any, 'request').mockImplementation(async (path: string, init?: RequestInit) => {
+      if (path === '/users' && init?.method === 'POST') return null;
+      if (path.startsWith('/users?username=')) return [{ id: 'kc-9', username: 'new.user', email: 'new@gmail.com' }];
+      if (path === '/users/kc-9' && !init) return { id: 'kc-9', username: 'new.user', email: 'new@gmail.com' };
+      return null;
+    });
+    jest.spyOn(service as any, 'ensureRealmRole').mockResolvedValue({ id: 'r', name: 'ENSEIGNANT' });
+    jest.spyOn(service as any, 'syncLocalUser').mockResolvedValue(undefined);
+    jest.spyOn(service as any, 'saveCircles').mockResolvedValue(undefined);
+    const created = await service.create({ username: 'new.user', email: 'new@gmail.com', firstName: 'New', lastName: 'User', roles: ['ENSEIGNANT'] });
+    expect(created).toEqual(expect.objectContaining({ invitationSent: true, usernameSent: false }));
+    expect(mail.send).toHaveBeenCalledTimes(1);
+  });
+});

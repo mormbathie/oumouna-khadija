@@ -82,6 +82,8 @@ export const usersApi = {
   resetPassword: (id: string, password: string) => api.post(`/users/${id}/reset-password`, { password }).then((r) => r.data),
   sendActivation: (id: string) => api.post(`/users/${id}/send-activation`).then((r) => r.data),
   sendPasswordReset: (id: string) => api.post(`/users/${id}/send-password-reset`).then((r) => r.data),
+  usernameRecipients: () => api.get('/users/username-recipients').then(r => r.data as Array<{ id: string; username: string; name: string; email: string | null; parent: boolean }>),
+  sendUsername: (id: string) => api.post(`/users/${id}/send-username`).then(r => r.data as { sent: boolean; email: string; username: string }),
   changeOwnPassword: (currentPassword: string, newPassword: string, totp?: string) => api.post('/users/me/password', { currentPassword, newPassword, totp }).then((r) => r.data),
   update: (id: string, data: { email: string; firstName: string; lastName: string; roles: string[]; phone?: string; parentId?: string | null; quranCircles?: string[] }) => api.patch(`/users/${id}`, data).then((r) => r.data),
   getDossier: () => api.get('/users/me/dossier').then(r => r.data),

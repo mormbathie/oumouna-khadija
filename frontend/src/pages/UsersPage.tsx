@@ -1,7 +1,8 @@
 import { t, roleLabel } from "../i18n/index";
 import { useLiveReload } from '../live/LiveContext';
 import React, { useCallback, useEffect, useState } from 'react';
-import { KeyRound, LogOut, Pencil, Plus, RefreshCw, ShieldCheck, ShieldOff, Trash2, UserCog, X } from 'lucide-react';
+import { AtSign, KeyRound, LogOut, Mail, Pencil, Plus, RefreshCw, ShieldCheck, ShieldOff, Trash2, UserCog, X } from 'lucide-react';
+import { UsernameMailing } from '../components/UsernameMailing';
 import { parentsApi, usersApi } from '../services/api';
 import { quranCircles as allCircles } from '../config/quranCircles';
 import { useAuth } from '../auth/AuthContext';
@@ -89,6 +90,7 @@ export const UsersPage: React.FC = () => {
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const [resetUser, setResetUser] = useState<ManagedUser | null>(null);
+  const [mailingOpen, setMailingOpen] = useState(false);
   const [resetPassword, setResetPassword] = useState('');
   const [editingUser, setEditingUser] = useState<ManagedUser | null>(null);
   const [editForm, setEditForm] = useState({ email: '', firstName: '', lastName: '', roles: ['ENSEIGNANT'] as string[], phone: '', parentId: '', quranCircles: [] as string[] });
@@ -114,10 +116,12 @@ export const UsersPage: React.FC = () => {
     setSuccess('');
     try {
       if (!form.roles.length) throw new Error('Cochez au moins un rôle.');
-      await usersApi.create({ ...form, parentId: form.parentId || null });
+      const created = await usersApi.create({ ...form, parentId: form.parentId || null });
       setModalOpen(false);
       setForm(emptyForm);
-      setSuccess("Compte créé. Un lien d’activation et de création du mot de passe a été envoyé par e-mail.");
+      setSuccess(created?.usernameSent
+        ? `Compte créé. ${form.email} a reçu son nom d’utilisateur (${form.username}) et un lien pour activer le compte et choisir son mot de passe.`
+        : `Compte créé. Un lien d’activation a été envoyé ; l’e-mail avec le nom d’utilisateur n’a pas pu partir : communiquez « ${form.username} » vous-même.`);
       await loadUsers();
     } catch (err) {
       setError(errorMessage(err));
@@ -172,6 +176,12 @@ export const UsersPage: React.FC = () => {
     catch (err) { setError(errorMessage(err)); }
   };
 
+  const sendUsername = async (managedUser: ManagedUser) => {
+    setError(''); setSuccess('');
+    try { const result = await usersApi.sendUsername(managedUser.id); setSuccess(`Nom d’utilisateur « ${result.username} » envoyé à ${result.email}.`); }
+    catch (err) { setError(errorMessage(err)); }
+  };
+
   const logoutUser = async (managedUser: ManagedUser) => {
     if (!window.confirm(`Déconnecter ${managedUser.username} de tous ses appareils ?`)) return;
     setError(''); setSuccess('');
@@ -212,6 +222,8 @@ export const UsersPage: React.FC = () => {
         <div className="flex gap-2">
           <button onClick={() => void loadUsers()} disabled={loading} className="inline-flex items-center gap-2 bg-white border border-slate-200 text-slate-700 px-3 py-2.5 rounded-xl text-sm hover:bg-slate-50 disabled:opacity-50">
             <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} /> {t("Refresh")}</button>
+          <button onClick={() => setMailingOpen(true)} className="inline-flex items-center gap-2 bg-white border border-slate-200 text-slate-700 px-3 py-2.5 rounded-xl text-sm hover:bg-slate-50">
+            <Mail className="w-4 h-4" /> Envoyer les noms d’utilisateur</button>
           <button onClick={() => { setError(''); setModalOpen(true); }} className="inline-flex items-center gap-2 bg-amber-600 hover:bg-amber-700 text-white px-4 py-2.5 rounded-xl text-sm font-medium">
             <Plus className="w-4 h-4" /> {t("Create a user")}</button>
         </div>
@@ -256,6 +268,7 @@ export const UsersPage: React.FC = () => {
                     <td className="px-5 py-3">
                       <div className="flex justify-end gap-2">
                         <button onClick={() => openEdit(managedUser)} title={t("Edit account")} aria-label={t("Edit {0}", [managedUser.username])} className="rounded-lg border border-slate-200 p-2 text-slate-600 hover:bg-slate-100"><Pencil className="h-4 w-4" /></button>
+                        <button onClick={() => void sendUsername(managedUser)} title="Envoyer son nom d’utilisateur par e-mail" aria-label={`Envoyer son nom d’utilisateur à ${managedUser.username}`} className="rounded-lg border border-slate-200 p-2 text-slate-600 hover:bg-slate-100"><AtSign className="h-4 w-4" /></button>
                         <button onClick={() => void sendPasswordLink(managedUser)} title="Envoyer un lien de changement de mot de passe" aria-label={t("Reset password for {0}", [managedUser.username])} className="rounded-lg border border-slate-200 p-2 text-slate-600 hover:bg-slate-100"><KeyRound className="h-4 w-4" /></button>
                         <button onClick={() => void logoutUser(managedUser)} disabled={isCurrentUser} title="Déconnecter de tous les appareils" aria-label={`Déconnecter ${managedUser.username}`} className="rounded-lg border border-slate-200 p-2 text-slate-600 hover:bg-slate-100 disabled:opacity-40"><LogOut className="h-4 w-4" /></button>
                         <button onClick={() => void toggleUser(managedUser)} disabled={isCurrentUser && managedUser.enabled}
@@ -276,6 +289,8 @@ export const UsersPage: React.FC = () => {
           </table>
         </div>
       </div>
+
+      {mailingOpen && <UsernameMailing onClose={() => setMailingOpen(false)} />}
 
       {resetUser && <div className="fixed inset-0 z-50 grid place-items-center bg-slate-900/50 p-4">
         <form onSubmit={submitReset} className="w-full max-w-md rounded-2xl bg-white p-5 shadow-2xl sm:p-6">
@@ -313,7 +328,7 @@ export const UsersPage: React.FC = () => {
                 <label className="text-xs font-medium text-slate-700">{t("First name *")}<input required value={form.firstName} onChange={(e) => setForm({ ...form, firstName: e.target.value })} className="mt-1 w-full rounded-lg border border-slate-200 p-2.5 text-sm" /></label>
                 <label className="text-xs font-medium text-slate-700">{t("Last name *")}<input required value={form.lastName} onChange={(e) => setForm({ ...form, lastName: e.target.value })} className="mt-1 w-full rounded-lg border border-slate-200 p-2.5 text-sm" /></label>
                 <RoleFields value={form} onChange={next => setForm({ ...form, ...next })} />
-                <p className="rounded-lg bg-amber-50 p-3 text-xs text-amber-900 sm:col-span-2">L’utilisateur recevra un lien sécurisé pour activer son compte et choisir son mot de passe.</p>
+                <p className="rounded-lg bg-amber-50 p-3 text-xs text-amber-900 sm:col-span-2">L’utilisateur recevra par e-mail son nom d’utilisateur, puis un lien sécurisé pour activer son compte et choisir son mot de passe.</p>
               </div>
               {error && <div role="alert" className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-xs text-rose-700">{error}</div>}
               <div className="flex justify-end gap-2 border-t border-slate-100 pt-4">

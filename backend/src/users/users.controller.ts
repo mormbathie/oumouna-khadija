@@ -25,6 +25,12 @@ export class UsersController {
     return this.usersService.create(body);
   }
 
+  @Get('username-recipients')
+  usernameRecipients() { return this.usersService.usernameRecipients(); }
+
+  @Post(':id/send-username')
+  sendUsername(@Param('id') id: string) { return this.usersService.sendUsername(id); }
+
   @Post('me/password')
   @Roles()
   changeOwnPassword(@CurrentUser() actor: any, @Body() body: { currentPassword: string; newPassword: string; totp?: string }) {

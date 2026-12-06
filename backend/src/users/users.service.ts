@@ -6,6 +6,7 @@ import {
   HttpException,
   Injectable,
   NotFoundException,
+  Optional,
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
@@ -17,6 +18,7 @@ import { PARENT_EMAIL_DOMAIN, isTechnicalParentEmail } from '../auth/parent-scop
 import { whatsappNumber } from '../notifications/whatsapp-templates';
 import { ActingUser, actorStamp } from '../audit/actor';
 import { announce } from '../inbox/inbox-events';
+import { SchoolMailService } from '../finances/school-mail.service';
 
 const ROLE_NAMES: Record<string, string> = { ADMIN: 'Administrateur', DIRECTEUR: 'Directeur', COMPTABLE: 'Comptable', ENSEIGNANT: 'Enseignant', PARENT: 'Parent', CONTROLEUR_PRESENCE: 'Contrôleur des présences', SURVEILLANT_INTERNAT: 'Surveillant de l’internat', OUSTAZ: 'Oustaz', ASSOCIATION_PARENTS: 'Association des parents' };
 
@@ -38,7 +40,7 @@ export class UsersService {
   private cachedToken: string | null = null;
   private tokenExpiresAt = 0;
 
-  constructor(private readonly config: ConfigService, private readonly prisma: PrismaService, private readonly auth: AuthService) {}
+  constructor(private readonly config: ConfigService, private readonly prisma: PrismaService, private readonly auth: AuthService, @Optional() private readonly mail?: SchoolMailService) {}
 
   private get keycloakUrl() {
     return (
@@ -210,9 +212,9 @@ export class UsersService {
       await this.syncLocalUser(safeUser);
       await this.prisma.user.updateMany({ where: { keycloakId: user.id }, data: { mustChangePassword: false, phone, parentId } });
       await this.saveCircles(user.id, circles);
-      if (input.invite === false) return { ...safeUser, invitationSent: false };
+      if (input.invite === false) return { ...safeUser, invitationSent: false, usernameSent: await this.sendUsernameQuietly(user.id, 'created') };
       await this.sendAccountActions(user.id, ['VERIFY_EMAIL', 'UPDATE_PASSWORD']);
-      return { ...safeUser, invitationSent: true };
+      return { ...safeUser, invitationSent: true, usernameSent: await this.sendUsernameQuietly(user.id, 'invited') };
     } catch (error) {
       try {
         await this.request(`/users/${encodeURIComponent(user.id)}`, { method: 'DELETE' });
@@ -221,6 +223,65 @@ export class UsersService {
       }
       throw error;
     }
+  }
+
+  // ---- Telling each person their username -----------------------------------------------------------
+
+  private get appOrigin() {
+    return (this.config.get<string>('CORS_ORIGINS') || 'http://localhost:5173').split(',')[0].trim().replace(/\/$/, '');
+  }
+
+  /** A real mailbox (not the technical addresses given to parents or imported staff). */
+  private static reachable(email?: string | null) {
+    const value = String(email || '').trim().toLowerCase();
+    // Reserved names (.invalid, .test, .local, example.com…) are placeholders, never a real mailbox.
+    return /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(value) && !/(\.(invalid|test|local|localhost|example)|@(.+\.)?example\.(com|org|net))$/.test(value) ? value : null;
+  }
+
+  /** Who would receive their username, and at which address (accounts without a real mailbox are listed apart). */
+  async usernameRecipients() {
+    const accounts: any[] = await this.request('/users?max=2000&briefRepresentation=true');
+    const locals = await this.prisma.user.findMany({ where: { keycloakId: { in: accounts.map(account => account.id) } },
+      select: { keycloakId: true, role: true, roles: true, phone: true, parent: { select: { email: true, phone: true } } } });
+    const byId = new Map(locals.map(local => [local.keycloakId, local]));
+    return accounts.filter(account => account.enabled !== false).map(account => {
+      const local = byId.get(account.id);
+      const email = UsersService.reachable(account.email) || UsersService.reachable(local?.parent?.email);
+      return { id: account.id, username: account.username, name: `${account.firstName || ''} ${account.lastName || ''}`.trim() || account.username,
+        email, parent: (local?.roles?.length ? local.roles : local?.role ? [local.role] : []).includes('PARENT') || isTechnicalParentEmail(account.email) };
+    }).sort((a, b) => Number(Boolean(b.email)) - Number(Boolean(a.email)) || a.name.localeCompare(b.name, 'fr'));
+  }
+
+  /** E-mails a person their username (never a password). */
+  async sendUsername(id: string, reason: 'reminder' | 'created' | 'invited' = 'reminder') {
+    if (!this.mail) throw new ServiceUnavailableException('Service e-mail indisponible.');
+    const account = await this.request(`/users/${encodeURIComponent(id)}`);
+    if (!account?.id) throw new NotFoundException('Compte introuvable.');
+    const local = await this.prisma.user.findFirst({ where: { keycloakId: account.id }, select: { phone: true, role: true, roles: true, parent: { select: { email: true } } } });
+    const email = UsersService.reachable(account.email) || UsersService.reachable(local?.parent?.email);
+    if (!email) throw new BadRequestException(`Le compte ${account.username} n’a pas d’adresse e-mail réelle.`);
+    const parent = (local?.roles?.length ? local.roles : local?.role ? [local.role] : []).includes('PARENT') || isTechnicalParentEmail(account.email);
+    const name = String(account.firstName || '').trim();
+    const lines = [
+      `Bonjour${name ? ' ' + name : ''},`, '',
+      reason === 'reminder' ? 'Voici votre nom d’utilisateur pour vous connecter à l’application de l’Institut Oumouna Khadija :'
+        : 'Votre compte a été créé sur l’application de l’Institut Oumouna Khadija. Voici votre nom d’utilisateur :', '',
+      `    Nom d’utilisateur : ${account.username}`, '',
+      `Adresse de connexion : ${this.appOrigin}/login`,
+    ];
+    if (!parent && local?.phone) lines.push(`Vous pouvez aussi vous connecter avec votre numéro de téléphone (${local.phone}).`);
+    lines.push('');
+    if (reason === 'invited') lines.push('Un second e-mail vous permet d’activer votre compte et de choisir votre mot de passe (lien valable 24 heures).');
+    else if (reason === 'created') lines.push(parent ? 'Votre mot de passe provisoire vous est remis par l’école ; vous le changerez à la première connexion.' : 'Votre mot de passe provisoire vous est remis par l’administration ; vous le changerez à la première connexion.');
+    else lines.push('Mot de passe oublié ? Sur la page de connexion, cliquez sur « Mot de passe oublié ».');
+    lines.push('', 'Ce message ne contient jamais de mot de passe. Si vous n’êtes pas concerné(e), ignorez-le.', '', 'Institut Oumouna Khadija');
+    await this.mail.send(email, 'Votre nom d’utilisateur — Institut Oumouna Khadija', lines.join('\n'));
+    return { sent: true, email, username: account.username };
+  }
+
+  /** At account creation the e-mail must never block or undo the creation. */
+  private async sendUsernameQuietly(id: string, reason: 'created' | 'invited') {
+    try { return (await this.sendUsername(id, reason)).sent; } catch { return false; }
   }
 
   private async sendAccountActions(id: string, actions: string[]) {
@@ -446,7 +507,7 @@ export class UsersService {
       await this.prisma.user.deleteMany({ where: { keycloakId: user.id } }).catch(() => undefined);
       throw error;
     }
-    return { username, temporaryPassword };
+    return { username, temporaryPassword, usernameSent: await this.sendUsernameQuietly(user.id, 'created') };
   }
 
   async resetParentPassword(parentId: string, actor: ActingUser) {
