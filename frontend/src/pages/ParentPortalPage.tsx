@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
-import { BookHeart, BookOpenText, CalendarCheck, FileText, GraduationCap, Receipt, UserRound } from 'lucide-react';
-import api, { preschoolApi, quranMemorizationApi, studentsApi } from '../services/api';
+import { BookHeart, BookOpenText, CalendarCheck, FileText, GraduationCap, HandHeart, Receipt, UserRound } from 'lucide-react';
+import api, { apeApi, preschoolApi, quranMemorizationApi, studentsApi } from '../services/api';
+import { APE_REFRESH_MS } from './ApePage';
 import { APPRECIATIONS, STATUS, printMemorizationSheet } from './QuranMemorizationPage';
 import { SURAHS } from '../config/quranSurahs';
 import { useFeatures } from '../auth/FeaturesContext';
@@ -24,6 +25,35 @@ const attendanceLabels: Record<string, { label: string; className: string }> = {
   EXCUSED: { label: 'Absence justifiée', className: 'bg-sky-50 text-sky-700' },
 };
 const termLabels: Record<string, string> = { TRIMESTRE_1: '1er trimestre', TRIMESTRE_2: '2e trimestre', TRIMESTRE_3: '3e trimestre' };
+const apeStatus: Record<string, { label: string; className: string }> = {
+  PAID: { label: 'Payée', className: 'bg-emerald-50 text-emerald-700' },
+  PARTIAL: { label: 'Partielle', className: 'bg-amber-50 text-amber-800' },
+  UNPAID: { label: 'Non payée', className: 'bg-rose-50 text-rose-700' },
+};
+
+/** Parents' association contribution of each child (1 per pupil), read only and kept current. */
+function ApeContributions() {
+  const [data, setData] = useState<any>(null);
+  useEffect(() => {
+    const load = () => apeApi.mine().then(setData).catch(() => undefined);
+    void load();
+    const timer = window.setInterval(() => { if (document.visibilityState === 'visible') void load(); }, APE_REFRESH_MS);
+    return () => window.clearInterval(timer);
+  }, []);
+  if (!data?.children?.length) return null;
+  return <section className="rounded-2xl border border-violet-100 bg-white p-4 shadow-sm sm:p-5">
+    <h3 className="flex items-center gap-2 font-bold text-stone-900"><HandHeart className="h-5 w-5 text-violet-700"/>Cotisation de l’association des parents — {data.year.name}</h3>
+    <p className="mt-1 text-xs text-stone-500">{money(data.amount)} par élève, à régler auprès du bureau de l’APE (séparé des frais de scolarité). Payé : <b>{money(data.paid)}</b> sur {money(data.due)}.</p>
+    <ul className="mt-3 divide-y divide-stone-100">{data.children.map((child: any) => <li key={child.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
+      <span className="font-medium text-stone-800">{child.name}</span>
+      <span className="flex flex-wrap items-center gap-2">
+        {child.receipts.map((receipt: any) => <span key={receipt.id} className="text-xs text-stone-500">Reçu {receipt.number} · {new Date(receipt.paidOn).toLocaleDateString('fr-FR', { timeZone: 'UTC' })}</span>)}
+        <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${apeStatus[child.status].className}`}>{apeStatus[child.status].label}{child.status !== 'PAID' ? ` · reste ${money(child.remaining)}` : ''}</span>
+      </span>
+    </li>)}</ul>
+  </section>;
+}
+
 const button = 'inline-flex items-center gap-1 rounded-lg border border-stone-200 bg-white px-3 py-1.5 text-xs font-semibold text-stone-700 hover:bg-stone-50';
 
 export function ParentPortalPage() {
@@ -73,6 +103,7 @@ export function ParentPortalPage() {
       <p className="mt-1 text-sm text-white/80">Retrouvez les factures, les présences, les notes et les documents de vos enfants.</p>
     </section>
     {error && <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800">{error}</p>}
+    {isEnabled('ape') && <ApeContributions />}
     {loading ? <p className="p-6 text-center text-sm text-stone-500">Chargement…</p> : !children.length
       ? <p className="rounded-2xl border border-stone-200 bg-white p-8 text-center text-sm text-stone-600">Aucun enfant rattaché à votre compte. Contactez le secrétariat pour vérifier le rattachement.</p>
       : <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{children.map(child => {

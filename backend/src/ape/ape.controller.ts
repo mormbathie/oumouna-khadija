@@ -8,7 +8,8 @@ import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { RequireFeature } from '../features/feature.decorator';
 import { ApeService } from './ape.service';
 
-// The association's board manages its cash; the school direction can consult it.
+// The association's board (and the administrator) manage its cash; the direction only consults it,
+// parents see the contribution of their own children; nobody else has access.
 const READERS = ['ASSOCIATION_PARENTS', 'ADMIN', 'DIRECTEUR'];
 const WRITERS = ['ASSOCIATION_PARENTS', 'ADMIN'];
 
@@ -23,10 +24,13 @@ export class ApeController {
   @Get() @Roles(...READERS) @ApiOperation({ summary: 'Familles, cotisations et caisse de l’APE pour une année' })
   summary(@Query('academicYearId') academicYearId?: string) { return this.service.summary(academicYearId); }
 
-  @Put('amount') @Roles(...WRITERS) @ApiOperation({ summary: 'Montant de la cotisation par famille pour l’année' })
+  @Get('mine') @Roles('PARENT') @ApiOperation({ summary: 'Parent : cotisation APE de chacun de ses enfants (lecture seule)' })
+  mine(@CurrentUser() user: any) { return this.service.forParent(user); }
+
+  @Put('amount') @Roles(...WRITERS) @ApiOperation({ summary: 'Montant de la cotisation par élève pour l’année' })
   setAmount(@Body() body: any, @CurrentUser() actor: any) { return this.service.setAmount(body, actor); }
 
-  @Post('contributions') @Roles(...WRITERS) @ApiOperation({ summary: 'Encaisser une cotisation' })
+  @Post('contributions') @Roles(...WRITERS) @ApiOperation({ summary: 'Encaisser la cotisation des enfants choisis d’une famille' })
   contribute(@Body() body: any, @CurrentUser() actor: any) { return this.service.createContribution(body, actor); }
 
   @Post('contributions/:id/cancel') @Roles(...WRITERS)

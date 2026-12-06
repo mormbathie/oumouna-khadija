@@ -179,7 +179,8 @@ export const cashbookApi = {
 export const apeApi = {
   summary: (academicYearId?: string) => api.get('/ape', { params: { academicYearId } }).then((r) => r.data),
   setAmount: (academicYearId: string, amount: number) => api.put('/ape/amount', { academicYearId, amount }).then((r) => r.data),
-  contribute: (data: { parentId: string; academicYearId: string; amount: number; paidOn: string; paymentMethod: string; note?: string }) => api.post('/ape/contributions', data).then((r) => r.data),
+  contribute: (data: { parentId: string; studentIds: string[]; academicYearId: string; paidOn: string; paymentMethod: string; note?: string }) => api.post('/ape/contributions', data).then((r) => r.data),
+  mine: () => api.get('/ape/mine').then((r) => r.data),
   cancelContribution: (id: string, reason: string) => api.post(`/ape/contributions/${id}/cancel`, { reason }).then((r) => r.data),
   createEntry: (data: { direction: 'IN' | 'OUT'; label: string; amount: number; date: string; paymentMethod: string; note?: string }) => api.post('/ape/entries', data).then((r) => r.data),
   cancelEntry: (id: string, reason: string) => api.post(`/ape/entries/${id}/cancel`, { reason }).then((r) => r.data),

@@ -34,28 +34,56 @@ const { ApeService } = require('../dist/src/ape/ape.service');
     const none = await db.parent.create({ data: { firstName: 'Sans', lastName: tag, phone: '770000000' } });
     ids.parents.push(none.id);
 
-    await service.setAmount({ academicYearId: year.id, amount: 10000 }, actor);
+    // 1 000 F per child by default: a parent of two pupils owes two contributions.
+    await db.appSetting.deleteMany({ where: { key: `ape.contribution.${year.id}` } });
     let data = await service.summary(year.id);
     const mine = () => data.families.filter(f => ids.parents.includes(f.parentId));
+    const of = id => mine().find(f => f.parentId === id);
+    assert.equal(data.amount, 1000);
     assert.deepEqual(mine().map(f => f.name).sort(), [`Diop ${tag}`, `Fall ${tag}`], 'one family per parent with enrolled children');
-    assert.equal(mine().find(f => f.parentId === diop.id).children.length, 2, 'two children, one contribution');
+    assert.equal(of(diop.id).due, 2000, 'two children, two contributions');
+    assert.equal(of(fall.id).due, 1000);
+    const [awa, omar] = of(diop.id).children.map(child => child.id);
+    const ali = of(fall.id).children[0].id;
 
-    const receipt = await service.createContribution({ parentId: diop.id, academicYearId: year.id, amount: 6000, paidOn: '2026-11-05', paymentMethod: 'WAVE' }, actor);
+    const receipt = await service.createContribution({ parentId: diop.id, studentIds: [awa], academicYearId: year.id, paidOn: '2026-11-05', paymentMethod: 'WAVE' }, actor);
     assert.match(receipt.number, /^APE-2026-/);
-    assert.equal(receipt.remaining, 4000);
-    await assert.rejects(service.createContribution({ parentId: diop.id, academicYearId: year.id, amount: 5000, paidOn: '2026-11-06' }, actor), /il reste 4/);
-    await service.createContribution({ parentId: diop.id, academicYearId: year.id, amount: 4000, paidOn: '2026-11-06' }, actor);
-    await assert.rejects(service.createContribution({ parentId: none.id, academicYearId: year.id, amount: 1000, paidOn: '2026-11-06' }, actor), /Famille introuvable/);
-    const fallPay = await service.createContribution({ parentId: fall.id, academicYearId: year.id, amount: 3000, paidOn: '2026-11-07' }, actor);
+    assert.equal(receipt.amount, 1000);
     data = await service.summary(year.id);
-    assert.deepEqual(Object.fromEntries(mine().map(f => [f.parentId, f.status])), { [diop.id]: 'PAID', [fall.id]: 'PARTIAL' });
+    assert.equal(of(diop.id).status, 'PARTIAL');
+    assert.deepEqual(of(diop.id).children.map(child => child.status), ['PAID', 'UNPAID']);
+    await assert.rejects(service.createContribution({ parentId: diop.id, studentIds: [awa, omar], academicYearId: year.id, paidOn: '2026-11-06' }, actor), /déjà payée pour : Awa/);
+    await assert.rejects(service.createContribution({ parentId: diop.id, studentIds: [ali], academicYearId: year.id, paidOn: '2026-11-06' }, actor), /n’est pas un élève inscrit de cette famille/);
+    await assert.rejects(service.createContribution({ parentId: diop.id, studentIds: [], academicYearId: year.id, paidOn: '2026-11-06' }, actor), /Choisissez/);
+    await assert.rejects(service.createContribution({ parentId: none.id, studentIds: [awa], academicYearId: year.id, paidOn: '2026-11-06' }, actor), /Famille introuvable/);
+    // Several children at once: one receipt, one line per child.
+    await service.setAmount({ academicYearId: year.id, amount: 1500 }, actor);
+    const both = await service.createContribution({ parentId: diop.id, studentIds: [omar], academicYearId: year.id, paidOn: '2026-11-06' }, actor);
+    assert.equal(both.amount, 1500);
+    const awaTopUp = await service.createContribution({ parentId: diop.id, studentIds: [awa], academicYearId: year.id, paidOn: '2026-11-06' }, actor);
+    assert.equal(awaTopUp.amount, 500, 'only what is still due for the child');
+    await service.setAmount({ academicYearId: year.id, amount: 1000 }, actor);
+    const fallPay = await service.createContribution({ parentId: fall.id, studentIds: [ali], academicYearId: year.id, paidOn: '2026-11-07' }, actor);
+    data = await service.summary(year.id);
+    assert.deepEqual(Object.fromEntries(mine().map(f => [f.parentId, f.status])), { [diop.id]: 'PAID', [fall.id]: 'PAID' });
 
-    await service.cancelContribution(fallPay.id, 'Erreur de saisie', actor);
-    await assert.rejects(service.cancelContribution(fallPay.id, 'Encore', actor), /déjà annulée/);
+    // A parent sees the contribution of his own children only.
+    const account = await db.user.create({ data: { keycloakId: `${tag}-p`, username: `${tag}-p`, email: `${tag}-p@qa.test`, firstName: 'Diop', lastName: tag, role: 'PARENT', roles: ['PARENT'], parentId: diop.id } });
+    ids.users = [account.id];
+    const view = await service.forParent({ userId: account.keycloakId, roles: ['PARENT'] });
+    assert.equal(view.year.id, year.id);
+    {
+      assert.deepEqual(view.children.map(child => child.id).sort(), [awa, omar].sort());
+      assert.ok(view.children.every(child => child.status === 'PAID' && child.receipts.length >= 1));
+      assert.ok(!JSON.stringify(view).includes(`Fall ${tag}`), 'no other family');
+    }
+
+    await service.cancelContribution(fallPay.rows[0].id, 'Erreur de saisie', actor);
+    await assert.rejects(service.cancelContribution(fallPay.rows[0].id, 'Encore', actor), /déjà annulée/);
     const spent = await service.createEntry({ direction: 'OUT', label: tag + ' Fête de fin d’année', amount: 2500, date: '2026-11-20' }, actor);
     await assert.rejects(service.createEntry({ direction: 'OUT', label: '', amount: 2500, date: '2026-11-20' }, actor), /libellé est obligatoire/);
     data = await service.summary(year.id);
-    assert.equal(mine().find(f => f.parentId === fall.id).status, 'UNPAID', 'cancelled contribution no longer counts');
+    assert.equal(of(fall.id).status, 'UNPAID', 'cancelled contribution no longer counts');
     assert.ok(data.entries.some(e => e.id === spent.id));
 
     // The association's cash never reaches the school's books.
@@ -64,12 +92,13 @@ const { ApeService } = require('../dist/src/ape/ape.service');
 
     const wb = new ExcelJS.Workbook(); await wb.xlsx.load(await service.workbook(year.id));
     assert.deepEqual(wb.worksheets.map(s => s.name), ['Cotisations', 'Caisse APE']);
-    const rows = []; wb.worksheets[0].eachRow(row => rows.push(row.getCell(1).value));
-    assert.ok(rows.includes(`Diop ${tag}`));
+    const rows = []; wb.worksheets[0].eachRow(row => rows.push(row.getCell(3).value));
+    assert.ok(rows.includes(`Awa ${tag}`) && rows.includes(`Omar ${tag}`), 'one line per pupil');
     await service.cancelEntry(spent.id, 'Test', actor);
-    console.log('PASS: APE families, contribution per family and year, overpayment refused, cancellation, separate cash, Excel');
+    console.log('PASS: APE contribution per child (1 000 F by default), already paid child refused, parent sees only his children, cancellation, separate cash, Excel');
   } finally {
     await db.apeContribution.deleteMany({ where: { parentId: { in: ids.parents } } });
+    if (ids.users) await db.user.deleteMany({ where: { id: { in: ids.users } } });
     await db.apeEntry.deleteMany({ where: { label: { startsWith: tag } } });
     if (yearId) { if (previousFee) await db.appSetting.update({ where: { key: previousFee.key }, data: { value: previousFee.value } }); else await db.appSetting.deleteMany({ where: { key: `ape.contribution.${yearId}` } }); }
     await db.student.deleteMany({ where: { id: { in: ids.students } } });

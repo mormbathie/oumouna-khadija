@@ -927,6 +927,9 @@ model ApeContribution {
   parentId           String?
   parent             Parent?   @relation(fields: [parentId], references: [id], onDelete: SetNull)
   parentName         String
+  // The child the contribution is for (one per pupil and per year). Null only for a family-level row.
+  studentId          String?
+  studentName        String?
   academicYearId     String
   amount             Int
   paidOn             DateTime
@@ -940,6 +943,7 @@ model ApeContribution {
   cancelledByName    String?
 
   @@index([academicYearId, parentId])
+  @@index([academicYearId, studentId])
 }
 
 // Other money of the association: expenses (OUT) and other income (IN).
