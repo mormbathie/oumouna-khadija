@@ -145,6 +145,17 @@ export const backupsApi = {
   undo: (body: Confirmation) => api.post('/backups/undo', body, { timeout: 900000 }).then(r => r.data as { undone: boolean }),
 };
 
+export type ReceiptStamp = { stamp: string | null; signature: string | null; signerName: string; signerTitle: string };
+export type ReceiptCheck = { valid: false } | { valid: true; cancelled: boolean; receiptNumber: string; paymentDate: string; amount: number; paymentMethod: string; purpose: string; invoiceNumber: string; schoolYear: string | null; student: string };
+
+/** Parent copy of a receipt: verification code, stamp and signature; public check of a QR code. */
+export const receiptsApi = {
+  seal: (paymentId: string) => api.get(`/receipts/seal/${encodeURIComponent(paymentId)}`).then(r => r.data as ReceiptStamp & { code: string; path: string }),
+  verify: (code: string) => api.get(`/receipts/verify/${encodeURIComponent(code)}`).then(r => r.data as ReceiptCheck),
+  stamp: () => api.get('/receipts/stamp').then(r => r.data as ReceiptStamp),
+  saveStamp: (body: ReceiptStamp) => api.put('/receipts/stamp', body).then(r => r.data as ReceiptStamp),
+};
+
 export const dataTransferApi = {
   exportModels: () => api.get<Array<{name:string;label:string;importable:boolean}>>('/data-transfer/export-models').then(r=>r.data),
   models: () => api.get<string[]>('/data-transfer/models').then((r) => r.data),

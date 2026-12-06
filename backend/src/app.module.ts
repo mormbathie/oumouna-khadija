@@ -26,6 +26,7 @@ import { InboxModule } from './inbox/inbox.module';
 import { RequestsModule } from './requests/requests.module';
 import { ExternalImportModule } from './external-import/external-import.module';
 import { BackupsModule } from './backups/backups.module';
+import { ReceiptsModule } from './receipts/receipts.module';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 
@@ -61,6 +62,7 @@ import { AppService } from './app.service';
     RequestsModule,
     ExternalImportModule,
     BackupsModule,
+    ReceiptsModule,
   ],
   controllers: [AppController],
   providers: [AppService],

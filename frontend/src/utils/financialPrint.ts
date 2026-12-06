@@ -23,8 +23,11 @@ export function fitCopies(doc: Document) {
   return over;
 }
 
-// Shared A4 layout: identical financial information on both detachable copies.
-export function financialPrintHtml(invoice: any, payment?: any, refund?: any, autoPrint = true) {
+/** What makes the parent's copy: QR code to check it online, stamp and signature placed by the school. */
+export type ParentSeal = { qr: string; url: string; stamp: string; signature: string | null; signerName: string; signerTitle: string };
+
+// Shared A4 layout: identical financial information on both detachable copies (the parent's copy alone when sealed).
+export function financialPrintHtml(invoice: any, payment?: any, refund?: any, autoPrint = true, seal?: ParentSeal) {
   const student = invoice.student || {}, parent = student.parent || {};
   const title = refund ? t('Justificatif de remboursement') : payment ? t('SCHOOL PAYMENT RECEIPT') : t('Invoice');
   const number = refund?.refundNumber || payment?.paymentNumber || invoice.invoiceNumber;
@@ -41,8 +44,10 @@ export function financialPrintHtml(invoice: any, payment?: any, refund?: any, au
     ${invoice.discountAmount > 0 ? `<section class="discount"><strong>${escape(discountLabel(invoice.discountType))}</strong><span>Montant normal : ${amount(invoice.grossAmount || invoice.amount + invoice.discountAmount)} · Réduction : −${amount(invoice.discountAmount)} · Montant net : ${amount(invoice.amount)}</span><small>${escape(invoice.discountReason || '')}${invoice.discountApprovedByName ? ` · Validée par ${escape(invoice.discountApprovedByName)}` : ''}${invoice.discountRefundDue > invoice.discountRefundedAmount ? ` · Trop-perçu à rendre : ${amount(invoice.discountRefundDue - invoice.discountRefundedAmount)}` : ''}${invoice.discountRefundedAmount > 0 ? ` · Remboursé : ${amount(invoice.discountRefundedAmount)}` : ''}</small></section>` : ''}
     ${refund ? `<p>${escape(t('Bénéficiaire'))} : <strong>${escape(refund.recipient)}</strong> · ${escape(t(refund.mode === 'ALREADY_PAID_REGULARIZATION' ? 'Déjà effectué — régularisation' : 'Remboursement remis et enregistré'))}</p><p>${escape(t('Les montants de facture ci-dessous sont historiques. Le remboursement ne crée pas une nouvelle dette.'))}</p>` : ''}<section class="totals"><div><span>${escape(t('Invoice amount'))}</span><strong>${amount(invoice.amount)}</strong></div><div><span>${escape(t('Total paid'))}</span><strong>${amount(invoice.paidAmount)}</strong></div><div class="balance"><span>${escape(t('Balance due'))}</span><strong>${amount(invoice.balance)}</strong></div></section>
     <div class="status"><span>${escape(t('Invoice status'))} : <strong>${escape(cancelled ? t('Annulée') : statusLabel(invoice.status))}</strong></span><span>${escape(t(refund ? 'Remboursement enregistré par' : payment ? 'Payment recorded by' : 'Created by'))} : <strong>${escape((refund ? refund.actorName : payment ? payment.receivedBy : invoice.createdByName) || '—')}</strong>${(refund ? refund.actorRole : payment ? payment.receivedByRole : invoice.createdByRole) ? ' · ' + escape(roleLabel(refund ? refund.actorRole : payment ? payment.receivedByRole : invoice.createdByRole)) : ''}</span></div>
-    <section class="signatures"><div>${escape(t('Parent / payer signature'))}</div><div>${escape(t('School office stamp and signature'))}</div></section>
-    <footer>${escape(t(payment ? 'Please keep this receipt as proof of payment.' : 'Cette facture ne constitue pas un reçu de paiement.'))}</footer>
+    ${seal ? `<section class="seal"><div class="qr"><img src="${escape(seal.qr)}" alt="QR code"><span><strong>Vérifier ce reçu</strong>Scannez le QR code : la page de l’école confirme le paiement.<small>${escape(seal.url.replace(/^https?:\/\//, '').replace(/^(.{34}).+$/, '$1…'))}</small></span></div><div class="sign"><div class="marks"><img class="stamp" src="${escape(seal.stamp)}" alt="Cachet de l’école">${seal.signature ? `<img class="signature" src="${escape(seal.signature)}" alt="Signature">` : ''}</div><strong>${escape(seal.signerTitle)}</strong>${seal.signerName ? `<span>${escape(seal.signerName)}</span>` : ''}</div></section>
+    <footer>Reçu délivré par l’application de l’école, cacheté et signé automatiquement. Son authenticité se vérifie avec le QR code.</footer>`
+    : `<section class="signatures"><div>${escape(t('Parent / payer signature'))}</div><div>${escape(t('School office stamp and signature'))}</div></section>
+    <footer>${escape(t(payment ? 'Please keep this receipt as proof of payment.' : 'Cette facture ne constitue pas un reçu de paiement.'))}</footer>`}
   </article>`;
   return `<!doctype html><html lang="${getLanguage()}" dir="${getLanguage() === 'ar' ? 'rtl' : 'ltr'}"><head><meta charset="utf-8"><title>${escape(title)} · ${escape(number)}</title><style>
     @page{size:A4 portrait;margin:6mm}html,body{height:auto}*{box-sizing:border-box}body{margin:0;color:#172c25;font:10px/1.35 Arial,Helvetica,sans-serif;background:#fff}
@@ -58,7 +63,10 @@ export function financialPrintHtml(invoice: any, payment?: any, refund?: any, au
     @media print{body{-webkit-print-color-adjust:exact;print-color-adjust:exact}.sheet{margin:0}}
     ${TWO_PAGE_CSS}
     .refund-print .sheet{grid-template-rows:134mm 8mm 134mm}.refund-print .copy{height:134mm;gap:.5mm;font-size:9.5px;line-height:1.2}.refund-print .copy>p{margin:0;overflow-wrap:anywhere}.refund-print .signatures{min-height:10mm}.refund-print .purpose{padding:.5mm 0 1mm}.refund-print .identity>div{gap:.5mm}.refund-print .heading h2{font-size:12px}
-  </style></head><body class="${refund ? 'refund-print' : ''}"><main class="sheet">${copy('Exemplaire parent')}<div class="cut">✂ ${escape(t('Découper suivant les pointillés'))}</div>${copy('Exemplaire comptabilité')}</main><script>${FIT_SCRIPT}${autoPrint ? `;window.addEventListener('load',function(){oumounaFit();window.focus();window.print()})` : `;window.addEventListener('load',oumounaFit)`}</script></body></html>`;
+    .parent-receipt .sheet{height:auto;display:block}.parent-receipt .copy{height:auto;min-height:0;padding:7mm 8mm;font-size:11.5px;gap:2.2mm}.parent-receipt .received strong{font-size:16px}.parent-receipt .totals strong{font-size:12.5px}
+    .seal{margin-top:4mm;display:flex;justify-content:space-between;align-items:flex-end;gap:6mm}.seal .qr{display:flex;align-items:center;gap:3mm;font-size:9.5px;color:#52685d;max-width:95mm}.seal .qr img{width:30mm;height:30mm;flex-shrink:0}.seal .qr strong{display:block;color:#14532d;font-size:11px}.seal .qr small{display:block;margin-top:1mm;font-size:8px;overflow-wrap:anywhere}
+    .seal .sign{display:flex;flex-direction:column;align-items:center;text-align:center;font-size:10px}.marks{position:relative;width:58mm;height:32mm}.marks .stamp{position:absolute;left:2mm;top:0;width:32mm;height:32mm;object-fit:contain;opacity:.92}.marks .signature{position:absolute;right:0;bottom:0;width:38mm;height:18mm;object-fit:contain}
+  </style></head><body class="${refund ? 'refund-print' : ''}${seal ? ' parent-receipt' : ''}"><main class="sheet">${seal ? copy('Exemplaire parent') : `${copy('Exemplaire parent')}<div class="cut">✂ ${escape(t('Découper suivant les pointillés'))}</div>${copy('Exemplaire comptabilité')}`}</main><script>${FIT_SCRIPT}${autoPrint ? `;window.addEventListener('load',function(){oumounaFit();window.focus();window.print()})` : `;window.addEventListener('load',oumounaFit)`}</script></body></html>`;
 }
 
 export function printFinancialDocument(invoice: any, payment?: any) {

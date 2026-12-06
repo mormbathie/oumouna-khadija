@@ -8,7 +8,7 @@ import { SURAHS } from '../config/quranSurahs';
 import { useFeatures } from '../auth/FeaturesContext';
 import { MEALS, MOODS, NAPS } from './PreschoolPage';
 import { printInvoice, printSchoolDocument, escapeHtml } from '../utils/schoolDocuments';
-import { downloadPaymentReceipt, printPaymentReceipt } from '../utils/receipt';
+import { downloadParentReceipt, printParentReceipt } from '../utils/parentReceipt';
 import { money } from '../config/school';
 import { useAuth } from '../auth/AuthContext';
 
@@ -141,7 +141,7 @@ export function ParentPortalPage() {
           <div className="flex flex-wrap items-start justify-between gap-2"><div><p className="font-semibold text-stone-900">{invoice.title}</p><p className="text-xs text-stone-500">Montant {money(invoice.amount)} · payé {money(invoice.paidAmount)}</p></div>
             <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${invoice.balance > 0 ? 'bg-amber-50 text-amber-800' : 'bg-emerald-50 text-emerald-700'}`}>{invoice.balance > 0 ? `Reste ${money(invoice.balance)}` : 'Payée'}</span></div>
           <div className="flex flex-wrap gap-2"><button className={button} onClick={() => printInvoice({ ...invoice, student })}>Imprimer la facture</button>
-            {invoice.payments?.filter((payment: any) => !payment.cancelledAt).map((payment: any) => <span key={payment.id} className="contents"><button className={button} onClick={() => printPaymentReceipt({ payment, invoice: { ...invoice, student } })}>Imprimer le reçu</button><button className={button} onClick={() => void downloadPaymentReceipt({ payment, invoice: { ...invoice, student } })}>Télécharger le reçu (PDF)</button></span>)}</div>
+            {invoice.payments?.filter((payment: any) => !payment.cancelledAt).map((payment: any) => <span key={payment.id} className="contents"><button className={button} onClick={() => void printParentReceipt({ payment, invoice: { ...invoice, student } })}>Imprimer le reçu {payment.paymentNumber}</button><button className={button} onClick={() => void downloadParentReceipt({ payment, invoice: { ...invoice, student } })}>Télécharger le reçu (PDF)</button></span>)}</div>
         </li>)}{!invoices.length && <p className="text-sm text-stone-500">Aucune facture.</p>}</ul>}
 
         {tab === 'attendance' && <div className="space-y-4">

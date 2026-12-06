@@ -62,6 +62,8 @@ export function PwaControls() {
   };
   const canInstall = !installed && !dismissed && (prompt || ios);
   if (!offline && !waiting && !canInstall && !help) return null;
+  // A receipt check opened by a stranger scanning the QR code: no invitation to install the school's app.
+  if (!waiting && window.location.pathname.startsWith('/verifier/')) return null;
   return <section aria-label={t('Application mobile')} className="fixed z-40 bottom-24 lg:bottom-3 right-3 left-3 sm:left-auto sm:w-96 space-y-2" style={{ marginBottom: 'env(safe-area-inset-bottom)' }}>
     {offline && <div role="status" className="flex gap-2 rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950 shadow-lg"><WifiOff className="h-5 w-5 shrink-0" /><span>{t('Hors connexion : les paiements et pointages nécessitent Internet. Aucune opération ne sera enregistrée hors connexion.')}</span></div>}
     {waiting && <div role="status" className="rounded-xl border border-amber-300 bg-white p-3 shadow-lg"><p className="text-sm text-slate-700">{t('Une nouvelle version est disponible. Terminez vos opérations avant de la charger.')}</p><button onClick={update} className="mt-2 flex items-center gap-2 rounded-lg bg-amber-600 px-3 py-2 text-sm text-white"><RefreshCw className="h-4 w-4" />{t('Mettre à jour')}</button></div>}

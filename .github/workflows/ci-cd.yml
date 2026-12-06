@@ -95,6 +95,7 @@ jobs:
           node test/push.cjs
           node test/external-import.cjs
           node test/backups.cjs
+          node test/receipts.cjs
           node test/preschool.cjs
           TEST_DATABASE_URL="$DATABASE_URL" node test/additive-financial-patch.cjs
       - name: Verify deployment rollback scenarios

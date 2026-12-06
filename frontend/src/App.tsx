@@ -33,6 +33,7 @@ import { ProfilePage } from './pages/ProfilePage';
 import { StaffAttendancePage } from './pages/StaffAttendancePage';
 import { DataTransferPage } from './pages/DataTransferPage';
 import { BackupsPage } from './pages/BackupsPage';
+import { ReceiptVerificationPage } from './pages/ReceiptVerificationPage';
 import { FeeSettingsPage } from './pages/FeeSettingsPage';
 import { QuranCirclesPage } from './pages/QuranCirclesPage';
 import { QuranMemorizationPage } from './pages/QuranMemorizationPage';
@@ -79,6 +80,7 @@ export const App: React.FC = () => (
     <BrowserRouter>
       <Routes>
         <Route path="/login" element={<LoginPage />} />
+        <Route path="/verifier/:code" element={<ReceiptVerificationPage />} />
         <Route path="/" element={<RequireAuth><Layout /></RequireAuth>}>
           <Route index element={<RequireRoles roles={['ADMIN', 'DIRECTEUR', 'COMPTABLE']}><DashboardPage /></RequireRoles>} />
           <Route path="students" element={<RequireRoles roles={['ADMIN', 'DIRECTEUR', 'COMPTABLE', 'ENSEIGNANT', 'PARENT']}><StudentsPage /></RequireRoles>} />
