@@ -21,7 +21,7 @@ const errorCode = (error: any) => error?.response?.data?.code as string | undefi
 const mediaPlaying = () => Array.from(document.querySelectorAll('audio, video')).some(media => !(media as HTMLMediaElement).paused);
 
 const Screen: React.FC<{ icon: React.ReactNode; title: string; text: string; children: React.ReactNode }> = ({ icon, title, text, children }) => (
-  <div className="fixed inset-0 z-[100] grid place-items-center overflow-y-auto bg-stone-100 p-4">
+  <div data-back-ignore="" className="fixed inset-0 z-[100] grid place-items-center overflow-y-auto bg-stone-100 p-4">
     <div className="w-full max-w-sm rounded-3xl border border-stone-200 bg-white p-6 text-center shadow-xl">
       <div className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-emerald-50 text-emerald-700">{icon}</div>
       <h1 className="mt-4 text-xl font-bold text-stone-900">{title}</h1>
