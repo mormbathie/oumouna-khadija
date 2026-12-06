@@ -17,7 +17,8 @@ const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
   const started = new Date();
   const ids = { users: [], students: [], parents: [], classes: [], years: [] };
   const previousCursor = await db.appSetting.findUnique({ where: { key: 'inbox.cursor' } });
-  const mine = (keycloakId) => db.inboxNotification.findMany({ where: { userId: keycloakId, createdAt: { gte: started } }, orderBy: { createdAt: 'asc' } });
+  // Only what this test produced: other tests may have recorded actions a moment earlier (the direction receives them too).
+  const mine = (keycloakId) => db.inboxNotification.findMany({ where: { userId: keycloakId, createdAt: { gte: started }, OR: [{ body: { contains: tag } }, { title: { contains: tag } }] }, orderBy: { createdAt: 'asc' } });
   try {
     // Change counters: one per area of the API, reads and sign-in requests do not count.
     assert.equal(LiveChanges.areaOf('/api/finances/payments?x=1'), 'finances');
@@ -63,6 +64,7 @@ const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
     assert.equal(toDirector.link, '/finances');
     assert.match(toDirector.body, /Awa .*Mensualité Novembre.*Caissier QA/);
     const [toMother] = await mine(mother.keycloakId);
+    assert.ok(toMother, 'the parent is notified');
     assert.equal(toMother?.title, 'Paiement reçu : 10 000 F');
     assert.equal(toMother.link, '/parent-portal', 'parents are sent to their own space');
     assert.equal((await mine(cashier.keycloakId)).length, 0, 'the author of the action is not notified');
@@ -72,7 +74,7 @@ const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
     assert.equal((await mine(director.keycloakId)).length, 1);
 
     // A halkha given to an oustaz: he is told, and so is the direction.
-    await db.businessAudit.create({ data: { action: 'OUSTAZ_HALKHAS_UPDATED', entityId: oustaz.id, actorId: 'qa-admin', actorName: 'Admin QA', actorRole: 'ADMIN', details: JSON.stringify({ oustaz: 'Oustaz QA', previous: [], circles: ['Halkha 1'] }) } });
+    await db.businessAudit.create({ data: { action: 'OUSTAZ_HALKHAS_UPDATED', entityId: oustaz.id, actorId: 'qa-admin', actorName: 'Admin QA', actorRole: 'ADMIN', details: JSON.stringify({ oustaz: `Oustaz ${tag}`, previous: [], circles: ['Halkha 1'] }) } });
     await inbox.scan();
     const [toOustaz] = await mine(oustaz.keycloakId);
     assert.equal(toOustaz?.category, 'coran');
