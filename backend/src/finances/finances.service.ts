@@ -8,6 +8,17 @@ import { ActingUser, actorStamp } from '../audit/actor';
 import { FINANCIAL_PDF, SCHOOL_MAIL } from './mail.tokens';
 import type { MailSender, PdfCreator } from './mail.tokens';
 
+const PAYMENT_RESULT_INCLUDE = {
+  student: {
+    include: {
+      parent: true,
+      enrollments: { include: { classroom: true } },
+    },
+  },
+  payments: { orderBy: { paymentDate: 'desc' as const } },
+  academicYear: true,
+};
+
 @Injectable()
 export class FinancesService {
   constructor(private prisma: PrismaService, @Optional() @Inject(SCHOOL_MAIL) private readonly mail?: MailSender, @Optional() @Inject(FINANCIAL_PDF) private readonly pdf?: PdfCreator) {}
@@ -171,8 +182,20 @@ export class FinancesService {
     reference?: string;
     notes?: string;
     paymentDate?: string | Date;
+    clientRequestId?: string;
   }, actor: ActingUser) {
     const author = actorStamp(actor);
+    const clientRequestId = typeof data.clientRequestId === 'string' && /^[A-Za-z0-9-]{8,64}$/.test(data.clientRequestId) ? data.clientRequestId : undefined;
+    // Same collection sent again (connection lost before the answer, double tap): give back its receipt.
+    const alreadyRecorded = async () => {
+      if (!clientRequestId) return null;
+      const payment = await this.prisma.payment.findFirst({ where: { clientRequestId, invoiceId: data.invoiceId, cancelledAt: null } });
+      if (!payment) return null;
+      const invoice = await this.prisma.invoice.findUnique({ where: { id: payment.invoiceId }, include: PAYMENT_RESULT_INCLUDE });
+      return invoice ? { ...invoice, createdPayment: payment, alreadyRecorded: true, emailDelivery: { sent: false, reason: 'ALREADY_RECORDED' } } : null;
+    };
+    const previous = await alreadyRecorded();
+    if (previous) return previous;
     const invoice = await this.prisma.invoice.findUnique({
       where: { id: data.invoiceId },
     });
@@ -189,15 +212,21 @@ export class FinancesService {
 
     if (invoice.cancelledAt) throw new BadRequestException('Cette facture est annulée.');
     if (data.amount > invoice.balance) {
+      const recorded = await alreadyRecorded();
+      if (recorded) return recorded;
       throw new BadRequestException(
-        `Le montant (${data.amount}) dépasse le solde restant (${invoice.balance})`,
+        invoice.balance <= 0
+          ? 'Cette facture est déjà entièrement payée. Actualisez la liste pour voir son reçu.'
+          : `Le montant (${data.amount}) dépasse le solde restant (${invoice.balance})`,
       );
     }
 
     const year = new Date().getFullYear();
     const paymentNumber = 'REC-' + year + '-' + randomUUID().slice(0, 8).toUpperCase();
 
-    const result = await this.prisma.$transaction(async (tx) => {
+    let result: any;
+    try {
+    result = await this.prisma.$transaction(async (tx) => {
       await openCashDay(tx, cashDay(data.paymentDate ? new Date(data.paymentDate) : new Date()));
       const updated = await tx.invoice.updateMany({
         where: { id: invoice.id, cancelledAt: null, balance: { gte: data.amount } },
@@ -223,19 +252,11 @@ export class FinancesService {
           receivedById: author.id,
           receivedByRole: author.role,
           notes: data.notes,
+          clientRequestId,
         },
       });
 
-      const include = {
-        student: {
-          include: {
-            parent: true,
-            enrollments: { include: { classroom: true } },
-          },
-        },
-        payments: { orderBy: { paymentDate: 'desc' as const } },
-        academicYear: true,
-      };
+      const include = PAYMENT_RESULT_INCLUDE;
       const updatedInvoice = await tx.invoice.findUnique({ where: { id: invoice.id }, include });
       if (!updatedInvoice) throw new NotFoundException('Facture introuvable après l’enregistrement du paiement.');
 
@@ -252,6 +273,12 @@ export class FinancesService {
 
       return { ...invoiceWithStatus, createdPayment: payment };
     });
+    } catch (error) {
+      // Two copies of the same collection at once: the first one was recorded, answer with it.
+      const recorded = await alreadyRecorded();
+      if (recorded) return recorded;
+      throw error;
+    }
     let emailDelivery: any = { sent: false, reason: 'NO_PARENT_EMAIL' };
     try { emailDelivery = await this.emailDocument(result, result.createdPayment); }
     catch { emailDelivery = { sent: false, reason: 'DELIVERY_FAILED' }; }

@@ -126,6 +126,10 @@ export const FinancesPage: React.FC = () => {
   const [paymentMethod, setPaymentMethod] = useState<string>('CASH');
   const [paymentRef, setPaymentRef] = useState('');
   const [paymentNotes, setPaymentNotes] = useState('');
+  // One identifier per collection: a retry after a lost connection gets the receipt already recorded.
+  const [paymentRequestId, setPaymentRequestId] = useState('');
+  const [paying, setPaying] = useState(false);
+  const [paymentError, setPaymentError] = useState('');
 
   // Batch Invoice Form
   const [batchClassId, setBatchClassId] = useState('');
@@ -207,13 +211,16 @@ export const FinancesPage: React.FC = () => {
     setPaymentAmount(inv.balance);
     setPaymentRef('');
     setPaymentNotes('');
+    setPaymentError('');
+    setPaymentRequestId(globalThis.crypto?.randomUUID?.() || `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`);
     setShowPaymentModal(true);
   };
 
   const handleSubmitPayment = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedInvoice) return;
-
+    if (!selectedInvoice || paying) return;
+    setPaying(true);
+    setPaymentError('');
     try {
       const updatedInv = await financesApi.recordPayment({
         invoiceId: selectedInvoice.id,
@@ -221,6 +228,7 @@ export const FinancesPage: React.FC = () => {
         paymentMethod,
         reference: paymentRef,
         notes: paymentNotes,
+        clientRequestId: paymentRequestId,
       });
 
       setShowPaymentModal(false);
@@ -233,7 +241,18 @@ export const FinancesPage: React.FC = () => {
 
       loadFinances();
     } catch (err: any) {
-      alert(t("Payment error: {0}", [err.response?.data?.message || err.message]));
+      if (!err.response) {
+        // The payment may have been recorded before the connection dropped: the same request can be sent again safely.
+        setPaymentError('Connexion interrompue : impossible de savoir si le paiement est arrivé. Vérifiez le réseau puis appuyez de nouveau sur « Confirmer » : il ne sera jamais compté deux fois.');
+      } else {
+        // The invoice changed meanwhile (already paid elsewhere…): show its real balance.
+        setPaymentError(err.response?.data?.message || err.message);
+        const fresh = await financesApi.getInvoice(selectedInvoice.id).catch(() => null);
+        if (fresh) { setSelectedInvoice(fresh); if (fresh.balance <= 0) setPaymentAmount(0); else if (Number(paymentAmount) > fresh.balance) setPaymentAmount(fresh.balance); }
+        void loadFinances();
+      }
+    } finally {
+      setPaying(false);
     }
   };
 
@@ -571,8 +590,8 @@ export const FinancesPage: React.FC = () => {
       )}
 
       {showPaymentModal && selectedInvoice && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
-          <div className="bg-white rounded-2xl shadow-2xl max-w-md w-full">
+        <div className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
+          <div className="bg-white rounded-2xl shadow-2xl max-w-md w-full max-h-[92dvh] overflow-y-auto">
             <div className="p-6 border-b border-slate-100 flex items-center justify-between">
               <div>
                 <h3 className="font-bold text-base text-slate-800">{t("Record a Payment")}</h3>
@@ -651,18 +670,21 @@ export const FinancesPage: React.FC = () => {
                 />
               </div>
 
+              {paymentError && <p role="alert" className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800">{paymentError}</p>}
+              {selectedInvoice.balance <= 0 && <p role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-800">Cette facture est entièrement payée. Fermez cette fenêtre : son reçu est disponible dans la liste.</p>}
               <div className="pt-3 border-t border-slate-100 flex justify-end space-x-3">
                 <button
                   type="button"
                   onClick={() => setShowPaymentModal(false)}
                   className="px-4 py-2 border border-slate-200 text-slate-600 rounded-lg hover:bg-slate-50"
                 >
-                  {t("Cancel")}</button>
+                  {selectedInvoice.balance <= 0 ? t("Close") : t("Cancel")}</button>
                 <button
                   type="submit"
-                  className="px-4 py-2 bg-amber-600 hover:bg-amber-700 text-white rounded-lg font-medium shadow-md"
+                  disabled={paying || selectedInvoice.balance <= 0}
+                  className="px-4 py-2 bg-amber-600 hover:bg-amber-700 text-white rounded-lg font-medium shadow-md disabled:opacity-50"
                 >
-                  {t("Confirmer l'encaissement")}</button>
+                  {paying ? 'Enregistrement…' : t("Confirmer l'encaissement")}</button>
               </div>
             </form>
           </div>
@@ -747,10 +769,14 @@ export const FinancesPage: React.FC = () => {
 
       {/* Modal: Receipt de Paiement Imprimable */}
       {showReceiptModal && currentReceiptPayment && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4">
-          <div className="bg-white rounded-2xl shadow-2xl max-w-lg w-full overflow-hidden">
+        <div className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-3 sm:p-4">
+          <div className="relative flex max-h-[94dvh] w-full max-w-lg flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
+            <button type="button" onClick={() => setShowReceiptModal(false)} aria-label={t("Close")} className="absolute right-3 top-3 z-10 rounded-full bg-white/90 p-2 text-slate-500 shadow hover:bg-slate-100">
+              <X className="h-5 w-5" />
+            </button>
             {/* Printable Receipt Box */}
-            <div id="school-receipt" className="p-8 space-y-6">
+            <div className="min-h-0 flex-1 overflow-y-auto">
+            <div id="school-receipt" className="p-5 sm:p-8 space-y-6">
               {/* Header */}
               <SchoolHeader title={t('SCHOOL PAYMENT RECEIPT')} />
 
@@ -821,8 +847,10 @@ export const FinancesPage: React.FC = () => {
               </div>
             </div>
 
-            {/* Actions */}
-            <div className="p-4 bg-slate-50 border-t border-slate-100 flex justify-end space-x-3">
+            </div>
+
+            {/* Actions: wrap on a phone so that every button, Close included, stays on screen. */}
+            <div className="grid grid-cols-2 gap-2 border-t border-slate-100 bg-slate-50 p-3 sm:flex sm:flex-wrap sm:justify-end sm:gap-3 sm:p-4 [&>button]:justify-center">
               <button
                 type="button"
                 onClick={() => setShowReceiptModal(false)}

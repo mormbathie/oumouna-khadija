@@ -155,6 +155,7 @@ export class FinancesController {
       reference?: string;
       notes?: string;
       paymentDate?: string;
+      clientRequestId?: string;
     },
     @CurrentUser() actor: any,
   ) {

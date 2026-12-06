@@ -34,6 +34,15 @@ const { StudentsService } = require('../dist/src/students/students.service');
     await control.cancelInvoice(invoice.id,'Facture de test annulée',actor);
     assert.equal(await db.invoice.count({where:{id:invoice.id}}),1,'Cancellation keeps original invoice');
     await assert.rejects(finances.recordPayment({invoiceId:invoice.id,amount:100,paymentMethod:'CASH'},actor));
+    // Same collection sent several times (double tap, connection lost before the answer): one payment, same receipt.
+    const retried = await finances.createInvoice({studentId:a.id,title:tag,type:'OTHER',amount:900,dueDate:new Date()},actor);
+    const requestId = randomUUID();
+    const copies = await Promise.all([1,2,3].map(()=>finances.recordPayment({invoiceId:retried.id,amount:900,paymentMethod:'CASH',clientRequestId:requestId},actor)));
+    assert.equal(new Set(copies.map(copy=>copy.createdPayment.id)).size,1,'every copy answers with the same receipt');
+    assert.equal(await db.payment.count({where:{invoiceId:retried.id}}),1,'only one payment recorded');
+    const later = await finances.recordPayment({invoiceId:retried.id,amount:900,paymentMethod:'CASH',clientRequestId:requestId},actor);
+    assert.equal(later.alreadyRecorded,true); assert.equal(later.balance,0); assert.equal(later.createdPayment.id,copies[0].createdPayment.id);
+    await assert.rejects(finances.recordPayment({invoiceId:retried.id,amount:900,paymentMethod:'CASH',clientRequestId:randomUUID()},actor),/déjà entièrement payée/);
     const bulkA = await finances.createInvoice({studentId:a.id,title:tag,type:'OTHER',amount:1200,dueDate:new Date()},actor);
     const bulkB = await finances.createInvoice({studentId:a.id,title:tag,type:'OTHER',amount:800,dueDate:new Date()},actor);
     await finances.recordPayment({invoiceId:bulkA.id,amount:200,paymentMethod:'WAVE',paymentDate:day},actor);

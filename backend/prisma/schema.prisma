@@ -456,9 +456,13 @@ model Payment {
   notes              String?
   // Payments recorded together (family payment, whole year…) share one grouped receipt.
   batchId            String?
+  // Identifier chosen by the screen for one collection: a retry after a lost connection returns
+  // this payment instead of being refused (indexed only: no unique index on an existing table).
+  clientRequestId    String?
   createdAt          DateTime      @default(now())
 
   @@index([batchId])
+  @@index([clientRequestId])
 }
 
 model Attendance {
