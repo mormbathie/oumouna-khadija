@@ -43,9 +43,16 @@ function ApeContributions() {
   if (!data?.children?.length) return null;
   return <section className="rounded-2xl border border-violet-100 bg-white p-4 shadow-sm sm:p-5">
     <h3 className="flex items-center gap-2 font-bold text-stone-900"><HandHeart className="h-5 w-5 text-violet-700"/>Cotisation de l’association des parents — {data.year.name}</h3>
-    <p className="mt-1 text-xs text-stone-500">{money(data.amount)} par élève, à régler auprès du bureau de l’APE (séparé des frais de scolarité). Payé : <b>{money(data.paid)}</b> sur {money(data.due)}.</p>
-    <ul className="mt-3 divide-y divide-stone-100">{data.children.map((child: any) => <li key={child.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
-      <span className="font-medium text-stone-800">{child.name}</span>
+    <p className="mt-1 text-xs text-stone-500">Caisse de l’APE : {money(data.fund.amount)} par parent · lait de corps et gel douche : {money(data.amount)} par enfant. À régler auprès du bureau de l’APE (séparé des frais de scolarité). Payé : <b>{money(data.paid)}</b> sur {money(data.due)}.</p>
+    <ul className="mt-3 divide-y divide-stone-100">
+      <li className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
+        <span className="font-medium text-stone-800">Caisse de l’APE</span>
+        <span className="flex flex-wrap items-center gap-2">
+          {data.fund.receipts.map((receipt: any) => <span key={receipt.id} className="text-xs text-stone-500">Reçu {receipt.number} · {new Date(receipt.paidOn).toLocaleDateString('fr-FR', { timeZone: 'UTC' })}</span>)}
+          <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${apeStatus[data.fund.status].className}`}>{apeStatus[data.fund.status].label}{data.fund.status !== 'PAID' ? ` · reste ${money(data.fund.remaining)}` : ''}</span>
+        </span>
+      </li>{data.children.map((child: any) => <li key={child.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
+      <span className="font-medium text-stone-800">Lait de corps et gel douche — {child.name}</span>
       <span className="flex flex-wrap items-center gap-2">
         {child.receipts.map((receipt: any) => <span key={receipt.id} className="text-xs text-stone-500">Reçu {receipt.number} · {new Date(receipt.paidOn).toLocaleDateString('fr-FR', { timeZone: 'UTC' })}</span>)}
         <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${apeStatus[child.status].className}`}>{apeStatus[child.status].label}{child.status !== 'PAID' ? ` · reste ${money(child.remaining)}` : ''}</span>
