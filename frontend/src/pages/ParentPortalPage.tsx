@@ -7,8 +7,8 @@ import { APPRECIATIONS, STATUS, printMemorizationSheet } from './QuranMemorizati
 import { SURAHS } from '../config/quranSurahs';
 import { useFeatures } from '../auth/FeaturesContext';
 import { MEALS, MOODS, NAPS } from './PreschoolPage';
-import { printInvoice, printSchoolDocument, escapeHtml } from '../utils/schoolDocuments';
-import { downloadParentReceipt, printParentReceipt } from '../utils/parentReceipt';
+import { printSchoolDocument, escapeHtml } from '../utils/schoolDocuments';
+import { downloadParentReceipt } from '../utils/parentReceipt';
 import { money } from '../config/school';
 import { useAuth } from '../auth/AuthContext';
 
@@ -140,8 +140,8 @@ export function ParentPortalPage() {
         {tab === 'invoices' && <ul className="divide-y divide-stone-100">{invoices.map((invoice: any) => <li key={invoice.id} className="space-y-2 py-3">
           <div className="flex flex-wrap items-start justify-between gap-2"><div><p className="font-semibold text-stone-900">{invoice.title}</p><p className="text-xs text-stone-500">Montant {money(invoice.amount)} · payé {money(invoice.paidAmount)}</p></div>
             <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${invoice.balance > 0 ? 'bg-amber-50 text-amber-800' : 'bg-emerald-50 text-emerald-700'}`}>{invoice.balance > 0 ? `Reste ${money(invoice.balance)}` : 'Payée'}</span></div>
-          <div className="flex flex-wrap gap-2"><button className={button} onClick={() => printInvoice({ ...invoice, student })}>Imprimer la facture</button>
-            {invoice.payments?.filter((payment: any) => !payment.cancelledAt).map((payment: any) => <span key={payment.id} className="contents"><button className={button} onClick={() => void printParentReceipt({ payment, invoice: { ...invoice, student } })}>Imprimer le reçu {payment.paymentNumber}</button><button className={button} onClick={() => void downloadParentReceipt({ payment, invoice: { ...invoice, student } })}>Télécharger le reçu (PDF)</button></span>)}</div>
+          <div className="flex flex-wrap gap-2">
+            {invoice.payments?.filter((payment: any) => !payment.cancelledAt).map((payment: any) => <button key={payment.id} className={button} onClick={() => void downloadParentReceipt({ payment, invoice: { ...invoice, student } })}>Télécharger le reçu {payment.paymentNumber} (PDF)</button>)}</div>
         </li>)}{!invoices.length && <p className="text-sm text-stone-500">Aucune facture.</p>}</ul>}
 
         {tab === 'attendance' && <div className="space-y-4">

@@ -1,7 +1,9 @@
 import { t } from '../i18n';
-import { downloadFinancialPdf, printFinancialDocument } from './financialPrint';
+import { printFinancialDocument } from './financialPrint';
+import { downloadParentReceipt } from './parentReceipt';
 type ReceiptRecord = {
   payment: {
+    id?: string;
     cancelledAt?: string | null;
     paymentNumber: string;
     paymentDate: string | Date;
@@ -36,8 +38,8 @@ export const printPaymentReceipt = (receipt: ReceiptRecord) => {
   printFinancialDocument(receipt.invoice, receipt.payment);
 };
 
+/** Printing gives the two paper copies; the PDF is the parent's copy with QR code, stamp and signature. */
 export const downloadPaymentReceipt = async (receipt: ReceiptRecord) => {
   if (receipt.payment.cancelledAt || receipt.invoice.cancelledAt) { window.alert(t('Cette écriture est annulée. Elle ne peut plus servir de justificatif de paiement.')); return; }
-  try { await downloadFinancialPdf(receipt.invoice, receipt.payment); }
-  catch { window.alert('Le PDF n’a pas pu être créé. Utilisez « Imprimer » puis « Enregistrer en PDF ».'); }
+  await downloadParentReceipt(receipt);
 };
