@@ -12,7 +12,7 @@ const IGNORED = new Set(['auth', 'inbox', 'changes', 'health']);
  */
 @Injectable()
 export class LiveChanges {
-  readonly boot = randomUUID().slice(0, 8);
+  boot = randomUUID().slice(0, 8);
   private readonly areas = new Map<string, number>();
   private total = 0;
 
@@ -20,6 +20,11 @@ export class LiveChanges {
     if (!area || IGNORED.has(area)) return;
     this.total += 1;
     this.areas.set(area, (this.areas.get(area) || 0) + 1);
+  }
+
+  /** Every open screen reloads everything (the whole database changed, e.g. a backup was restored). */
+  restart() {
+    this.boot = randomUUID().slice(0, 8);
   }
 
   snapshot() {

@@ -122,6 +122,29 @@ export const externalImportApi = {
   run: (kind: string, body: ImportBody) => api.post(`/external-import/${kind}/run`, body, { timeout: 900000 }).then(r => r.data as ImportRun),
 };
 
+export type BackupCounts = { students: number; parents: number; invoices: number; payments: number; users: number; grades: number; lastActivity: string | null };
+export type BackupCheck = { id: string; label: string; date: string | null; createdAt: number; backup: BackupCounts; current: BackupCounts };
+export type BackupList = {
+  backups: Array<{ id: string; source: 'server' | 'point'; label: string; date: string; size: number }>;
+  serverAvailable: boolean;
+  previous: Array<{ name: string; date: string | null; reason: string; by: string; source: string }>;
+  pending: BackupCheck | null;
+  busy: string | null;
+};
+type Confirmation = { confirmation: string; password: string; totp?: string };
+
+/** Backups of the school data: copy, download, check, restore, undo (administrator only). */
+export const backupsApi = {
+  list: () => api.get('/backups').then(r => r.data as BackupList),
+  createPoint: () => api.post('/backups/points', undefined, { timeout: 900000 }).then(r => r.data as { id: string }),
+  download: (id: string) => api.get('/backups/download', { params: { id }, responseType: 'blob', timeout: 900000 }).then(r => r.data as Blob),
+  prepare: (id: string) => api.post('/backups/prepare', { id }, { timeout: 900000 }).then(r => r.data as BackupCheck),
+  prepareUpload: (file: File) => { const form = new FormData(); form.append('file', file); return api.post('/backups/prepare-upload', form, { timeout: 900000 }).then(r => r.data as BackupCheck); },
+  cancel: () => api.post('/backups/cancel').then(r => r.data),
+  restore: (id: string, body: Confirmation) => api.post('/backups/restore', { id, ...body }, { timeout: 900000 }).then(r => r.data as { restored: boolean }),
+  undo: (body: Confirmation) => api.post('/backups/undo', body, { timeout: 900000 }).then(r => r.data as { undone: boolean }),
+};
+
 export const dataTransferApi = {
   exportModels: () => api.get<Array<{name:string;label:string;importable:boolean}>>('/data-transfer/export-models').then(r=>r.data),
   models: () => api.get<string[]>('/data-transfer/models').then((r) => r.data),

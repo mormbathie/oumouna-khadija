@@ -300,3 +300,21 @@ sudo systemctl start assakina-offsite-backup.service
 sudo python3 /opt/oumou-salamat/deploy/test-restore.py
 sudo journalctl -u assakina-monitor.service --no-pager -n 20
 ```
+
+## Restaurer une sauvegarde depuis le site
+
+Menu **Administration → Sauvegardes** (administrateur seulement). Les sauvegardes
+de la nuit (`/var/backups/oumouna-khadija/daily`, montées en lecture seule dans
+l’API) et les copies faites depuis le site (volume `restore_points`) y sont listées ;
+un fichier `.sql.gz` peut aussi être envoyé.
+
+1. **Vérifier** : la sauvegarde est chargée dans une base à part par un rôle sans
+   droits (les commandes psql et les créations de rôles ou de bases sont refusées),
+   mise au schéma de la version en service, puis comparée aux données actuelles.
+   Rien ne change pour les utilisateurs.
+2. **Restaurer** : il faut taper RESTAURER et son mot de passe. Une copie des données
+   actuelles est faite, puis les deux bases échangent leur nom. L’ancienne base est
+   conservée (fermée aux connexions) ; « Revenir aux données d’avant » annule en une
+   étape. Les deux dernières anciennes bases sont gardées.
+
+Les comptes Keycloak et les documents joints ne sont pas touchés par une restauration.

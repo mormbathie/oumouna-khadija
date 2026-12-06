@@ -26,8 +26,11 @@ services:
 
     volumes:
       - ./deploy/smtp.private.json:/run/secrets/school-smtp.json:ro
+      # The server's nightly backups, offered for restore from the site (read only).
+      - /var/backups/oumouna-khadija/daily:/backups/daily:ro
     environment:
       SCHOOL_SMTP_CONFIG_FILE: /run/secrets/school-smtp.json
+      BACKUPS_SERVER_DIR: /backups/daily
       OTEL_EXPORTER_OTLP_ENDPOINT: http://assakina-telemetry:4318
       OTEL_TRACES_SAMPLER: parentbased_traceidratio
       OTEL_TRACES_SAMPLER_ARG: "0.25"

@@ -12,8 +12,14 @@
 {$APP_HOST} {
     encode zstd gzip
 
-    request_body {
+    # A backup file sent for restore may be larger than a document (Cloudflare accepts up to 100 MB).
+    @backupUpload path /api/backups/prepare-upload
+    @otherBody not path /api/backups/prepare-upload
+    request_body @otherBody {
         max_size 12MB
+    }
+    request_body @backupUpload {
+        max_size 100MB
     }
 
     @api path /api /api/*

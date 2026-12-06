@@ -75,6 +75,7 @@ export const Layout: React.FC = () => {
     { to: '/fee-settings', label: 'Grille tarifaire', icon: navigationVisuals['/fee-settings'].icon, roles: ['ADMIN'] },
     { to: '/staff-attendance', feature: 'staffAttendance', label: t("Teacher Attendance"), icon: navigationVisuals['/staff-attendance'].icon, roles: ['ADMIN', 'DIRECTEUR', 'CONTROLEUR_PRESENCE'] },
     { to: '/data-transfer', feature: 'dataTransfer', label: t("Import / Export"), icon: navigationVisuals['/data-transfer'].icon, roles: ['ADMIN'] },
+    { to: '/backups', label: 'Sauvegardes', icon: navigationVisuals['/backups'].icon, roles: ['ADMIN'] },
     { to: '/school-information', label: t('School information and fees'), icon: navigationVisuals['/school-information'].icon, roles: roleNames },
     { to: '/profile', label: t("My Profile"), icon: navigationVisuals['/profile'].icon, roles: roleNames },
   ].filter((item) => hasRole(item.roles) && (!(item as { feature?: string }).feature || isEnabled((item as { feature?: string }).feature!)));

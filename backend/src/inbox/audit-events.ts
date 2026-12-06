@@ -53,7 +53,7 @@ const ADMIN_CATEGORY: Record<string, InboxCategory> = {
   LEGACY_TUITION_MONTH_CONFIRMED: 'finances', TUITION_OPTIONS_ADJUSTED: 'finances', CASHBOOK_CATEGORY_CREATED: 'finances', CASHBOOK_CATEGORY_UPDATED: 'finances',
 };
 // Payments recorded together are announced from the payments themselves (one notification per collection).
-const ANNOUNCED_ELSEWHERE = new Set(['PAYMENT_BATCH_SETTLED', 'FAMILY_PAYMENT_SETTLED', 'TUITION_YEAR_PAID']);
+const ANNOUNCED_ELSEWHERE = new Set(['PAYMENT_BATCH_SETTLED', 'FAMILY_PAYMENT_SETTLED', 'TUITION_YEAR_PAID', 'DATABASE_RESTORED', 'DATABASE_RESTORE_UNDONE']);
 
 /** Turns a recorded business action into the notification of the accounts it concerns. */
 export async function auditEvent(db: Db, audit: Audit): Promise<InboxEvent | null> {

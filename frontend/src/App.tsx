@@ -32,6 +32,7 @@ import { PasswordPage } from './pages/PasswordPage';
 import { ProfilePage } from './pages/ProfilePage';
 import { StaffAttendancePage } from './pages/StaffAttendancePage';
 import { DataTransferPage } from './pages/DataTransferPage';
+import { BackupsPage } from './pages/BackupsPage';
 import { FeeSettingsPage } from './pages/FeeSettingsPage';
 import { QuranCirclesPage } from './pages/QuranCirclesPage';
 import { QuranMemorizationPage } from './pages/QuranMemorizationPage';
@@ -114,6 +115,7 @@ export const App: React.FC = () => (
           <Route path="profile" element={<ProfilePage />} />
           <Route path="staff-attendance" element={<RequireFeature feature="staffAttendance"><RequireRoles roles={['ADMIN', 'DIRECTEUR', 'CONTROLEUR_PRESENCE']}><StaffAttendancePage /></RequireRoles></RequireFeature>} />
           <Route path="data-transfer" element={<RequireFeature feature="dataTransfer"><RequireRoles roles={['ADMIN']}><DataTransferPage /></RequireRoles></RequireFeature>} />
+          <Route path="backups" element={<RequireRoles roles={['ADMIN']}><BackupsPage /></RequireRoles>} />
         </Route>
         <Route path="*" element={<HomeByRole />} />
       </Routes>

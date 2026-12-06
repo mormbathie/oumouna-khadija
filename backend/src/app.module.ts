@@ -25,6 +25,7 @@ import { IslamicModule } from './islamic/islamic.module';
 import { InboxModule } from './inbox/inbox.module';
 import { RequestsModule } from './requests/requests.module';
 import { ExternalImportModule } from './external-import/external-import.module';
+import { BackupsModule } from './backups/backups.module';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 
@@ -59,6 +60,7 @@ import { AppService } from './app.service';
     InboxModule,
     RequestsModule,
     ExternalImportModule,
+    BackupsModule,
   ],
   controllers: [AppController],
   providers: [AppService],

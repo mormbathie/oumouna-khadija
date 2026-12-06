@@ -16,6 +16,8 @@ volumes:
     name: ${POSTGRES_VOLUME_NAME:-oumounakhadija2027_postgres_data}
   keycloak_postgres_data:
   school_documents:
+  # Copies of the data made from the site (before each restore, or on request).
+  restore_points:
 
 # ─────────────────────────────────────────────────────────────
 #  SERVICES
@@ -117,8 +119,10 @@ services:
       - oumou_net
     volumes:
       - school_documents:/app/uploads
+      - restore_points:/app/restore-points
     environment:
       DOCUMENTS_STORAGE_PATH: /app/uploads
+      RESTORE_POINTS_DIR: /app/restore-points
       NODE_ENV: production
       PORT: 3001
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5174,http://127.0.0.1:5174,http://localhost:3000,http://localhost}
