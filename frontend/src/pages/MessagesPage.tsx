@@ -238,7 +238,7 @@ export function ChatPanel({ widget = false, onClose }: { widget?: boolean; onClo
 
   const thread = <section aria-label={active ? `Conversation : ${active.title}` : 'Conversation'} data-back-layer={activeId && narrow ? (widget ? 'chat-widget-thread' : 'chat-thread') : undefined} className={`min-h-0 min-w-0 flex-col bg-[#fbf8f1] ${activeId || !narrow ? 'flex' : 'hidden'}`}>
     {!activeId ? <div className="m-auto max-w-sm p-8 text-center text-sm text-stone-500"><MessagesSquare className="mx-auto mb-3 h-10 w-10 text-amber-600/60" />Choisissez une conversation, ou commencez-en une : un message à une personne, un groupe, ou le support pour une question sur l’application.</div> : <>
-      <header className="flex items-center gap-3 border-b border-stone-200 bg-white px-3 py-2.5">
+      <header className={`flex items-center border-b border-stone-200 bg-white py-2.5 ${widget ? 'gap-1.5 px-2' : 'gap-3 px-3'}`}>
         {narrow && <button type="button" onClick={() => open('')} aria-label="Retour" className="rounded-lg p-2 text-stone-600 hover:bg-stone-100"><ArrowLeft className="h-5 w-5" /></button>}
         {active && <Avatar conversation={active} myId={myId} />}
         <div className="min-w-0 flex-1">
@@ -250,6 +250,7 @@ export function ChatPanel({ widget = false, onClose }: { widget?: boolean; onClo
           {active.canManage && <button type="button" onClick={() => { setPanel(panel === 'add' ? '' : 'add'); setPicked([]); needContacts(); }} aria-label="Ajouter des personnes" title="Ajouter des personnes" className="rounded-lg p-2 text-stone-600 hover:bg-stone-100"><UserPlus className="h-5 w-5" /></button>}
           <button type="button" onClick={leave} aria-label="Quitter le groupe" title="Quitter le groupe" className="rounded-lg p-2 text-stone-600 hover:bg-rose-50 hover:text-rose-700"><LogOut className="h-5 w-5" /></button>
         </>}
+        {widget && <button type="button" onClick={onClose} aria-label="Fermer la messagerie" title="Fermer" className="rounded-lg p-2 text-stone-600 hover:bg-stone-100"><X className="h-5 w-5" /></button>}
       </header>
       {panel === 'members' && active && <div className="border-b border-stone-200 bg-white p-3"><div className="mb-2 flex items-center justify-between"><p className="text-sm font-semibold">Membres</p><button type="button" onClick={() => setPanel('')} aria-label="Fermer la liste des membres" className="rounded p-1 text-stone-500 hover:bg-stone-100"><X className="h-4 w-4" /></button></div>
         <ul className="flex max-h-40 flex-wrap gap-1.5 overflow-y-auto">{active.members.map(member => <li key={member.userId} className="flex items-center gap-1.5 rounded-full bg-stone-100 py-0.5 pl-0.5 pr-2.5 text-xs text-stone-700"><PersonPhoto userId={member.userId} photo={member.photo} name={member.name} className="h-6 w-6 text-[9px]" />{member.name}</li>)}</ul></div>}
