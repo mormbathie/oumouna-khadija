@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Check, Clock3, Inbox, Plus, Send, Undo2, X } from 'lucide-react';
-import { requestsApi, type StaffRequest } from '../services/api';
+import { Check, Clock3, Inbox, Plus, Send, Undo2, UserRound, X } from 'lucide-react';
+import { requestsApi, type Contact, type StaffRequest } from '../services/api';
 import { useLiveReload } from '../live/LiveContext';
 
 const STATUS: Record<StaffRequest['status'], { label: string; tone: string }> = {
@@ -14,7 +14,7 @@ const money = (value: number) => `${value.toLocaleString('fr-FR')} F`;
 const errorText = (error: any, fallback: string) => error?.response?.data?.message || fallback;
 const date = (value: string) => new Date(value).toLocaleString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
-/** Requests to the direction: the staff asks, the director (or the administrator) accepts or refuses. */
+/** Requests: anyone asks the direction or one person (accountant, oustaz, parent…), who accepts or refuses. Teachers and oustaz do not see the parents. */
 export function RequestsPage() {
   const [items, setItems] = useState<StaffRequest[]>([]);
   const [kinds, setKinds] = useState<Record<string, string>>({});
@@ -25,7 +25,8 @@ export function RequestsPage() {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [formOpen, setFormOpen] = useState(false);
-  const [form, setForm] = useState({ kind: 'OTHER', subject: '', amount: '', message: '' });
+  const [form, setForm] = useState({ kind: 'OTHER', subject: '', amount: '', message: '', recipientId: '' });
+  const [contacts, setContacts] = useState<Contact[] | null>(null);
   const [sending, setSending] = useState(false);
   const [notes, setNotes] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState('');
@@ -42,14 +43,18 @@ export function RequestsPage() {
   };
   useEffect(() => { void load(); }, [filter]); // eslint-disable-line react-hooks/exhaustive-deps
   useLiveReload(() => load(true), ['requests']);
+  useEffect(() => { if (formOpen && !contacts) requestsApi.recipients().then(data => setContacts(data.accounts)).catch(() => setContacts([])); }, [formOpen, contacts]);
+  // Accounts grouped by role, for the recipient list.
+  const contactGroups = (contacts || []).reduce<Record<string, Contact[]>>((groups, contact) => { const key = contact.label || 'Autres'; (groups[key] ||= []).push(contact); return groups; }, {});
+  const recipientName = contacts?.find(contact => contact.id === form.recipientId)?.name;
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
     setSending(true); setError(''); setNotice('');
     try {
-      const created = await requestsApi.create(form);
-      setForm({ kind: 'OTHER', subject: '', amount: '', message: '' }); setFormOpen(false);
-      setNotice(`Demande ${created.number} envoyée à la direction. Vous serez notifié(e) de la réponse.`);
+      const created = await requestsApi.create({ ...form, recipientId: form.recipientId || undefined });
+      setForm({ kind: 'OTHER', subject: '', amount: '', message: '', recipientId: '' }); setFormOpen(false);
+      setNotice(`Demande ${created.number} envoyée à ${created.recipientName || 'la direction'}. Vous serez notifié(e) de la réponse.`);
       if (filter !== 'PENDING' && filter !== '') setFilter('PENDING'); else await load(true);
     } catch (e) { setError(errorText(e, 'Envoi impossible.')); }
     finally { setSending(false); }
@@ -65,21 +70,26 @@ export function RequestsPage() {
   return <div className="mx-auto max-w-4xl space-y-5">
     <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
       <div>
-        <h2 className="flex items-center gap-2 text-2xl font-black text-stone-900"><Inbox className="h-7 w-7 text-amber-700" />Demandes à la direction</h2>
-        <p className="mt-1 text-sm text-stone-600">{canDecide ? 'Acceptez ou refusez les demandes du personnel. L’auteur est prévenu de votre réponse.' : 'Demandez une réduction, une annulation, une dépense ou une permission. Vous êtes prévenu(e) de la réponse.'}</p>
+        <h2 className="flex items-center gap-2 text-2xl font-black text-stone-900"><Inbox className="h-7 w-7 text-amber-700" />Demandes</h2>
+        <p className="mt-1 text-sm text-stone-600">{canDecide ? 'Adressez une demande à la direction ou à une personne, et répondez à celles qui vous sont adressées. L’auteur est prévenu de la réponse.' : 'Adressez une demande à la direction ou à une personne (comptabilité, oustaz…). Vous êtes prévenu(e) de la réponse.'}</p>
       </div>
       {!formOpen && <button type="button" onClick={() => setFormOpen(true)} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-amber-700 px-4 font-semibold text-white hover:bg-amber-800"><Plus className="h-5 w-5" />Nouvelle demande</button>}
     </div>
 
     {formOpen && <form onSubmit={submit} className="space-y-3 rounded-2xl border border-amber-200 bg-white p-5 shadow-sm">
       <div className="flex items-center justify-between"><h3 className="font-bold text-stone-900">Nouvelle demande</h3><button type="button" onClick={() => setFormOpen(false)} aria-label="Fermer le formulaire" className="rounded-lg p-2 text-stone-500 hover:bg-stone-100"><X className="h-5 w-5" /></button></div>
+      <label className="block text-sm font-medium">Destinataire<select value={form.recipientId} onChange={e => setForm({ ...form, recipientId: e.target.value })} className="mt-1 w-full rounded-lg border border-stone-300 bg-white p-3">
+        <option value="">La direction (directeur ou administrateur)</option>
+        {contacts === null && <option disabled>Chargement des personnes…</option>}
+        {Object.entries(contactGroups).map(([label, people]) => <optgroup key={label} label={label.charAt(0).toUpperCase() + label.slice(1)}>{people.map(contact => <option key={contact.id} value={contact.id}>{contact.name}</option>)}</optgroup>)}
+      </select></label>
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="text-sm font-medium">Type<select value={form.kind} onChange={e => setForm({ ...form, kind: e.target.value })} className="mt-1 w-full rounded-lg border border-stone-300 bg-white p-3">{Object.entries(kinds).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
         {showAmount && <label className="text-sm font-medium">Montant (facultatif)<input inputMode="numeric" value={form.amount} onChange={e => setForm({ ...form, amount: e.target.value.replace(/[^\d\s]/g, '') })} placeholder="Ex. 10 000" className="mt-1 w-full rounded-lg border border-stone-300 p-3" /></label>}
       </div>
       <label className="block text-sm font-medium">Objet<input required minLength={3} maxLength={120} value={form.subject} onChange={e => setForm({ ...form, subject: e.target.value })} placeholder="Ex. Remise pour la famille Diop" className="mt-1 w-full rounded-lg border border-stone-300 p-3" /></label>
       <label className="block text-sm font-medium">Détails (facultatif)<textarea maxLength={2000} rows={3} value={form.message} onChange={e => setForm({ ...form, message: e.target.value })} placeholder="Élève, facture, raison…" className="mt-1 w-full rounded-lg border border-stone-300 p-3" /></label>
-      <button disabled={sending} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-amber-700 px-5 font-semibold text-white disabled:opacity-50"><Send className="h-4 w-4" />{sending ? 'Envoi…' : 'Envoyer à la direction'}</button>
+      <button disabled={sending} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-amber-700 px-5 font-semibold text-white disabled:opacity-50"><Send className="h-4 w-4" />{sending ? 'Envoi…' : `Envoyer à ${recipientName || 'la direction'}`}</button>
     </form>}
 
     {error && <p role="alert" className="rounded-xl bg-rose-50 p-3 text-sm text-rose-700">{error}</p>}
@@ -103,6 +113,7 @@ export function RequestsPage() {
               <p className="text-xs font-semibold uppercase tracking-wide text-stone-500">{kinds[item.kind] || item.kind} · {item.number}</p>
               <h3 className="mt-1 text-base font-bold text-stone-900">{item.subject}</h3>
               <p className="mt-0.5 flex items-center gap-1 text-xs text-stone-500"><Clock3 className="h-3.5 w-3.5" />{item.authorName} · {date(item.createdAt)}</p>
+              <p className="mt-0.5 flex items-center gap-1 text-xs text-stone-600"><UserRound className="h-3.5 w-3.5" />À : {item.toMe ? <strong className="text-amber-800">vous</strong> : item.recipientName || 'la direction'}</p>
             </div>
             <div className="flex items-center gap-2">
               {item.amount != null && <span className="rounded-lg bg-stone-100 px-2.5 py-1 text-sm font-bold text-stone-800">{money(item.amount)}</span>}

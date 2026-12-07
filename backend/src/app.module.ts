@@ -24,6 +24,7 @@ import { PreschoolModule } from './preschool/preschool.module';
 import { IslamicModule } from './islamic/islamic.module';
 import { InboxModule } from './inbox/inbox.module';
 import { RequestsModule } from './requests/requests.module';
+import { ChatModule } from './chat/chat.module';
 import { ExternalImportModule } from './external-import/external-import.module';
 import { BackupsModule } from './backups/backups.module';
 import { ReceiptsModule } from './receipts/receipts.module';
@@ -60,6 +61,7 @@ import { AppService } from './app.service';
     IslamicModule,
     InboxModule,
     RequestsModule,
+    ChatModule,
     ExternalImportModule,
     BackupsModule,
     ReceiptsModule,

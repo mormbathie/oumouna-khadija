@@ -8,6 +8,6 @@ import { PushService } from './push.service';
 @Module({
   controllers: [InboxController],
   providers: [InboxService, PushService, LiveChanges, { provide: APP_INTERCEPTOR, useClass: LiveChangesInterceptor }],
-  exports: [LiveChanges],
+  exports: [LiveChanges, PushService],
 })
 export class InboxModule {}

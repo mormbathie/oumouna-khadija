@@ -92,6 +92,7 @@ jobs:
           node test/ape.cjs
           node test/inbox.cjs
           node test/requests.cjs
+          node test/chat.cjs
           node test/push.cjs
           node test/external-import.cjs
           node test/backups.cjs

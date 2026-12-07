@@ -13,8 +13,16 @@ import { LanguageSelector } from './LanguageSelector';
 import { roleLabel } from '../i18n';
 import { AdhanScheduler } from './islamic/IslamicWidgets';
 import { NotificationBell } from './NotificationBell';
-import { LiveProvider } from '../live/LiveContext';
+import { ChatWidget } from './ChatWidget';
+import { LiveProvider, useLive } from '../live/LiveContext';
 import { installBackButton, registerBackCloser } from '../live/backButton';
+
+/** Number of conversations with unread messages, next to "Messagerie". */
+function MessagesBadge({ to, className = '' }: { to: string; className?: string }) {
+  const { messages } = useLive();
+  if (to !== '/messages' || !messages) return null;
+  return <span aria-label={`${messages} conversation(s) non lue(s)`} className={`flex h-5 min-w-5 items-center justify-center rounded-full bg-rose-600 px-1 text-[10px] font-bold text-white ${className}`}>{messages > 99 ? '99+' : messages}</span>;
+}
 
 const roleNames = ['ADMIN', 'DIRECTEUR', 'COMPTABLE', 'ENSEIGNANT', 'PARENT', 'CONTROLEUR_PRESENCE', 'SURVEILLANT_INTERNAT', 'OUSTAZ', 'ASSOCIATION_PARENTS'];
 
@@ -44,7 +52,8 @@ export const Layout: React.FC = () => {
   const visibleRole = heldRoles.length ? heldRoles.map((role) => roleLabel(role)).join(' · ') : roleLabel('User');
   const navItems = [
     { to: '/', label: t("Dashboard"), icon: navigationVisuals['/'].icon, roles: ['ADMIN', 'DIRECTEUR', 'COMPTABLE'] },
-    { to: '/requests', label: 'Demandes à la direction', icon: navigationVisuals['/requests'].icon, roles: ['ADMIN', 'DIRECTEUR', 'COMPTABLE', 'ENSEIGNANT', 'CONTROLEUR_PRESENCE', 'SURVEILLANT_INTERNAT', 'OUSTAZ', 'ASSOCIATION_PARENTS'] },
+    { to: '/messages', label: 'Messagerie', icon: navigationVisuals['/messages'].icon, roles: ['ADMIN', 'DIRECTEUR', 'COMPTABLE', 'ENSEIGNANT', 'CONTROLEUR_PRESENCE', 'SURVEILLANT_INTERNAT', 'OUSTAZ', 'ASSOCIATION_PARENTS', 'PARENT'] },
+    { to: '/requests', label: 'Demandes', icon: navigationVisuals['/requests'].icon, roles: ['ADMIN', 'DIRECTEUR', 'COMPTABLE', 'ENSEIGNANT', 'CONTROLEUR_PRESENCE', 'SURVEILLANT_INTERNAT', 'OUSTAZ', 'ASSOCIATION_PARENTS', 'PARENT'] },
     { to: '/students', label: t("Enrollment & Students"), icon: navigationVisuals['/students'].icon, roles: ['ADMIN', 'DIRECTEUR', 'COMPTABLE', 'ENSEIGNANT', 'PARENT'] },
     { to: '/class-lists', feature: 'classLists', label: 'Listes nominatives', icon: navigationVisuals['/class-lists'].icon, roles: ['ADMIN', 'DIRECTEUR', 'COMPTABLE', 'ENSEIGNANT'] },
     { to: '/quran-memorization', feature: 'quranMemorization', label: 'Mémorisation du Coran', icon: navigationVisuals['/quran-memorization'].icon, roles: ['ADMIN', 'DIRECTEUR', 'ENSEIGNANT', 'OUSTAZ'] },
@@ -82,15 +91,15 @@ export const Layout: React.FC = () => {
 
   const groups = navigationCategories.map(category => ({ ...category, items: category.routes.map(route => navItems.find(item => item.to === route)).filter((item): item is typeof navItems[number] => Boolean(item)) })).filter(category => category.items.length);
 
-  const mobileShortNames: Record<string, string> = { '/': 'Accueil', '/parent-portal': 'Mes enfants', '/students': 'Élèves', '/finances': 'Paiements', '/attendance/scan': 'Scanner', '/attendance': 'Présences', '/grades': 'Notes', '/profile': 'Profil', '/teacher-badge': 'Pointage', '/quran': 'Coran', '/staff-attendance': 'Pointage', '/quran-memorization': 'Hifz', '/quran-circles': 'Halkhas', '/boarding': 'Internat', '/ape': 'APE', '/requests': 'Demandes' };
+  const mobileShortNames: Record<string, string> = { '/': 'Accueil', '/parent-portal': 'Mes enfants', '/students': 'Élèves', '/finances': 'Paiements', '/attendance/scan': 'Scanner', '/attendance': 'Présences', '/grades': 'Notes', '/profile': 'Profil', '/teacher-badge': 'Pointage', '/quran': 'Coran', '/staff-attendance': 'Pointage', '/quran-memorization': 'Hifz', '/quran-circles': 'Halkhas', '/boarding': 'Internat', '/ape': 'APE', '/requests': 'Demandes', '/messages': 'Messages' };
   // Phone tab bar: the Quran and clocking in come first, right after each role's main page.
-  const mobilePriority = activeRole === 'PARENT' ? ['/parent-portal', '/quran', '/students', '/profile']
+  const mobilePriority = activeRole === 'PARENT' ? ['/parent-portal', '/messages', '/quran', '/students', '/profile']
     : activeRole === 'ENSEIGNANT' ? ['/teacher-badge', '/quran', '/students', '/grades']
     : activeRole === 'CONTROLEUR_PRESENCE' ? ['/attendance/scan', '/staff-attendance', '/quran', '/attendance']
     : activeRole === 'SURVEILLANT_INTERNAT' ? ['/boarding', '/quran', '/profile']
     : activeRole === 'OUSTAZ' ? ['/quran-memorization', '/quran', '/quran-circles', '/profile']
     : activeRole === 'ASSOCIATION_PARENTS' ? ['/ape', '/quran', '/profile']
-    : ['/', '/requests', '/quran', '/staff-attendance', '/students', '/finances', '/attendance/scan', '/profile'];
+    : ['/', '/messages', '/requests', '/quran', '/staff-attendance', '/students', '/finances', '/attendance/scan', '/profile'];
   const mobileTabs = mobilePriority
     .map(to => navItems.find(item => item.to === to)).filter((item): item is typeof navItems[number] => Boolean(item)).slice(0, 4);
   const currentPage = navItems.find(item => item.to === pathname);
@@ -125,7 +134,7 @@ export const Layout: React.FC = () => {
           {groups.map((group, index) => <section key={group.id} aria-labelledby={`desktop-category-${group.id}`} className={index ? 'mt-2 border-t border-white/5 pt-2' : ''}>
             <h2 id={`desktop-category-${group.id}`} className={sidebarCollapsed ? 'sr-only' : 'mb-1 px-3 text-[10px] font-bold uppercase tracking-[.14em] text-stone-400/80'}>{t(group.label)}</h2>
             <div className="space-y-0.5">{group.items.map(item => { const Icon = item.icon; const visual = navigationVisuals[item.to as keyof typeof navigationVisuals]; return <NavLink key={item.to} to={item.to} end={item.to === '/'} title={sidebarCollapsed ? item.label : undefined} aria-label={item.label} className={({isActive})=>`group relative flex min-h-10 items-center gap-3 rounded-xl text-[13px] font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-300 ${sidebarCollapsed ? 'justify-center px-1' : 'px-2.5'} ${isActive ? 'bg-[#b3973f] text-white shadow-md shadow-black/20' : 'text-stone-300 hover:bg-white/[.07] hover:text-white'}`}>
-              {({isActive})=><><span aria-hidden="true" className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border ${isActive ? 'border-white/20 bg-white/15 text-white' : visual.color}`}><Icon className="h-[18px] w-[18px]" strokeWidth={1.8} /></span><span className={sidebarCollapsed ? 'sr-only' : 'min-w-0 flex-1 leading-snug'}>{item.label}</span>{!sidebarCollapsed && isActive && <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-white/80" />}</>}
+              {({isActive})=><><span aria-hidden="true" className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border ${isActive ? 'border-white/20 bg-white/15 text-white' : visual.color}`}><Icon className="h-[18px] w-[18px]" strokeWidth={1.8} /></span><span className={sidebarCollapsed ? 'sr-only' : 'min-w-0 flex-1 leading-snug'}>{item.label}</span><MessagesBadge to={item.to} className={sidebarCollapsed ? 'absolute right-0 top-0' : ''} />{!sidebarCollapsed && isActive && <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-white/80" />}</>}
             </NavLink>; })}</div>
           </section>)}
         </nav>
@@ -156,15 +165,15 @@ export const Layout: React.FC = () => {
           <div className="flex min-w-0 items-center gap-2.5"><img src={school.logo} alt="" className="h-10 w-10 shrink-0 rounded-xl border border-amber-100 object-contain" /><div className="min-w-0"><p className="truncate text-sm font-bold text-slate-900">{school.shortName}</p><p className="truncate text-xs text-slate-500">{mobileMenuOpen ? t('Tous les modules') : currentPage?.label || school.shortName}</p></div></div>
           <div className="flex shrink-0 items-center gap-2"><NotificationBell tone="plain" /><LanguageSelector /><button onClick={() => navigate('/profile')} aria-label={t('My Profile')} className="flex h-11 w-11 items-center justify-center rounded-full bg-amber-100 font-bold uppercase text-amber-800"><ProfileAvatar fallback={user?.firstName?.[0] || user?.username?.[0] || 'U'} /></button></div>
         </header>
-        <main ref={content} className="mobile-content oumouna-canvas min-h-0 min-w-0 flex-1 overflow-y-auto p-4 sm:p-7"><div key={pathname} className="page-enter"><Outlet /></div></main><AdhanScheduler enabled={isEnabled('islamicLife')} />
+        <main ref={content} className="mobile-content oumouna-canvas min-h-0 min-w-0 flex-1 overflow-y-auto p-4 sm:p-7"><div key={pathname} className="page-enter"><Outlet /></div></main><AdhanScheduler enabled={isEnabled('islamicLife')} /><ChatWidget />
         <CommandPalette items={paletteItems} open={paletteOpen} onClose={() => setPaletteOpen(false)} />
         {mobileMenuOpen && <section data-back-layer="mobile-menu" aria-label={t('Tous les modules')} className="mobile-modules absolute inset-x-0 z-40 overflow-y-auto bg-slate-50 p-4 lg:hidden">
           <div className="mb-5 flex items-center justify-between"><div><h2 className="text-xl font-bold text-slate-900">{t('Tous les modules')}</h2><p className="text-sm text-slate-500">{visibleRole} · {yearName}</p></div><button onClick={() => setMobileMenuOpen(false)} aria-label={t('Close menu')} className="rounded-xl border bg-white p-3"><X className="h-5 w-5" /></button></div>
-          <nav aria-label={t('Tous les modules')} className="space-y-6">{groups.map(group=><section key={group.id} aria-labelledby={`mobile-category-${group.id}`}><h3 id={`mobile-category-${group.id}`} className="mb-3 text-xs font-bold uppercase tracking-wider text-slate-500">{t(group.label)}</h3><div className="grid grid-cols-2 gap-3">{group.items.map(item=>{const Icon=item.icon; const visual=navigationVisuals[item.to as keyof typeof navigationVisuals]; return <NavLink key={item.to} to={item.to} end={item.to==='/'} onClick={()=>setMobileMenuOpen(false)} className={({isActive})=>`flex min-h-28 flex-col items-start justify-center gap-3 rounded-2xl border p-4 text-sm font-semibold ${isActive?'border-amber-600 bg-amber-50 text-amber-900':'border-slate-200 bg-white text-slate-700'}`}><span className={`flex h-11 w-11 items-center justify-center rounded-xl border ${visual.light}`}><Icon className="h-6 w-6" strokeWidth={1.8}/></span><span>{item.label}</span></NavLink>;})}</div></section>)}</nav>
+          <nav aria-label={t('Tous les modules')} className="space-y-6">{groups.map(group=><section key={group.id} aria-labelledby={`mobile-category-${group.id}`}><h3 id={`mobile-category-${group.id}`} className="mb-3 text-xs font-bold uppercase tracking-wider text-slate-500">{t(group.label)}</h3><div className="grid grid-cols-2 gap-3">{group.items.map(item=>{const Icon=item.icon; const visual=navigationVisuals[item.to as keyof typeof navigationVisuals]; return <NavLink key={item.to} to={item.to} end={item.to==='/'} onClick={()=>setMobileMenuOpen(false)} className={({isActive})=>`flex min-h-28 flex-col items-start justify-center gap-3 rounded-2xl border p-4 text-sm font-semibold ${isActive?'border-amber-600 bg-amber-50 text-amber-900':'border-slate-200 bg-white text-slate-700'}`}><span className={`flex h-11 w-11 items-center justify-center rounded-xl border ${visual.light}`}><Icon className="h-6 w-6" strokeWidth={1.8}/></span><span className="flex items-center gap-2">{item.label}<MessagesBadge to={item.to} /></span></NavLink>;})}</div></section>)}</nav>
           <button onClick={handleLogout} className="mt-5 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-rose-200 bg-white text-sm font-semibold text-rose-700"><LogOut className="h-5 w-5" />{t('Sign out')}</button>
         </section>}
         <nav aria-label={t('Navigation mobile')} className="mobile-bottom-nav z-30 flex shrink-0 border-t border-slate-200 bg-white px-1 lg:hidden">
-          {mobileTabs.map(item => { const Icon = item.icon; return <NavLink key={item.to} to={item.to} end={item.to === '/'} onClick={() => setMobileMenuOpen(false)} className={({ isActive }) => `flex min-h-16 min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-xl px-1 text-[10px] font-semibold ${isActive && !mobileMenuOpen ? 'text-amber-700' : 'text-slate-500'}`}><Icon className="h-5 w-5" /><span>{t(mobileShortNames[item.to] || item.label)}</span></NavLink>; })}
+          {mobileTabs.map(item => { const Icon = item.icon; return <NavLink key={item.to} to={item.to} end={item.to === '/'} onClick={() => setMobileMenuOpen(false)} className={({ isActive }) => `relative flex min-h-16 min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-xl px-1 text-[10px] font-semibold ${isActive && !mobileMenuOpen ? 'text-amber-700' : 'text-slate-500'}`}><MessagesBadge to={item.to} className="absolute right-2 top-1.5" /><Icon className="h-5 w-5" /><span>{t(mobileShortNames[item.to] || item.label)}</span></NavLink>; })}
           <button onClick={() => setMobileMenuOpen(value => !value)} aria-expanded={mobileMenuOpen} className={`flex min-h-16 min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-xl px-1 text-[10px] font-semibold ${mobileMenuOpen ? 'text-amber-700' : 'text-slate-500'}`}><Menu className="h-5 w-5" /><span>{t('Menu')}</span></button>
         </nav>
       </div>

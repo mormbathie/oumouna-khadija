@@ -5,9 +5,9 @@ import { inboxApi, type LiveSnapshot } from '../services/api';
 export const LIVE_REFRESH_MS = 5000;
 
 type Listener = { areas?: string[]; run: () => void };
-type LiveContextType = { unread: number; setUnread: (value: number) => void; subscribe: (listener: Listener) => () => void };
+type LiveContextType = { unread: number; setUnread: (value: number) => void; messages: number; setMessages: (value: number) => void; subscribe: (listener: Listener) => () => void };
 
-const LiveContext = createContext<LiveContextType>({ unread: 0, setUnread: () => undefined, subscribe: () => () => undefined });
+const LiveContext = createContext<LiveContextType>({ unread: 0, setUnread: () => undefined, messages: 0, setMessages: () => undefined, subscribe: () => () => undefined });
 
 /** True while the person is typing or has a window open: the screen is refreshed once they are done. */
 function busy() {
@@ -27,6 +27,7 @@ function changedAreas(previous: LiveSnapshot | null, next: LiveSnapshot): string
 
 export function LiveProvider({ children }: { children: ReactNode }) {
   const [unread, setUnread] = useState(0);
+  const [messages, setMessages] = useState(0);
   const listeners = useRef(new Set<Listener>());
   const last = useRef<LiveSnapshot | null>(null);
   const pending = useRef<Set<string> | 'all' | null>(null);
@@ -51,6 +52,7 @@ export function LiveProvider({ children }: { children: ReactNode }) {
           const changes = changedAreas(last.current, next);
           last.current = next;
           setUnread(next.unread);
+          setMessages(next.messages || 0);
           if (changes === 'all') pending.current = 'all';
           else if (changes?.length && pending.current !== 'all') pending.current = new Set([...(pending.current || []), ...changes]);
         } catch { /* offline or signed out: try again later */ }
@@ -70,7 +72,7 @@ export function LiveProvider({ children }: { children: ReactNode }) {
   }, [flush]);
 
   const subscribe = useCallback((listener: Listener) => { listeners.current.add(listener); return () => { listeners.current.delete(listener); }; }, []);
-  return <LiveContext.Provider value={{ unread, setUnread, subscribe }}>{children}</LiveContext.Provider>;
+  return <LiveContext.Provider value={{ unread, setUnread, messages, setMessages, subscribe }}>{children}</LiveContext.Provider>;
 }
 
 export const useLive = () => useContext(LiveContext);

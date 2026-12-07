@@ -75,6 +75,39 @@ const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
     await assert.rejects(requests.decide(director, own.id, { decision: 'APPROVED' }), /administrateur/);
     assert.equal((await requests.decide(admin, own.id, { decision: 'REJECTED', note: 'Budget épuisé' })).status, 'REJECTED');
 
+    // A request to one account: only that account is told, only that account answers.
+    const oustaz = await account('oustaz', ['OUSTAZ']);
+    const parent = await account('parent', ['PARENT']);
+    const parentStaff = await account('parentcaissier', ['COMPTABLE', 'PARENT']);
+    const teacherSees = (await requests.recipients(teacher)).accounts.map(row => row.id);
+    assert.ok(teacherSees.includes(cashier.userId) && teacherSees.includes(oustaz.userId) && teacherSees.includes(parentStaff.userId));
+    assert.equal(teacherSees.includes(parent.userId), false, 'a teacher does not see the parents');
+    assert.equal((await requests.recipients(oustaz)).accounts.some(row => row.id === parent.userId), false, 'an oustaz does not see the parents');
+    assert.ok((await requests.recipients(admin)).accounts.some(row => row.id === parent.userId));
+    assert.ok((await requests.recipients(cashier)).accounts.some(row => row.id === parent.userId));
+    const parentSees = (await requests.recipients(parent)).accounts.map(row => row.id);
+    assert.ok(parentSees.includes(cashier.userId) && parentSees.includes(director.userId));
+    assert.equal(parentSees.includes(teacher.userId) || parentSees.includes(oustaz.userId), false, 'a parent asks the administration only');
+    await assert.rejects(requests.create(teacher, { kind: 'OTHER', subject: `Question ${tag}`, recipientId: parent.userId }), /Destinataire introuvable/);
+    const toCashier = await requests.create(oustaz, { kind: 'EXPENSE', subject: `Achat de Corans ${tag}`, amount: 20000, recipientId: cashier.userId });
+    assert.equal(toCashier.recipientId, cashier.userId);
+    await wait(300);
+    assert.ok((await mine(cashier.userId)).some(row => row.title.includes('Achat de Corans')));
+    assert.equal((await mine(director.userId)).some(row => row.title.includes('Achat de Corans')), false, 'the direction is not told of a request to someone else');
+    assert.ok((await requests.list(cashier)).items.find(row => row.id === toCashier.id)?.canAnswer);
+    assert.equal((await requests.list(teacher)).items.some(row => row.id === toCashier.id), false);
+    assert.equal((await requests.list(director)).items.some(row => row.id === toCashier.id), false);
+    assert.ok((await requests.list(admin)).items.some(row => row.id === toCashier.id), 'the administrator sees every request');
+    await assert.rejects(requests.decide(director, toCashier.id, { decision: 'APPROVED' }), /répond à cette demande/);
+    assert.equal((await requests.decide(cashier, toCashier.id, { decision: 'APPROVED', note: 'Passez à la caisse' })).status, 'APPROVED');
+    await wait(300);
+    assert.ok((await mine(oustaz.userId)).some(row => row.title.startsWith('Demande acceptée')));
+    const toParent = await requests.create(admin, { kind: 'OTHER', subject: `Réunion ${tag}`, recipientId: parent.userId });
+    assert.ok((await requests.list(parent)).items.find(row => row.id === toParent.id)?.toMe);
+    assert.equal((await requests.decide(parent, toParent.id, { decision: 'REJECTED', note: 'Indisponible' })).status, 'REJECTED');
+    const fromParent = await requests.create(parent, { kind: 'LEAVE', subject: `Absence lundi ${tag}` });
+    assert.equal(fromParent.recipientId, null);
+
     // Sign-ins and account changes go to the administrator only, never to the direction.
     announce({ sourceKey: `login:${tag}`, category: 'securite', audience: 'admin', actorId: cashier.userId, title: `Connexion : caissier ${tag}`, body: 'test' });
     await wait(300);
@@ -85,7 +118,7 @@ const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
     // Only the administrator is offered that category in his settings.
     assert.ok((await inbox.settings(admin)).categories.some(row => row.key === 'securite'));
     assert.equal((await inbox.settings(director)).categories.some(row => row.key === 'securite'), false);
-    assert.equal((await inbox.settings({ userId: 'x', roles: ['PARENT'] })).categories.some(row => row.key === 'demandes'), false);
+    assert.ok((await inbox.settings({ userId: 'x', roles: ['PARENT'] })).categories.some(row => row.key === 'demandes'), 'parents receive requests too');
     console.log('requests: ok');
   } finally {
     inbox.onModuleDestroy();

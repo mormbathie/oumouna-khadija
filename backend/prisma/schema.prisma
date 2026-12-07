@@ -87,13 +87,13 @@ model AccountProfile {
 // Code that unlocks the application after a period without use (scrypt hash, never returned by the API).
 // Kept apart from User so that no `include: { user: true }` can ever expose it.
 model AccountPin {
-  keycloakId String   @id
-  user       User     @relation(fields: [keycloakId], references: [keycloakId], onDelete: Cascade)
+  keycloakId String    @id
+  user       User      @relation(fields: [keycloakId], references: [keycloakId], onDelete: Cascade)
   hash       String
-  failures   Int      @default(0)
+  failures   Int       @default(0)
   // Last sign-in with the password: a forgotten code may be replaced shortly after it.
   signedInAt DateTime?
-  updatedAt  DateTime @updatedAt
+  updatedAt  DateTime  @updatedAt
 }
 
 model User {
@@ -1038,36 +1038,87 @@ model InboxPreference {
 
 // Requests to the direction (discount, cancellation, expense, leave…): the direction accepts or refuses.
 model StaffRequest {
-  id             String    @id @default(uuid())
-  number         String    @unique // DEM-2026-XXXXXX
-  kind           String // DISCOUNT, CANCELLATION, EXPENSE, LEAVE, OTHER
-  subject        String
-  message        String
-  amount         Int?
-  status         String    @default("PENDING") // PENDING, APPROVED, REJECTED, CANCELLED
-  authorId       String // keycloakId
-  authorName     String
-  authorRole     String
-  decidedById    String?
-  decidedByName  String?
-  decisionNote   String?
-  decidedAt      DateTime?
-  createdAt      DateTime  @default(now())
-  updatedAt      DateTime  @updatedAt
+  id            String    @id @default(uuid())
+  number        String    @unique // DEM-2026-XXXXXX
+  kind          String // DISCOUNT, CANCELLATION, EXPENSE, LEAVE, OTHER
+  subject       String
+  message       String
+  amount        Int?
+  status        String    @default("PENDING") // PENDING, APPROVED, REJECTED, CANCELLED
+  authorId      String // keycloakId
+  authorName    String
+  authorRole    String
+  // Addressed to one account (accountant, oustaz, parent…); empty: to the direction.
+  recipientId   String? // keycloakId
+  recipientName String?
+  recipientRole String?
+  decidedById   String?
+  decidedByName String?
+  decisionNote  String?
+  decidedAt     DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
 
   @@index([status, createdAt])
   @@index([authorId, createdAt])
+  @@index([recipientId, createdAt])
+}
+
+// Messaging inside the application: one-to-one, groups, and the support (the administrators).
+model ChatConversation {
+  id            String        @id @default(uuid())
+  kind          String // DIRECT, GROUP, SUPPORT
+  title         String?
+  // One conversation per pair of accounts ("direct:a:b") and per support requester ("support:a").
+  key           String?       @unique
+  createdById   String // keycloakId
+  createdByName String
+  lastMessageAt DateTime      @default(now())
+  createdAt     DateTime      @default(now())
+  members       ChatMember[]
+  messages      ChatMessage[]
+
+  @@index([kind, lastMessageAt])
+}
+
+model ChatMember {
+  conversationId String
+  conversation   ChatConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  userId         String // keycloakId
+  name           String
+  roles          String[]         @default([])
+  lastReadAt     DateTime?
+  // Last phone notification: a new one only once the member has read since.
+  notifiedAt     DateTime?
+  leftAt         DateTime?
+  joinedAt       DateTime         @default(now())
+
+  @@id([conversationId, userId])
+  @@index([userId])
+}
+
+model ChatMessage {
+  id             String           @id @default(uuid())
+  conversationId String
+  conversation   ChatConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  authorId       String // keycloakId
+  authorName     String
+  body           String
+  deletedAt      DateTime?
+  createdAt      DateTime         @default(now())
+
+  @@index([conversationId, createdAt])
 }
 
 // Phones and browsers that receive the notifications when the application is closed (Web Push).
 model PushSubscription {
-  id         String   @id @default(uuid())
-  endpoint   String   @unique
+  id         String    @id @default(uuid())
+  endpoint   String    @unique
   userId     String // keycloakId
   p256dh     String
   auth       String
   device     String?
-  createdAt  DateTime @default(now())
+  createdAt  DateTime  @default(now())
   lastSentAt DateTime?
 
   @@index([userId])

@@ -5,17 +5,20 @@ import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { InboxService } from './inbox.service';
 import { LiveChanges } from './live-changes';
 import { PushService } from './push.service';
+import { chatUnread } from '../chat/chat.service';
+import { PrismaService } from '../prisma/prisma.service';
 
 @ApiTags('Notifications de l’application')
 @Controller()
 @UseGuards(JwtAuthGuard)
 @ApiBearerAuth()
 export class InboxController {
-  constructor(private readonly inbox: InboxService, private readonly changes: LiveChanges, private readonly push: PushService) {}
+  constructor(private readonly inbox: InboxService, private readonly changes: LiveChanges, private readonly push: PushService, private readonly prisma: PrismaService) {}
 
-  @Get('changes') @ApiOperation({ summary: 'Compteurs de modifications par domaine et notifications non lues (interrogé toutes les 5 secondes)' })
+  @Get('changes') @ApiOperation({ summary: 'Compteurs de modifications par domaine, notifications et conversations non lues (interrogé toutes les 5 secondes)' })
   async live(@CurrentUser() user: any) {
-    return { ...this.changes.snapshot(), unread: await this.inbox.unread(user?.userId) };
+    const [unread, messages] = await Promise.all([this.inbox.unread(user?.userId), chatUnread(this.prisma, user?.userId).catch(() => 0)]);
+    return { ...this.changes.snapshot(), unread, messages };
   }
 
   @Get('inbox') @ApiOperation({ summary: 'Mes notifications, les plus récentes d’abord' })
