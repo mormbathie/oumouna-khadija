@@ -47,7 +47,7 @@ function PeoplePicker({ contacts, selected, onToggle, multiple }: { contacts: Co
   const shown = (contacts || []).filter(contact => `${contact.name} ${contact.label}`.toLowerCase().includes(query.trim().toLowerCase()));
   return <div className="space-y-2">
     <label className="relative block"><Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-stone-400" /><span className="sr-only">Rechercher une personne</span>
-      <input autoFocus value={query} onChange={e => setQuery(e.target.value)} placeholder="Rechercher un nom ou un rôle…" className="w-full rounded-lg border border-stone-300 py-2.5 pl-9 pr-3 text-sm" /></label>
+      <input autoFocus value={query} onChange={e => setQuery(e.target.value)} placeholder="Rechercher un nom ou un rôle…" className="w-full rounded-lg border border-stone-300 py-2.5 pl-9 pr-3 text-base sm:text-sm" /></label>
     <ul className="max-h-72 space-y-1 overflow-y-auto">
       {contacts === null ? <li className="p-3 text-sm text-stone-500">Chargement…</li>
         : !shown.length ? <li className="p-3 text-sm text-stone-500">Personne ne correspond.</li>
@@ -213,13 +213,13 @@ export function ChatPanel({ widget = false, onClose }: { widget?: boolean; onClo
       {panel === 'direct' && <div className="rounded-xl border border-amber-200 bg-amber-50/40 p-3"><div className="mb-2 flex items-center justify-between"><p className="text-sm font-semibold text-stone-800">Écrire à…</p><button type="button" onClick={() => { setPanel(''); setPicked([]); }} aria-label="Fermer la recherche" title="Fermer" className="rounded-lg p-1.5 text-stone-500 hover:bg-white hover:text-stone-800"><X className="h-4 w-4" /></button></div><PeoplePicker contacts={contacts} selected={[]} onToggle={startDirect} multiple={false} /></div>}
       {panel === 'group' && <div className="space-y-2 rounded-xl border border-amber-200 bg-amber-50/40 p-3">
         <div className="flex items-center justify-between"><p className="text-sm font-semibold text-stone-800">Nouveau groupe</p><button type="button" onClick={() => { setPanel(''); setPicked([]); }} aria-label="Fermer la création du groupe" title="Fermer" className="rounded-lg p-1.5 text-stone-500 hover:bg-white hover:text-stone-800"><X className="h-4 w-4" /></button></div>
-        <label className="block text-sm font-semibold text-stone-800">Nom du groupe <span className="font-normal text-stone-500">(facultatif)</span><input value={groupTitle} maxLength={80} onChange={e => setGroupTitle(e.target.value)} placeholder="Ex. Enseignants du primaire" className="mt-1 w-full rounded-lg border border-stone-300 p-2.5 text-sm font-normal" /></label>
+        <label className="block text-sm font-semibold text-stone-800">Nom du groupe <span className="font-normal text-stone-500">(facultatif)</span><input value={groupTitle} maxLength={80} onChange={e => setGroupTitle(e.target.value)} placeholder="Ex. Enseignants du primaire" className="mt-1 w-full rounded-lg border border-stone-300 p-2.5 text-base font-normal sm:text-sm" /></label>
         <PeoplePicker contacts={contacts} selected={picked} onToggle={toggle} multiple />
         <button type="button" disabled={!picked.length} onClick={createGroup} className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-amber-700 font-semibold text-white disabled:opacity-50"><Users className="h-4 w-4" />{picked.length ? `Créer le groupe (${picked.length + 1} personnes avec vous)` : 'Choisissez les membres'}</button>
         <p className="text-xs text-stone-500">Tous les membres voient les messages du groupe et peuvent répondre.</p>
       </div>}
       {!panel && <label className="relative block"><Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-stone-400" /><span className="sr-only">Rechercher une conversation</span>
-        <input value={filter} onChange={e => setFilter(e.target.value)} placeholder="Rechercher une conversation…" className="w-full rounded-lg border border-stone-200 bg-stone-50 py-2 pl-9 pr-3 text-sm" /></label>}
+        <input value={filter} onChange={e => setFilter(e.target.value)} placeholder="Rechercher une conversation…" className="w-full rounded-lg border border-stone-200 bg-stone-50 py-2 pl-9 pr-3 text-base sm:text-sm" /></label>}
     </div>
     <ul className="min-h-0 flex-1 overflow-y-auto p-2">
       {conversations === null ? <li className="p-6 text-center text-sm text-stone-500">Chargement…</li>
@@ -288,7 +288,7 @@ export function ChatPanel({ widget = false, onClose }: { widget?: boolean; onClo
       <form onSubmit={send} className="flex items-end gap-2 border-t border-stone-200 bg-white p-3">
         <label className="min-w-0 flex-1"><span className="sr-only">Votre message</span>
           <textarea value={draft} rows={1} maxLength={4000} onChange={e => setDraft(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !narrow) { e.preventDefault(); void send(); } }}
-            placeholder="Écrire un message…" className="max-h-40 min-h-11 w-full resize-none rounded-xl border border-stone-300 px-3 py-2.5 text-sm" style={{ fieldSizing: 'content' } as React.CSSProperties} /></label>
+            placeholder="Écrire un message…" className="max-h-40 min-h-11 w-full resize-none rounded-xl border border-stone-300 px-3 py-2.5 text-base sm:text-sm" style={{ fieldSizing: 'content' } as React.CSSProperties} /></label>
         <button type="submit" disabled={!draft.trim() || sending} aria-label="Envoyer" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-amber-700 text-white disabled:opacity-40"><Send className="h-5 w-5" /></button>
       </form>
     </>}
