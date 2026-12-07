@@ -37,7 +37,11 @@ export class CashbookController {
   @ApiOperation({ summary: 'Enregistrer une dépense ou une entrée d’argent' })
   createEntry(@Body() body: any, @CurrentUser() actor: any) { return this.service.createEntry(body, actor); }
 
-  @Post('entries/:id/cancel') @Roles('ADMIN', 'DIRECTEUR')
+  @Patch('entries/:id') @Roles('ADMIN', 'DIRECTEUR')
+  @ApiOperation({ summary: 'Corriger une opération (les anciennes valeurs restent dans l’historique)' })
+  updateEntry(@Param('id') id: string, @Body() body: any, @CurrentUser() actor: any) { return this.service.updateEntry(id, body, actor); }
+
+    @Post('entries/:id/cancel') @Roles('ADMIN', 'DIRECTEUR')
   @ApiOperation({ summary: 'Annuler une opération (avec motif ; elle reste visible)' })
   cancel(@Param('id') id: string, @Body() body: { reason?: string }, @CurrentUser() actor: any) { return this.service.cancelEntry(id, body.reason, actor); }
 

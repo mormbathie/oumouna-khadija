@@ -48,6 +48,23 @@ const { CashbookService } = require('../dist/src/cashbook/cashbook.service');
     assert.equal(mine.length, 3);
     assert.equal(mine.find(e => e.id === spent.id).details[0].label, 'Fournisseur', 'entries keep the labels of their time');
 
+    // Correcting an entry: same number, new values, who and when; the old values stay in the audit trail.
+    const typo = await service.createEntry({ categoryId: income.id, amount: 4000, date: '2026-11-16', label: 'Vente tickets' }, actor);
+    await assert.rejects(service.updateEntry(typo.id, {}, actor), /Aucune modification/);
+    await assert.rejects(service.updateEntry(typo.id, { categoryId: category.id }, actor), /une dépense ne devient pas une entrée/);
+    await assert.rejects(service.updateEntry(typo.id, { amount: 0 }, actor), /Montant invalide/);
+    const fixed = await service.updateEntry(typo.id, { amount: 40000, label: 'Vente de tickets', date: '2026-11-17', paymentMethod: 'WAVE' }, actor);
+    assert.equal(fixed.number, typo.number);
+    assert.deepEqual([fixed.amount, fixed.label, fixed.paymentMethod, fixed.date.toISOString().slice(0, 10), fixed.editCount], [40000, 'Vente de tickets', 'WAVE', '2026-11-17', 1]);
+    assert.ok(fixed.editedAt && fixed.editedByName);
+    const trail = await db.businessAudit.findFirst({ where: { action: 'CASHBOOK_ENTRY_UPDATED', entityId: typo.id } });
+    const change = JSON.parse(trail.details);
+    assert.equal(change.before.amount, 4000); assert.equal(change.after.amount, 40000);
+    assert.deepEqual(change.changed.sort(), ['amount', 'date', 'label', 'paymentMethod']);
+    await service.cancelEntry(typo.id, 'Test terminé', actor);
+    await assert.rejects(service.updateEntry(typo.id, { amount: 5 }, actor), /annulée ne se modifie plus/);
+    await db.businessAudit.deleteMany({ where: { entityId: typo.id } });
+
     // Cancelling keeps the entry visible but out of the totals.
     await assert.rejects(service.cancelEntry(spent.id, '', actor), /motif/);
     await service.cancelEntry(spent.id, 'Saisie en double', actor);

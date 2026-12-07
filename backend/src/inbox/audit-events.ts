@@ -138,6 +138,11 @@ export async function auditEvent(db: Db, audit: Audit): Promise<InboxEvent | nul
     case 'TUITION_AUTO_GENERATED':
     case 'TUITION_ALL_CLASSES_GENERATED':
       return { ...base, category: 'finances', title: 'Mensualités générées', body: `${details.billingMonth || ''} : ${details.createdCount ?? 0} facture(s) créée(s)${details.failedClasses ? `, ${details.failedClasses} classe(s) en erreur` : ''}${action === 'TUITION_AUTO_GENERATED' ? ' (automatique)' : by}.`, link: '/finances' };
+    case 'CASHBOOK_ENTRY_UPDATED': {
+      const before = details.before || {}, after = details.after || {};
+      const amount = before.amount !== after.amount ? ` : ${money(before.amount)} → ${money(after.amount)}` : '';
+      return { ...base, category: 'finances', title: `Mouvement de caisse modifié${amount}`, body: `${details.number || ''} ${after.label || ''}${by}.`.trim(), link: '/cashbook' };
+    }
     case 'CASHBOOK_ENTRY_CREATED':
     case 'CASHBOOK_ENTRY_CANCELLED':
       return { ...base, category: 'finances', title: action === 'CASHBOOK_ENTRY_CREATED' ? `Mouvement de caisse : ${money(details.amount)}` : 'Mouvement de caisse annulé', body: `${details.label || details.description || details.category || 'Mouvement'}${by}.${why}`, link: '/cashbook' };

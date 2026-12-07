@@ -835,6 +835,10 @@ model CashbookEntry {
   cancelledAt        DateTime?
   cancellationReason String?
   cancelledByName    String?
+  // Last correction (the previous values are kept in BusinessAudit, action CASHBOOK_ENTRY_UPDATED).
+  editedAt           DateTime?
+  editedByName       String?
+  editCount          Int              @default(0)
 
   @@index([date])
   @@index([categoryId])

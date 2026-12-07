@@ -8,7 +8,8 @@ import { banner, schoolLogo } from '../data-transfer/export-design';
 
 // Cash book: the school's expenses and any other money in or out that is not a family payment.
 // Each category carries its own form fields ("Employé", "N° de facture"…) that explain the entry.
-// Entries are never edited or deleted: a mistake is cancelled with a reason and stays visible.
+// Entries are never deleted: a mistake is corrected by the direction (the previous values stay in the
+// audit trail) or cancelled with a reason and stays visible.
 export const FIELD_TYPES = ['text', 'number', 'date', 'select'] as const;
 export const PAYMENT_METHODS: Record<string, string> = { CASH: 'Espèces', WAVE: 'Wave', ORANGE_MONEY: 'Orange Money', BANK: 'Virement / banque', CHECK: 'Chèque', OTHER: 'Autre' };
 export const DIRECTIONS: Record<string, string> = { OUT: 'Dépense', IN: 'Entrée' };
@@ -168,6 +169,46 @@ export class CashbookService {
     }, include: { category: { select: { name: true } } } });
     await this.audit('CASHBOOK_ENTRY_CREATED', entry.id, author, { number, category: category.name, direction: category.direction, amount, date, label });
     return entry;
+  }
+
+  /**
+   * Corrects an entry (amount, date, label, mode, category of the same kind, details). The number does not
+   * change; who corrected it and when is shown, and the previous values are kept in the audit trail.
+   */
+  async updateEntry(id: string, body: { categoryId?: string; amount?: unknown; date?: string; label?: string; paymentMethod?: string; values?: Record<string, unknown> }, actor: ActingUser) {
+    const author = actorStamp(actor);
+    const entry = await this.prisma.cashbookEntry.findUnique({ where: { id }, include: { category: true } });
+    if (!entry) throw new NotFoundException('Opération introuvable.');
+    if (entry.cancelledAt) throw new BadRequestException('Une opération annulée ne se modifie plus.');
+    let category = entry.category;
+    if (body.categoryId !== undefined && body.categoryId !== entry.categoryId) {
+      const next = await this.prisma.cashbookCategory.findUnique({ where: { id: String(body.categoryId || '') } });
+      if (!next || next.archived) throw new BadRequestException('Choisissez une catégorie active.');
+      if (next.direction !== entry.direction) throw new BadRequestException(`Choisissez une catégorie de ${entry.direction === 'IN' ? 'recette' : 'dépense'} : une dépense ne devient pas une entrée.`);
+      category = next;
+    }
+    const amount = body.amount === undefined ? entry.amount : Number(body.amount);
+    if (!Number.isInteger(amount) || amount <= 0 || amount > 1_000_000_000) throw new BadRequestException('Montant invalide (nombre entier de F CFA).');
+    const day = body.date === undefined ? entry.date.toISOString().slice(0, 10) : String(body.date || '');
+    if (!validDay(day)) throw new BadRequestException('Date invalide.');
+    if (new Date(`${day}T00:00:00Z`).getTime() > Date.now() + 24 * 3600 * 1000) throw new BadRequestException('La date ne peut pas être dans le futur.');
+    const paymentMethod = body.paymentMethod === undefined ? entry.paymentMethod : String(body.paymentMethod || '');
+    if (!PAYMENT_METHODS[paymentMethod]) throw new BadRequestException('Mode de paiement invalide.');
+    const label = body.label === undefined ? entry.label : String(body.label || '').trim() || category.name;
+    if (label.length > 200) throw new BadRequestException('Libellé trop long (200 caractères au maximum).');
+    const details = body.values !== undefined || category.id !== entry.categoryId ? entryDetails(category.fields as CashField[], body.values || {}) : (entry.details as any);
+    const before = { category: entry.category.name, amount: entry.amount, date: entry.date.toISOString().slice(0, 10), label: entry.label, paymentMethod: entry.paymentMethod, details: entry.details };
+    const after = { category: category.name, amount, date: day, label, paymentMethod, details };
+    const changed = (Object.keys(before) as (keyof typeof before)[]).filter(key => JSON.stringify(before[key]) !== JSON.stringify(after[key]));
+    if (!changed.length) throw new BadRequestException('Aucune modification.');
+    // Refused if it was cancelled meanwhile.
+    const done = await this.prisma.cashbookEntry.updateMany({ where: { id, cancelledAt: null }, data: {
+      categoryId: category.id, amount, date: new Date(`${day}T12:00:00Z`), label, paymentMethod, details,
+      editedAt: new Date(), editedByName: author.name, editCount: { increment: 1 },
+    } });
+    if (done.count !== 1) throw new BadRequestException('Cette opération vient d’être annulée. Actualisez la liste.');
+    await this.audit('CASHBOOK_ENTRY_UPDATED', id, author, { number: entry.number, changed, before, after });
+    return this.prisma.cashbookEntry.findUnique({ where: { id }, include: { category: { select: { name: true } } } });
   }
 
   async cancelEntry(id: string, reason: unknown, actor: ActingUser) {

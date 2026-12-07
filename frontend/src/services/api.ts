@@ -252,7 +252,7 @@ export const monthlyBillingApi = {
 
 export type CashField = { key: string; label: string; type: 'text' | 'number' | 'date' | 'select'; required: boolean; options: string[] };
 export type CashCategory = { id: string; name: string; direction: 'IN' | 'OUT'; fields: CashField[]; archived: boolean; entryCount: number };
-export type CashEntry = { id: string; number: string; categoryId: string; category: { name: string }; direction: 'IN' | 'OUT'; amount: number; date: string; label: string; paymentMethod: string; details: { key: string; label: string; value: string }[]; createdByName: string; createdAt: string; cancelledAt?: string | null; cancellationReason?: string | null; cancelledByName?: string | null };
+export type CashEntry = { id: string; number: string; categoryId: string; category: { name: string }; direction: 'IN' | 'OUT'; amount: number; date: string; label: string; paymentMethod: string; details: { key: string; label: string; value: string }[]; createdByName: string; createdAt: string; cancelledAt?: string | null; cancellationReason?: string | null; cancelledByName?: string | null; editedAt?: string | null; editedByName?: string | null; editCount?: number };
 export type CashQuery = { from?: string; to?: string; categoryId?: string; direction?: string; search?: string; includeCancelled?: string };
 export const cashbookApi = {
   meta: () => api.get<{ paymentMethods: Record<string, string> }>('/cashbook/meta').then((r) => r.data),
@@ -261,6 +261,7 @@ export const cashbookApi = {
   updateCategory: (id: string, data: Partial<CashCategory>) => api.patch<CashCategory>(`/cashbook/categories/${id}`, data).then((r) => r.data),
   entries: (params: CashQuery) => api.get<{ entries: CashEntry[]; totals: { income: number; expense: number; net: number; count: number }; byCategory: { categoryId: string; name: string; direction: string; total: number; count: number }[] }>('/cashbook/entries', { params }).then((r) => r.data),
   createEntry: (data: { categoryId: string; amount: number; date: string; label?: string; paymentMethod: string; values: Record<string, string> }) => api.post<CashEntry>('/cashbook/entries', data).then((r) => r.data),
+  updateEntry: (id: string, data: { categoryId: string; amount: number; date: string; label?: string; paymentMethod: string; values: Record<string, string> }) => api.patch<CashEntry>(`/cashbook/entries/${id}`, data).then((r) => r.data),
   cancelEntry: (id: string, reason: string) => api.post<CashEntry>(`/cashbook/entries/${id}/cancel`, { reason }).then((r) => r.data),
   export: (params: CashQuery) => api.get('/cashbook/export', { params, responseType: 'blob' }).then((r) => r.data as Blob),
 };

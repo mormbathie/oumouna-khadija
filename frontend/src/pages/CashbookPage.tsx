@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useLiveReload } from '../live/LiveContext';
-import { ArrowDownCircle, ArrowUpCircle, Ban, Download, FolderCog, Plus, Trash2, Wallet, X } from 'lucide-react';
+import { ArrowDownCircle, ArrowUpCircle, Ban, Download, FolderCog, Pencil, Plus, Trash2, Wallet, X } from 'lucide-react';
 import { cashbookApi } from '../services/api';
 import type { CashCategory, CashEntry, CashField, CashQuery } from '../services/api';
 import { useAuth } from '../auth/AuthContext';
@@ -34,6 +34,7 @@ export function CashbookPage() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [entryFor, setEntryFor] = useState<'IN' | 'OUT' | null>(null);
+  const [editing, setEditing] = useState<CashEntry | null>(null);
   const [showCategories, setShowCategories] = useState(false);
   const [exporting, setExporting] = useState(false);
 
@@ -123,16 +124,19 @@ export function CashbookPage() {
             <p className={`font-semibold text-stone-900 ${entry.cancelledAt ? 'line-through' : ''}`}>{entry.label}</p>
             <p className="text-xs text-stone-500">{frDate(entry.date)} · {entry.category.name} · {METHODS[entry.paymentMethod] || entry.paymentMethod} · {entry.number} · saisi par {entry.createdByName}</p>
             {entry.details.length > 0 && <div className="mt-1.5 flex flex-wrap gap-1">{entry.details.map(detail => <span key={detail.key} className="rounded-md bg-stone-100 px-2 py-0.5 text-xs text-stone-700"><span className="text-stone-500">{detail.label} :</span> {detail.value}</span>)}</div>}
+            {entry.editedAt && <p className="mt-1 text-xs text-amber-700">Modifiée{entry.editCount && entry.editCount > 1 ? ` ${entry.editCount} fois` : ''}, la dernière fois le {new Date(entry.editedAt).toLocaleDateString('fr-FR')} par {entry.editedByName}</p>}
             {entry.cancelledAt && <p className="mt-1 text-xs font-semibold text-rose-700">Annulée le {new Date(entry.cancelledAt).toLocaleDateString('fr-FR')} par {entry.cancelledByName} — {entry.cancellationReason}</p>}
           </div>
           <div className="ml-auto flex items-center gap-2">
             <span className={`text-base font-bold tabular-nums ${entry.direction === 'IN' ? 'text-emerald-700' : 'text-rose-700'} ${entry.cancelledAt ? 'line-through' : ''}`}>{entry.direction === 'IN' ? '+' : '−'}{money(entry.amount)}</span>
+            {manager && !entry.cancelledAt && <button type="button" onClick={() => setEditing(entry)} title="Modifier cette opération" aria-label="Modifier cette opération" className="rounded-lg p-1.5 text-stone-400 hover:bg-amber-50 hover:text-amber-700"><Pencil className="h-4 w-4"/></button>}
             {manager && !entry.cancelledAt && <button type="button" onClick={() => void cancel(entry)} title="Annuler cette opération" aria-label="Annuler cette opération" className="rounded-lg p-1.5 text-stone-400 hover:bg-rose-50 hover:text-rose-600"><Ban className="h-4 w-4"/></button>}
           </div>
         </li>)}</ul>}
     </section>
 
     {entryFor && <EntryModal direction={entryFor} categories={categories.filter(c => c.direction === entryFor && !c.archived)} onClose={() => setEntryFor(null)} onSaved={() => { setEntryFor(null); void load(); void loadCategories(); }}/>}
+    {editing && <EntryModal direction={editing.direction} entry={editing} categories={categories.filter(c => c.direction === editing.direction && (!c.archived || c.id === editing.categoryId))} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); void load(); }}/>}
     {showCategories && <CategoriesModal categories={categories} onClose={() => setShowCategories(false)} onChanged={() => void loadCategories()}/>}
   </div>;
 }
@@ -146,13 +150,14 @@ function Modal({ title, onClose, children, wide = false }: { title: string; onCl
   </div>;
 }
 
-function EntryModal({ direction, categories, onClose, onSaved }: { direction: 'IN' | 'OUT'; categories: CashCategory[]; onClose: () => void; onSaved: () => void }) {
-  const [categoryId, setCategoryId] = useState(categories[0]?.id || '');
-  const [amount, setAmount] = useState('');
-  const [date, setDate] = useState(today());
-  const [label, setLabel] = useState('');
-  const [paymentMethod, setPaymentMethod] = useState('CASH');
-  const [values, setValues] = useState<Record<string, string>>({});
+/** New entry, or correction of an existing one (`entry`): the number stays, the old values go to the history. */
+function EntryModal({ direction, categories, entry, onClose, onSaved }: { direction: 'IN' | 'OUT'; categories: CashCategory[]; entry?: CashEntry; onClose: () => void; onSaved: () => void }) {
+  const [categoryId, setCategoryId] = useState(entry?.categoryId || categories[0]?.id || '');
+  const [amount, setAmount] = useState(entry ? String(entry.amount) : '');
+  const [date, setDate] = useState(entry ? entry.date.slice(0, 10) : today());
+  const [label, setLabel] = useState(entry?.label || '');
+  const [paymentMethod, setPaymentMethod] = useState(entry?.paymentMethod || 'CASH');
+  const [values, setValues] = useState<Record<string, string>>(() => Object.fromEntries((entry?.details || []).map(detail => [detail.key, detail.value])));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const category = categories.find(c => c.id === categoryId);
@@ -160,7 +165,11 @@ function EntryModal({ direction, categories, onClose, onSaved }: { direction: 'I
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault(); setBusy(true); setError('');
-    try { await cashbookApi.createEntry({ categoryId, amount: amountValue, date, label, paymentMethod, values }); onSaved(); }
+    try {
+      if (entry) await cashbookApi.updateEntry(entry.id, { categoryId, amount: amountValue, date, label, paymentMethod, values });
+      else await cashbookApi.createEntry({ categoryId, amount: amountValue, date, label, paymentMethod, values });
+      onSaved();
+    }
     catch (e: any) { setError(e.response?.data?.message || 'Enregistrement impossible.'); }
     finally { setBusy(false); }
   };
@@ -170,7 +179,8 @@ function EntryModal({ direction, categories, onClose, onSaved }: { direction: 'I
     return <input {...common} type={item.type === 'date' ? 'date' : 'text'} inputMode={item.type === 'number' ? 'decimal' : undefined} maxLength={300}/>;
   };
 
-  return <Modal title={direction === 'IN' ? 'Nouvelle entrée d’argent' : 'Nouvelle dépense'} onClose={onClose}>
+  return <Modal title={entry ? `Modifier ${entry.number}` : direction === 'IN' ? 'Nouvelle entrée d’argent' : 'Nouvelle dépense'} onClose={onClose}>
+    {entry && <p className="mb-3 rounded-lg bg-amber-50 p-2.5 text-xs text-amber-900">La modification est enregistrée à votre nom ; les anciennes valeurs restent dans l’historique.</p>}
     {!categories.length ? <p className="text-sm text-stone-600">Aucune catégorie active de ce type. Un administrateur ou le directeur peut en créer dans « Catégories et champs ».</p>
       : <form onSubmit={submit} className="space-y-3 text-sm">
         <label className="block font-medium text-stone-700">Catégorie *<select required value={categoryId} onChange={e => { setCategoryId(e.target.value); setValues({}); }} className={`${input} mt-1`}>{categories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
@@ -187,7 +197,7 @@ function EntryModal({ direction, categories, onClose, onSaved }: { direction: 'I
         {error && <p role="alert" className="rounded-lg bg-rose-50 p-2 text-rose-800">{error}</p>}
         <div className="flex justify-end gap-2 border-t border-stone-100 pt-3">
           <button type="button" onClick={onClose} className={`${button} border border-stone-200`}>Annuler</button>
-          <button type="submit" disabled={busy || amountValue <= 0} className={`${button} text-white ${direction === 'IN' ? 'bg-emerald-700' : 'bg-rose-700'}`}>{busy ? 'Enregistrement…' : 'Enregistrer'}</button>
+          <button type="submit" disabled={busy || amountValue <= 0} className={`${button} text-white ${direction === 'IN' ? 'bg-emerald-700' : 'bg-rose-700'}`}>{busy ? 'Enregistrement…' : entry ? 'Enregistrer la modification' : 'Enregistrer'}</button>
         </div>
       </form>}
   </Modal>;
