@@ -196,7 +196,7 @@ export function ChatPanel({ widget = false, onClose }: { widget?: boolean; onClo
   const seen = active?.kind === 'DIRECT' && lastMine && others[0]?.readAt && others[0].readAt >= lastMine.createdAt;
   const memberIds = new Set(active?.members.map(member => member.userId) || []);
 
-  const list = <section aria-label="Conversations" className={`flex min-h-0 flex-col border-stone-200 bg-white lg:border-r ${activeId && narrow ? 'hidden' : 'flex'}`}>
+  const list = <section aria-label="Conversations" className={`flex min-h-0 min-w-0 flex-col border-stone-200 bg-white lg:border-r ${activeId && narrow ? 'hidden' : 'flex'}`}>
     <div className="max-h-[80%] shrink-0 space-y-3 overflow-y-auto border-b border-stone-100 p-4">
       <div className="flex items-center justify-between gap-2">
         <h2 className={`flex items-center gap-2 font-black text-stone-900 ${widget ? 'text-lg' : 'text-xl'}`}><MessagesSquare className="h-6 w-6 text-amber-700" />Messagerie</h2>
@@ -236,7 +236,7 @@ export function ChatPanel({ widget = false, onClose }: { widget?: boolean; onClo
     </ul>
   </section>;
 
-  const thread = <section aria-label={active ? `Conversation : ${active.title}` : 'Conversation'} data-back-layer={activeId && narrow ? (widget ? 'chat-widget-thread' : 'chat-thread') : undefined} className={`min-h-0 flex-col bg-[#fbf8f1] ${activeId || !narrow ? 'flex' : 'hidden'}`}>
+  const thread = <section aria-label={active ? `Conversation : ${active.title}` : 'Conversation'} data-back-layer={activeId && narrow ? (widget ? 'chat-widget-thread' : 'chat-thread') : undefined} className={`min-h-0 min-w-0 flex-col bg-[#fbf8f1] ${activeId || !narrow ? 'flex' : 'hidden'}`}>
     {!activeId ? <div className="m-auto max-w-sm p-8 text-center text-sm text-stone-500"><MessagesSquare className="mx-auto mb-3 h-10 w-10 text-amber-600/60" />Choisissez une conversation, ou commencez-en une : un message à une personne, un groupe, ou le support pour une question sur l’application.</div> : <>
       <header className="flex items-center gap-3 border-b border-stone-200 bg-white px-3 py-2.5">
         {narrow && <button type="button" onClick={() => open('')} aria-label="Retour" className="rounded-lg p-2 text-stone-600 hover:bg-stone-100"><ArrowLeft className="h-5 w-5" /></button>}
@@ -293,11 +293,11 @@ export function ChatPanel({ widget = false, onClose }: { widget?: boolean; onClo
     </>}
   </section>;
 
-  if (widget) return <div className="relative grid h-full overflow-hidden">
+  if (widget) return <div className="relative grid h-full grid-cols-[minmax(0,1fr)] overflow-hidden">
     {error && !activeId && <p role="alert" className="absolute bottom-3 left-3 right-3 z-10 rounded-xl bg-rose-50 p-2.5 text-sm text-rose-700 shadow">{error}</p>}
     {list}{thread}
   </div>;
-  return <div ref={box} style={{ height }} className="relative -m-4 grid overflow-hidden sm:-m-7 lg:grid-cols-[340px_1fr]">
+  return <div ref={box} style={{ height }} className="relative -m-4 grid grid-cols-[minmax(0,1fr)] overflow-hidden sm:-m-7 lg:grid-cols-[340px_minmax(0,1fr)]">
     {error && !activeId && <p role="alert" className="absolute bottom-24 left-1/2 z-10 -translate-x-1/2 rounded-xl bg-rose-50 p-2.5 text-sm text-rose-700 shadow">{error}</p>}
     {list}
     {thread}
