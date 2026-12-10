@@ -32,28 +32,28 @@ export class ClassesController {
   }
 
   @Get('subjects')
-  @Roles('ADMIN', 'DIRECTEUR', 'ENSEIGNANT')
+  @Roles('ADMIN', 'DIRECTEUR', 'COMPTABLE', 'ENSEIGNANT')
   @ApiOperation({ summary: 'Liste des matières enseignées' })
   async getSubjects() {
     return this.classesService.getSubjects();
   }
 
   @Post('subjects')
-  @Roles('ADMIN', 'DIRECTEUR')
+  @Roles('ADMIN', 'DIRECTEUR', 'COMPTABLE')
   @ApiOperation({ summary: 'Ajouter une matière' })
   async createSubject(@Body() body: { name: string; code: string; coefficient?: number; level?: string }) {
     return this.classesService.createSubject(body);
   }
 
   @Put('subjects/:id')
-  @Roles('ADMIN', 'DIRECTEUR')
+  @Roles('ADMIN', 'DIRECTEUR', 'COMPTABLE')
   @ApiOperation({ summary: 'Modifier une matière' })
   async updateSubject(@Param('id') id: string, @Body() body: { name?: string; code?: string; coefficient?: number; level?: string | null }) {
     return this.classesService.updateSubject(id, body);
   }
 
   @Get('teachers')
-  @Roles('ADMIN', 'DIRECTEUR')
+  @Roles('ADMIN', 'DIRECTEUR', 'COMPTABLE')
   async getTeachers() {
     return this.classesService.getTeachers();
   }
@@ -66,21 +66,21 @@ export class ClassesController {
   }
 
   @Get(':id')
-  @Roles('ADMIN', 'DIRECTEUR', 'ENSEIGNANT')
+  @Roles('ADMIN', 'DIRECTEUR', 'COMPTABLE', 'ENSEIGNANT')
   @ApiOperation({ summary: 'Détails d\'une classe avec élèves inscrits' })
   async findOne(@Param('id') id: string, @CurrentUser() user: any) {
     return this.classesService.findOne(id, user);
   }
 
   @Post()
-  @Roles('ADMIN', 'DIRECTEUR')
+  @Roles('ADMIN', 'DIRECTEUR', 'COMPTABLE')
   @ApiOperation({ summary: 'Créer une nouvelle classe' })
   async create(@Body() body: any) {
     return this.classesService.create(body);
   }
 
   @Put(':id')
-  @Roles('ADMIN', 'DIRECTEUR')
+  @Roles('ADMIN', 'DIRECTEUR', 'COMPTABLE')
   @ApiOperation({ summary: 'Modifier une classe' })
   async update(@Param('id') id: string, @Body() body: any) {
     return this.classesService.update(id, body);

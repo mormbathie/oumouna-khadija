@@ -25,7 +25,7 @@ const emptyClassForm = () => ({
 
 export const ClassesPage: React.FC = () => {
   const { hasRole } = useAuth();
-  const canManage = hasRole(['ADMIN', 'DIRECTEUR']);
+  const canManage = hasRole(['ADMIN', 'DIRECTEUR', 'COMPTABLE']);
   const [teachers, setTeachers] = useState<any[]>([]);
   const [classes, setClasses] = useState<any[]>([]);
   const [subjects, setSubjects] = useState<any[]>([]);
