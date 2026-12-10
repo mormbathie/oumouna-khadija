@@ -1,4 +1,4 @@
-import { createLucideIcon, MessagesSquare, LayoutDashboard, GraduationCap, ContactRound, UsersRound, CalendarRange, CalendarClock, ReceiptText, ShieldCheck, ChartColumnIncreasing, Fingerprint, BookOpenCheck, ClipboardCheck, ScanQrCode, School, UserRoundCog, ArrowLeftRight, Landmark, CircleUserRound, KeyRound, BadgeDollarSign, LibraryBig, BookOpenText, BookOpen, MoonStar, MessageCircle, BedDouble, ToggleRight, ListOrdered, Wallet, Baby, HandHeart, Inbox, DatabaseBackup } from 'lucide-react';
+import { createLucideIcon, MessagesSquare, LayoutDashboard, GraduationCap, ContactRound, UsersRound, CalendarRange, CalendarClock, ReceiptText, ShieldCheck, ChartColumnIncreasing, Fingerprint, BookOpenCheck, ClipboardCheck, ScanQrCode, School, UserRoundCog, ArrowLeftRight, Landmark, CircleUserRound, KeyRound, BadgeDollarSign, LibraryBig, BookOpenText, BookOpen, MoonStar, MessageCircle, BedDouble, ToggleRight, ListOrdered, Wallet, Baby, HandHeart, Inbox, DatabaseBackup, FileChartColumn } from 'lucide-react';
 
 // A kimono collar, sleeves and belt: a distinct symbol for the school uniform sale.
 const KimonoIcon = createLucideIcon('Kimono', [
@@ -33,6 +33,7 @@ export const navigationVisuals = {
   '/cashbook': { icon: Wallet, color: 'text-lime-300 bg-lime-400/10 border-lime-400/15', light: 'text-lime-700 bg-lime-50 border-lime-100' },
   '/refunds': { icon: ReceiptText, color: 'text-rose-300 bg-rose-400/10 border-rose-400/15', light: 'text-rose-700 bg-rose-50 border-rose-100' },
   '/finance-control': { icon: ShieldCheck, color: 'text-amber-300 bg-amber-400/10 border-amber-400/15', light: 'text-amber-700 bg-amber-50 border-amber-100' },
+  '/reports': { icon: FileChartColumn, color: 'text-emerald-300 bg-emerald-400/10 border-emerald-400/15', light: 'text-emerald-700 bg-emerald-50 border-emerald-100' },
   '/registration-report': { icon: ChartColumnIncreasing, color: 'text-amber-300 bg-amber-400/10 border-amber-400/15', light: 'text-amber-700 bg-amber-50 border-amber-100' },
   '/teacher-badge': { icon: Fingerprint, color: 'text-cyan-300 bg-cyan-400/10 border-cyan-400/15', light: 'text-cyan-700 bg-cyan-50 border-cyan-100' },
   '/grades': { icon: BookOpenCheck, color: 'text-violet-300 bg-violet-400/10 border-violet-400/15', light: 'text-violet-700 bg-violet-50 border-violet-100' },
@@ -49,7 +50,7 @@ export const navigationVisuals = {
   '/password': { icon: KeyRound, color: 'text-slate-300 bg-slate-400/10 border-slate-400/15', light: 'text-slate-700 bg-slate-100 border-slate-200' },
 } as const;
 export const navigationCategories = [
-  { id: 'overview', label: 'Vue d’ensemble', routes: ['/', '/messages', '/requests'] },
+  { id: 'overview', label: 'Vue d’ensemble', routes: ['/', '/reports', '/messages', '/requests'] },
   { id: 'school', label: 'Scolarité & familles', routes: ['/students', '/class-lists', '/quran-memorization', '/quran', '/islamic-life', '/quran-circles', '/parents', '/notifications', '/parent-portal', '/classes', '/grades', '/academic-transition'] },
   { id: 'boarding', label: 'Internat & préscolaire', routes: ['/boarding', '/preschool'] },
   { id: 'ape', label: 'Association des parents', routes: ['/ape'] },

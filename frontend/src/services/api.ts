@@ -452,3 +452,16 @@ export const refundsApi = {
   departures: () => api.get('/refunds/departures').then(r => r.data),
   depart: (id: string, data: any) => api.post(`/refunds/departures/${id}`, data).then(r => r.data),
 };
+
+export type DirectorReportSettings = { daily: boolean; monthly: boolean; time: string; roles: string[]; extraEmails: string[] };
+export type DirectorReportRecipient = { name: string; email: string | null; emailStatus?: 'SENT' | 'FAILED' | 'NO_EMAIL'; error?: string };
+export type DirectorReport = { id: string; kind: 'DAILY' | 'MONTHLY'; periodKey: string; title: string; trigger: 'AUTO' | 'MANUAL'; recipients: DirectorReportRecipient[]; emailStatus: string; actorName: string; createdAt: string };
+export type DirectorReportSettingsView = { settings: DirectorReportSettings; roles: string[]; recipients: { name: string; email: string | null }[]; mailConfigured: boolean; next: { daily: string | null; monthly: string | null } };
+
+export const directorReportsApi = {
+  list: (params: { kind?: string; before?: string } = {}) => api.get<{ items: DirectorReport[]; more: boolean }>('/director-reports', { params }).then((r) => r.data),
+  pdf: (id: string) => api.get(`/director-reports/${encodeURIComponent(id)}/pdf`, { responseType: 'blob', timeout: 120000 }).then((r) => r.data as Blob),
+  settings: () => api.get<DirectorReportSettingsView>('/director-reports/settings').then((r) => r.data),
+  saveSettings: (settings: DirectorReportSettings) => api.put<DirectorReportSettingsView>('/director-reports/settings', settings).then((r) => r.data),
+  send: (kind: 'DAILY' | 'MONTHLY', period?: string) => api.post<DirectorReport>('/director-reports/send', { kind, period }, { timeout: 180000 }).then((r) => r.data),
+};

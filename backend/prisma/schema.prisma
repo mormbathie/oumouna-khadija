@@ -1151,3 +1151,24 @@ model TuitionDiscount {
   @@unique([studentId, academicYearId])
   @@index([academicYearId])
 }
+
+// Director's report, daily (school days) or monthly (last school day of the month), sent at 17:00 by
+// e-mail (PDF attached) and in the notifications. The figures are kept as computed at that time; the
+// PDF is rebuilt from them when the report is downloaded again.
+model DirectorReport {
+  id          String   @id @default(uuid())
+  kind        String // DAILY or MONTHLY
+  periodKey   String // YYYY-MM-DD (daily) or YYYY-MM (monthly)
+  title       String
+  trigger     String // AUTO or MANUAL
+  // AUTO:DAILY:YYYY-MM-DD / AUTO:MONTHLY:YYYY-MM: the automatic report is produced once per period.
+  autoKey     String?  @unique
+  data        Json
+  recipients  Json     @default("[]") // [{ name, email, emailStatus: SENT | FAILED | NO_EMAIL, error? }]
+  emailStatus String   @default("PENDING") // PENDING, SENT, PARTIAL, FAILED, NONE
+  actorName   String
+  createdAt   DateTime @default(now())
+
+  @@index([kind, periodKey])
+  @@index([createdAt])
+}

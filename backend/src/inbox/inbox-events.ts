@@ -12,6 +12,7 @@ export const INBOX_CATEGORIES = {
   messages: 'Messagerie (sur le téléphone)',
   compte: 'Mon compte',
   administration: 'Paramètres de l’école',
+  rapports: 'Rapports de la direction (17h00)',
   securite: 'Connexions et comptes des utilisateurs',
 } as const;
 export type InboxCategory = keyof typeof INBOX_CATEGORIES;

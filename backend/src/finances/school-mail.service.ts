@@ -7,6 +7,12 @@ import * as nodemailer from 'nodemailer';
 @Injectable()
 export class SchoolMailService {
   constructor(private readonly security: AccountSecurityService, private readonly config: ConfigService) {}
+  /** Whether the school's sending address is configured (nothing is sent). */
+  async configured() {
+    const path = this.config.get<string>('SCHOOL_SMTP_CONFIG_FILE');
+    const smtp: Record<string,string> = path ? JSON.parse(await readFile(path, 'utf8')) : await this.security.smtpSettings();
+    return Boolean(smtp.host && smtp.from && smtp.password && !/^\*+$/.test(smtp.password));
+  }
   async send(to: string, subject: string, text: string, attachments: { filename: string; content: Buffer; contentType: string }[] = []) {
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(to) || to.length > 254) throw new ServiceUnavailableException('Adresse du destinataire invalide.');
     const path = this.config.get<string>('SCHOOL_SMTP_CONFIG_FILE');

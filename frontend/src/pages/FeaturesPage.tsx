@@ -3,6 +3,7 @@ import { ToggleRight } from 'lucide-react';
 import { featuresApi } from '../services/api';
 import type { FeatureInfo } from '../services/api';
 import { AccessPermissionsSettings } from '../components/AccessPermissionsSettings';
+import { DirectorReportSettingsPanel } from '../components/DirectorReportSettingsPanel';
 
 const order = ['Scolarité', 'Présences', 'Familles', 'Internat', 'Préscolaire', 'Comptabilité', 'Administration'];
 
@@ -60,5 +61,6 @@ export function FeaturesPage() {
       })}</ul>
     </section>)}
     <AccessPermissionsSettings/>
+    <DirectorReportSettingsPanel editable/>
   </div>;
 }

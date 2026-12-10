@@ -72,6 +72,7 @@ export class InboxService implements OnModuleInit, OnModuleDestroy {
     const hidden = new Set<string>([
       ...(roles.some(role => ADMINISTRATION.includes(role)) ? [] : ['administration']),
       ...(roles.includes('ADMIN') ? [] : ['securite']),
+      ...(roles.some(role => [...ADMINISTRATION, 'COMPTABLE'].includes(role)) ? [] : ['rapports']),
     ]);
     return { categories: Object.entries(INBOX_CATEGORIES).filter(([key]) => !hidden.has(key)).map(([key, label]) => ({ key, label, enabled: !muted.has(key) })) };
   }

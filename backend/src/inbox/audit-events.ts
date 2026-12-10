@@ -42,18 +42,19 @@ const ADMIN_LABELS: Record<string, string> = {
   PRESCHOOL_HEALTH_PROFILE_UPDATED: 'Fiche santé préscolaire modifiée', CASHBOOK_CATEGORY_CREATED: 'Catégorie de dépenses créée', CASHBOOK_CATEGORY_UPDATED: 'Catégorie de dépenses modifiée',
   APE_CONTRIBUTION_AMOUNT_SET: 'Montant des cotisations APE modifié', APE_ENTRY_RECORDED: 'Mouvement de la caisse APE', APE_ENTRY_CANCELLED: 'Mouvement de la caisse APE annulé',
   LEGACY_TUITION_MONTH_CONFIRMED: 'Ancienne mensualité confirmée', TUITION_OPTIONS_ADJUSTED: 'Mensualité ajustée aux options',
+  DIRECTOR_REPORT_SETTINGS_SAVED: 'Réglages des rapports de la direction modifiés',
 };
 const ADMIN_LINKS: Record<string, string> = {
   FEATURE_ENABLED: '/features', FEATURE_DISABLED: '/features', FEE_GRID_SAVED: '/fee-settings', TUITION_AUTO_SETTINGS_SAVED: '/finances', STAFF_DOOR_CONFIGURED: '/staff-attendance',
   USER_SESSIONS_REVOKED: '/users', PRESCHOOL_PICKUP_UNLISTED: '/preschool', PRESCHOOL_HEALTH_PROFILE_UPDATED: '/preschool', CASHBOOK_CATEGORY_CREATED: '/cashbook', CASHBOOK_CATEGORY_UPDATED: '/cashbook',
-  APE_CONTRIBUTION_AMOUNT_SET: '/ape', APE_ENTRY_RECORDED: '/ape', APE_ENTRY_CANCELLED: '/ape', LEGACY_TUITION_MONTH_CONFIRMED: '/finances', TUITION_OPTIONS_ADJUSTED: '/finances',
+  APE_CONTRIBUTION_AMOUNT_SET: '/ape', APE_ENTRY_RECORDED: '/ape', APE_ENTRY_CANCELLED: '/ape', LEGACY_TUITION_MONTH_CONFIRMED: '/finances', TUITION_OPTIONS_ADJUSTED: '/finances', DIRECTOR_REPORT_SETTINGS_SAVED: '/reports',
 };
 const ADMIN_CATEGORY: Record<string, InboxCategory> = {
   PRESCHOOL_PICKUP_UNLISTED: 'eleves', PRESCHOOL_HEALTH_PROFILE_UPDATED: 'eleves', APE_CONTRIBUTION_AMOUNT_SET: 'ape', APE_ENTRY_RECORDED: 'ape', APE_ENTRY_CANCELLED: 'ape',
   LEGACY_TUITION_MONTH_CONFIRMED: 'finances', TUITION_OPTIONS_ADJUSTED: 'finances', CASHBOOK_CATEGORY_CREATED: 'finances', CASHBOOK_CATEGORY_UPDATED: 'finances',
 };
 // Payments recorded together are announced from the payments themselves (one notification per collection).
-const ANNOUNCED_ELSEWHERE = new Set(['PAYMENT_BATCH_SETTLED', 'FAMILY_PAYMENT_SETTLED', 'TUITION_YEAR_PAID', 'DATABASE_RESTORED', 'DATABASE_RESTORE_UNDONE']);
+const ANNOUNCED_ELSEWHERE = new Set(['PAYMENT_BATCH_SETTLED', 'FAMILY_PAYMENT_SETTLED', 'TUITION_YEAR_PAID', 'DATABASE_RESTORED', 'DATABASE_RESTORE_UNDONE', 'DIRECTOR_REPORT_SENT']);
 
 /** Turns a recorded business action into the notification of the accounts it concerns. */
 export async function auditEvent(db: Db, audit: Audit): Promise<InboxEvent | null> {

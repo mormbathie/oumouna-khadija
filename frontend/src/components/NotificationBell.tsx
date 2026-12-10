@@ -7,7 +7,7 @@ import { useLive } from '../live/LiveContext';
 
 const CATEGORY_COLORS: Record<string, string> = {
   finances: 'bg-emerald-500', eleves: 'bg-sky-500', presences: 'bg-rose-500', notes: 'bg-violet-500', coran: 'bg-amber-500',
-  ape: 'bg-teal-500', compte: 'bg-stone-500', administration: 'bg-slate-500', demandes: 'bg-orange-500', securite: 'bg-red-700',
+  ape: 'bg-teal-500', compte: 'bg-stone-500', administration: 'bg-slate-500', demandes: 'bg-orange-500', securite: 'bg-red-700', rapports: 'bg-emerald-600',
 };
 
 function when(value: string) {
