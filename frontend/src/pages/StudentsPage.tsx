@@ -36,6 +36,8 @@ const formatError = (error: any) => {
 };
 const inputClass = 'mt-1 w-full min-w-0 rounded-lg border border-slate-200 bg-white p-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500';
 const discountLabel = (type?: string) => ({ DISCOUNT: 'Réduction accordée', SOCIAL_CASE: 'Cas social', STAFF_CHILD_NP: 'Enfant personnel NP', STAFF_CHILD_P: 'Enfant personnel P' }[type || ''] || 'Réduction accordée');
+/** Discount this school year: yearly monthly discount, or a discount on one of this year's invoices. */
+const hasDiscount = (student: any) => Boolean(student.tuitionDiscounts?.length) || (student.invoices || []).some((invoice: any) => Number(invoice.discountAmount) > 0 && invoice.academicYear?.isCurrent !== false);
 const studentActionLabel = (action: string) => ({ STUDENT_CREATED: 'Dossier créé', STUDENT_UPDATED: 'Dossier modifié', STUDENT_DEPARTED: 'Départ enregistré', STUDENT_QURAN_CIRCLE_ASSIGNED: 'Halkha coranique modifiée' }[action] || action);
 const emptyGuardian = (relation = 'Mother') => ({ firstName: '', lastName: '', phone: '', email: '', address: '', profession: '', relation });
 
@@ -82,6 +84,10 @@ export const StudentsPage: React.FC = () => {
   const [discountInvoice, setDiscountInvoice] = useState<any>(null);
   const [discountForm, setDiscountForm] = useState({ amount: '', type: 'DISCOUNT', reason: '' });
   const [savingDiscount, setSavingDiscount] = useState(false);
+  const [yearDiscountOpen, setYearDiscountOpen] = useState(false);
+  const [yearDiscountForm, setYearDiscountForm] = useState({ amount: '', type: 'DISCOUNT', reason: '' });
+  const [discountFilter, setDiscountFilter] = useState<'' | 'with' | 'without'>('');
+  const shownStudents = discountFilter ? students.filter(student => hasDiscount(student) === (discountFilter === 'with')) : students;
   const [refundInvoice, setRefundInvoice] = useState<any>(null);
   const [refundForm, setRefundForm] = useState({ refundedOn: new Date().toISOString().slice(0, 10), paymentMethod: 'CASH', recipient: '' });
   const [savingRefund, setSavingRefund] = useState(false);
@@ -230,6 +236,30 @@ export const StudentsPage: React.FC = () => {
       alert(t("Unable to update the record: {0}", [formatError(error)]));
     } finally {
       setSavingDetails(false);
+    }
+  };
+
+  const openYearDiscount = () => {
+    const current = selectedStudent?.tuitionDiscounts?.[0];
+    setYearDiscountForm({ amount: String(current?.amount || ''), type: current?.type || 'DISCOUNT', reason: current?.reason || '' });
+    setYearDiscountOpen(true);
+  };
+
+  const saveYearDiscount = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!selectedStudent) return;
+    setSavingDiscount(true);
+    try {
+      const updated = await studentsApi.setTuitionDiscount(selectedStudent.id, { amount: Number(yearDiscountForm.amount || 0), type: yearDiscountForm.type, reason: yearDiscountForm.reason.trim() });
+      const outcome = updated.tuitionDiscountResult;
+      setSelectedStudent(updated);
+      setYearDiscountOpen(false);
+      await loadData();
+      if (outcome) alert(`Réduction annuelle enregistrée.\n${outcome.changed.length} mensualité(s) déjà émise(s) ajustée(s)${outcome.kept.length ? `, ${outcome.kept.length} laissée(s) telle(s) quelle(s) (déjà réglée(s) ou payée(s) au-delà du montant réduit)` : ''}. Les prochaines mensualités seront créées avec cette réduction.`);
+    } catch (error) {
+      alert(formatError(error));
+    } finally {
+      setSavingDiscount(false);
     }
   };
 
@@ -453,10 +483,17 @@ export const StudentsPage: React.FC = () => {
             <option value="">Toutes les halkhas</option>{quranCircles.map((circle) => <option key={circle} value={circle}>{circle}</option>)}
           </select>
         </label>}
+        {canSeeFinances && !parentPortal && <label className="flex w-full items-center gap-2 text-xs text-slate-500 sm:w-auto">
+          <span className="shrink-0">Réduction :</span>
+          <select value={discountFilter} onChange={(event) => setDiscountFilter(event.target.value as any)} className="min-w-0 flex-1 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700 sm:flex-none">
+            <option value="">Tous les élèves</option><option value="with">Avec réduction</option><option value="without">Sans réduction</option>
+          </select>
+          {discountFilter && <span className="shrink-0 font-semibold text-amber-800">{shownStudents.length} élève(s)</span>}
+        </label>}
       </div>
 
       <section aria-label={t('Élèves sur mobile')} className="space-y-3 md:hidden">
-        {loading ? <p className="py-8 text-center text-slate-500">{t('Loading records…')}</p> : students.length === 0 ? <p className="py-8 text-center text-slate-500">{t('No students found.')}</p> : students.map(student => {
+        {loading ? <p className="py-8 text-center text-slate-500">{t('Loading records…')}</p> : shownStudents.length === 0 ? <p className="py-8 text-center text-slate-500">{t('No students found.')}</p> : shownStudents.map(student => {
           const classroom = student.enrollments?.[0]?.classroom;
           const balance = student.invoices?.reduce((sum: number, inv: any) => sum + inv.balance, 0) || 0;
           return <article key={student.id} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
@@ -475,8 +512,8 @@ export const StudentsPage: React.FC = () => {
             </tr></thead>
             <tbody className="divide-y divide-slate-100">
               {loading ? <tr><td colSpan={(canSeeFinances ? 7 : 6) - (halkhas ? 0 : 1) - (familiesVisible ? 0 : 1)} className="p-8 text-center text-slate-400">{t("Loading records…")}</td></tr>
-                : students.length === 0 ? <tr><td colSpan={(canSeeFinances ? 7 : 6) - (halkhas ? 0 : 1) - (familiesVisible ? 0 : 1)} className="p-8 text-center text-slate-400">{t("No students found.")}</td></tr>
-                  : students.map((student) => {
+                : shownStudents.length === 0 ? <tr><td colSpan={(canSeeFinances ? 7 : 6) - (halkhas ? 0 : 1) - (familiesVisible ? 0 : 1)} className="p-8 text-center text-slate-400">{t("No students found.")}</td></tr>
+                  : shownStudents.map((student) => {
                     const classroom = student.enrollments?.[0]?.classroom;
                     const balance = student.invoices?.reduce((total: number, invoice: any) => total + invoice.balance, 0) || 0;
                     return <tr key={student.id} className="hover:bg-slate-50">
@@ -485,7 +522,7 @@ export const StudentsPage: React.FC = () => {
                       {halkhas && <td className="px-4 py-3.5"><span className={student.quranCircle ? 'font-semibold text-emerald-700' : 'italic text-slate-400'} dir={student.quranCircle ? 'rtl' : undefined}>{student.quranCircle || 'Non affectée'}</span></td>}
                       <td className="px-4 py-3.5 text-slate-600">{student.gender === 'MALE' ? t("Boy") : t("Girl")}</td>
                       {familiesVisible && <td className="px-4 py-3.5">{student.parent ? <><p className="font-medium text-slate-700">{student.parent.firstName} {student.parent.lastName}</p><p className="text-[11px] text-slate-400">{student.parent.phone}</p></> : <span className="italic text-slate-400">{t("Not provided")}</span>}</td>}
-                      {canSeeFinances && <td className="px-4 py-3.5">{balance === 0 ? <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-medium text-amber-800"><CheckCircle2 className="h-3 w-3" />{t("Paid up")}</span> : <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-medium text-amber-800"><AlertTriangle className="h-3 w-3" />{t("Balance:")}{balance.toLocaleString()} {t("F")}</span>}</td>}
+                      {canSeeFinances && <td className="px-4 py-3.5">{hasDiscount(student) && <span className="mb-1 mr-1 inline-block rounded-full bg-violet-100 px-2 py-0.5 text-[11px] font-semibold text-violet-800">Réduction{student.tuitionDiscounts?.[0] ? ` −${Number(student.tuitionDiscounts[0].amount).toLocaleString()}/mois` : ''}</span>}{balance === 0 ? <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-medium text-amber-800"><CheckCircle2 className="h-3 w-3" />{t("Paid up")}</span> : <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-medium text-amber-800"><AlertTriangle className="h-3 w-3" />{t("Balance:")}{balance.toLocaleString()} {t("F")}</span>}</td>}
                       <td className="px-5 py-3.5 text-right"><button onClick={() => void handleOpenDetails(student.id)} className="inline-flex items-center gap-1 rounded-lg bg-slate-100 px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-200"><Eye className="h-3.5 w-3.5" /><span>{t("Dossier")}</span></button></td>
                     </tr>;
                   })}
@@ -627,7 +664,13 @@ export const StudentsPage: React.FC = () => {
                 {!selectedStudent.attendances?.length ? <p className="text-xs text-slate-400">{t("No attendance recorded")}</p> : <div className="max-h-56 space-y-2 overflow-auto">{selectedStudent.attendances.map((attendance: any) => <div key={attendance.id} className="flex flex-col gap-1 rounded-lg border border-slate-100 p-3 text-xs sm:flex-row sm:items-center sm:justify-between"><div><b className="text-slate-800">{new Date(attendance.date).toLocaleDateString(locale())}</b><span className="ml-2 text-slate-500">{attendance.classroom?.name || ''}</span>{attendance.reason && <p className="text-[11px] text-slate-500">{attendance.reason}{attendance.justified ? t(" · excused") : ''}</p>}</div><span className="font-semibold text-slate-700">{attendance.status === 'PRESENT' ? t("Present") : attendance.status === 'ABSENT' ? 'Absent' : attendance.status === 'LATE' ? t("Late") : t("Excused")}{attendance.checkInAt ? t(" · arrived at ") + new Date(attendance.checkInAt).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' }) : ''}</span></div>)}</div>}
               </section>
 
-              {canSeeFinances && <section><div className="mb-2 flex flex-wrap items-center justify-between gap-2"><h4 className="text-xs font-bold uppercase text-slate-500">{t("Financial history & invoices")}</h4>{(isAccountant || isDirector) && selectedStudent.parentId && !selectedStudent.departure && <button type="button" onClick={() => setFamilyParentId(selectedStudent.parentId)} className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-900">Payer toute l’année / facture famille</button>}</div><div className="space-y-2">{!selectedStudent.invoices?.length ? <p className="text-xs text-slate-400">{t("No invoices recorded")}</p> : selectedStudent.invoices.map((invoice: any) => {
+              {canSeeFinances && <section><div className="mb-2 flex flex-wrap items-center justify-between gap-2"><h4 className="text-xs font-bold uppercase text-slate-500">{t("Financial history & invoices")}</h4>{(isAccountant || isDirector) && selectedStudent.parentId && !selectedStudent.departure && <button type="button" onClick={() => setFamilyParentId(selectedStudent.parentId)} className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-900">Payer toute l’année / facture famille</button>}</div>{(() => {
+                const yearly = selectedStudent.tuitionDiscounts?.[0];
+                return <div className="mb-3 flex flex-col gap-2 rounded-lg border border-amber-200 bg-amber-50/60 p-3 text-xs text-amber-900 sm:flex-row sm:items-center sm:justify-between">
+                  <div><p className="font-bold">Réduction annuelle sur les mensualités</p>{yearly ? <><p className="mt-0.5">{discountLabel(yearly.type)} : <b>−{Number(yearly.amount).toLocaleString()} FCFA chaque mois</b>, pour toute l’année scolaire.</p>{yearly.reason && <p>{yearly.reason}</p>}<p className="mt-0.5 text-[10px]">{yearly.source === 'CONVERTED' ? 'Reprise de la dernière mensualité réduite' : `Validée par ${yearly.approvedByName || 'la direction'}`} · {new Date(yearly.updatedAt).toLocaleDateString(locale())}</p></> : <p className="mt-0.5 text-amber-800">Aucune : les mensualités sont au tarif normal.</p>}</div>
+                  {isDirector && !selectedStudent.departure && <button type="button" onClick={openYearDiscount} className="shrink-0 rounded-lg border border-amber-300 bg-white px-3 py-1.5 font-semibold text-amber-900">{yearly ? 'Modifier ou retirer' : 'Accorder une réduction annuelle'}</button>}
+                </div>;
+              })()}<div className="space-y-2">{!selectedStudent.invoices?.length ? <p className="text-xs text-slate-400">{t("No invoices recorded")}</p> : selectedStudent.invoices.map((invoice: any) => {
                 const refundRemaining = Number(invoice.discountRefundDue || 0) - Number(invoice.discountRefundedAmount || 0);
                 return <div key={invoice.id} className="flex flex-col gap-2 rounded-lg border border-slate-100 bg-slate-50 p-3 text-xs sm:flex-row sm:items-center sm:justify-between"><div><p className="font-semibold text-slate-800">{invoice.title}</p><p className="text-[11px] text-slate-400">{invoice.invoiceNumber} {t("· Due:")}{new Date(invoice.dueDate).toLocaleDateString(locale())}</p>{invoice.discountAmount > 0 && <div className="mt-2 rounded-lg border border-amber-200 bg-amber-50 p-2 text-amber-900"><b>{discountLabel(invoice.discountType)} : −{invoice.discountAmount.toLocaleString()} FCFA</b><p>Montant normal : {Number(invoice.grossAmount || invoice.amount + invoice.discountAmount).toLocaleString()} FCFA</p>{invoice.discountReason && <p>{invoice.discountReason}</p>}<p className="mt-1 text-[10px]">Validée par {invoice.discountApprovedByName || 'la direction'}{invoice.discountApprovedAt ? ` le ${new Date(invoice.discountApprovedAt).toLocaleDateString(locale())}` : ''}</p>{refundRemaining > 0 && <p className="mt-2 rounded bg-rose-100 p-2 font-bold text-rose-800">Trop-perçu à rendre au parent : {refundRemaining.toLocaleString()} FCFA</p>}{Number(invoice.discountRefundedAmount || 0) > 0 && <p className="mt-2 rounded bg-emerald-100 p-2 font-bold text-emerald-800">Remboursé au parent : {Number(invoice.discountRefundedAmount).toLocaleString()} FCFA{invoice.discountRefundedAt ? ` le ${new Date(invoice.discountRefundedAt).toLocaleDateString(locale())}` : ''}</p>}</div>}</div><div className="sm:text-right"><p className="font-bold text-slate-800">{invoice.amount.toLocaleString()} {t("FCFA")}</p><span className="inline-block rounded bg-rose-100 px-2 py-0.5 text-[10px] font-semibold text-rose-800">{invoice.cancelledAt ? 'Annulée' : invoice.status === 'PAID' ? t("Paid") : invoice.status === 'PARTIAL' ? t("Balance: {0} F", [invoice.balance.toLocaleString()]) : t("Unpaid")}</span>{isDirector && ['REGISTRATION','TUITION'].includes(invoice.type) && !invoice.cancelledAt && Number(invoice.discountRefundedAmount || 0) === 0 && <button type="button" onClick={() => openDiscount(invoice)} className="mt-2 block rounded-lg border border-amber-300 px-3 py-2 font-semibold text-amber-900">{invoice.discountAmount > 0 ? 'Modifier la réduction' : 'Accorder une réduction'}</button>}{isAccountant && refundRemaining > 0 && <button type="button" onClick={() => openDiscountRefund(invoice)} className="mt-2 block rounded-lg bg-rose-700 px-3 py-2 font-semibold text-white">Rembourser le parent</button>}</div></div>;
               })}</div></section>}
@@ -643,6 +686,15 @@ export const StudentsPage: React.FC = () => {
         </div>
       )}
       {refundInvoice && selectedStudent && <div className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-900/60 p-4"><form onSubmit={saveDiscountRefund} className="w-full max-w-lg space-y-4 rounded-2xl bg-white p-5 shadow-2xl"><div className="flex items-start justify-between"><div><h3 className="font-bold text-slate-900">Rembourser le trop-perçu</h3><p className="text-xs text-slate-500">{selectedStudent.firstName} {selectedStudent.lastName} · {refundInvoice.invoiceNumber}</p></div><button type="button" onClick={() => setRefundInvoice(null)} aria-label="Fermer"><X className="h-5 w-5" /></button></div><div className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-900"><p>Montant à remettre au parent</p><b className="text-lg">{(Number(refundInvoice.discountRefundDue || 0) - Number(refundInvoice.discountRefundedAmount || 0)).toLocaleString()} FCFA</b><p className="mt-1 text-xs">Validez seulement après avoir réellement remis ce montant. L’opération diminuera la caisse du jour.</p></div><label className="block text-sm font-medium">Date du remboursement<input required type="date" max={new Date().toISOString().slice(0, 10)} value={refundForm.refundedOn} onChange={e => setRefundForm({ ...refundForm, refundedOn: e.target.value })} className={inputClass}/></label><label className="block text-sm font-medium">Mode de remboursement<select value={refundForm.paymentMethod} onChange={e => setRefundForm({ ...refundForm, paymentMethod: e.target.value })} className={inputClass}><option value="CASH">Espèces</option><option value="WAVE">Wave</option><option value="ORANGE_MONEY">Orange Money</option><option value="BANK_TRANSFER">Virement bancaire</option><option value="CHECK">Chèque</option></select></label><label className="block text-sm font-medium">Bénéficiaire<input required minLength={2} maxLength={150} value={refundForm.recipient} onChange={e => setRefundForm({ ...refundForm, recipient: e.target.value })} placeholder="Nom du parent ou tuteur" className={inputClass}/></label><div className="flex justify-end gap-2"><button type="button" onClick={() => setRefundInvoice(null)} className="rounded-lg border px-4 py-2">Annuler</button><button disabled={savingRefund} className="rounded-lg bg-rose-700 px-4 py-2 font-semibold text-white disabled:opacity-50">{savingRefund ? 'Enregistrement…' : 'Confirmer le remboursement'}</button></div></form></div>}
+      {yearDiscountOpen && selectedStudent && <div className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-900/60 p-4"><form onSubmit={saveYearDiscount} className="w-full max-w-lg space-y-4 rounded-2xl bg-white p-5 shadow-2xl">
+        <div className="flex items-start justify-between"><div><h3 className="font-bold text-slate-900">Réduction annuelle sur les mensualités</h3><p className="text-xs text-slate-500">{selectedStudent.firstName} {selectedStudent.lastName} · année scolaire en cours</p></div><button type="button" onClick={() => setYearDiscountOpen(false)} aria-label="Fermer"><X className="h-5 w-5" /></button></div>
+        <p className="rounded-lg bg-slate-50 p-3 text-xs text-slate-600">Le montant est retiré de <b>chaque mensualité de l’année</b> : celles déjà émises et pas encore réglées, et toutes les prochaines. Si la réduction couvre toute la mensualité, aucune mensualité n’est créée (élève exonéré). Les mensualités déjà payées ne changent pas.</p>
+        <label className="block text-sm font-medium">Type<select value={yearDiscountForm.type} onChange={e => setYearDiscountForm({ ...yearDiscountForm, type: e.target.value })} className={inputClass}><option value="DISCOUNT">Réduction accordée</option><option value="SOCIAL_CASE">Cas social</option><option value="STAFF_CHILD_NP">Enfant personnel NP</option><option value="STAFF_CHILD_P">Enfant personnel P</option></select></label>
+        <label className="block text-sm font-medium">Réduction par mois (FCFA)<input required type="number" min="0" step="1" value={yearDiscountForm.amount} onChange={e => setYearDiscountForm({ ...yearDiscountForm, amount: e.target.value })} className={inputClass}/></label>
+        <label className="block text-sm font-medium">Motif (facultatif)<textarea maxLength={1000} value={yearDiscountForm.reason} onChange={e => setYearDiscountForm({ ...yearDiscountForm, reason: e.target.value })} placeholder="Motif facultatif…" className={inputClass}/></label>
+        <p className="text-xs text-slate-500">Saisissez 0 pour retirer la réduction annuelle : les mensualités non réglées reviennent au tarif normal. Toutes les décisions sont conservées dans le journal d’audit.</p>
+        <div className="flex justify-end gap-2"><button type="button" onClick={() => setYearDiscountOpen(false)} className="rounded-lg border px-4 py-2">Annuler</button><button disabled={savingDiscount} className="rounded-lg bg-amber-700 px-4 py-2 font-semibold text-white disabled:opacity-50">{savingDiscount ? 'Enregistrement…' : 'Valider par la direction'}</button></div>
+      </form></div>}
       {discountInvoice && selectedStudent && <div className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-900/60 p-4"><form onSubmit={saveDiscount} className="w-full max-w-lg space-y-4 rounded-2xl bg-white p-5 shadow-2xl"><div className="flex items-start justify-between"><div><h3 className="font-bold text-slate-900">Réduction sur {discountInvoice.type === 'TUITION' ? 'la mensualité' : 'l’inscription'}</h3><p className="text-xs text-slate-500">{selectedStudent.firstName} {selectedStudent.lastName} · {discountInvoice.invoiceNumber}</p></div><button type="button" onClick={() => setDiscountInvoice(null)} aria-label="Fermer"><X className="h-5 w-5" /></button></div><div className="rounded-lg bg-slate-50 p-3 text-sm"><p>Montant normal : <b>{Number(discountInvoice.grossAmount || discountInvoice.amount + (discountInvoice.discountAmount || 0)).toLocaleString()} FCFA</b></p><p>Déjà encaissé : <b>{Number(discountInvoice.paidAmount || 0).toLocaleString()} FCFA</b></p></div><label className="block text-sm font-medium">Type<select value={discountForm.type} onChange={e => setDiscountForm({ ...discountForm, type: e.target.value })} className={inputClass}><option value="DISCOUNT">Réduction accordée</option><option value="SOCIAL_CASE">Cas social</option><option value="STAFF_CHILD_NP">Enfant personnel NP</option><option value="STAFF_CHILD_P">Enfant personnel P</option></select></label><label className="block text-sm font-medium">Montant de la réduction (FCFA)<input required type="number" min="0" step="1" max={Number(discountInvoice.grossAmount || discountInvoice.amount + (discountInvoice.discountAmount || 0))} value={discountForm.amount} onChange={e => setDiscountForm({ ...discountForm, amount: e.target.value })} className={inputClass}/></label><label className="block text-sm font-medium">Motif (facultatif)<textarea maxLength={1000} value={discountForm.reason} onChange={e => setDiscountForm({ ...discountForm, reason: e.target.value })} placeholder="Motif facultatif…" className={inputClass}/></label><p className="text-xs text-slate-500">Saisissez 0 pour retirer une réduction existante. Toutes les décisions sont conservées dans le journal d’audit.</p><div className="flex justify-end gap-2"><button type="button" onClick={() => setDiscountInvoice(null)} className="rounded-lg border px-4 py-2">Annuler</button><button disabled={savingDiscount} className="rounded-lg bg-amber-700 px-4 py-2 font-semibold text-white disabled:opacity-50">{savingDiscount ? 'Enregistrement…' : 'Valider par la direction'}</button></div></form></div>}
       {familyParentId && <FamilyBillingModal parentId={familyParentId} onClose={() => { setFamilyParentId(null); if (selectedStudent) void handleOpenDetails(selectedStudent.id, 'overview'); }} />}
     </div>

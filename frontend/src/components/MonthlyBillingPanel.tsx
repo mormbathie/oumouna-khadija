@@ -9,6 +9,7 @@ export const SKIP_REASONS: Record<string, string> = {
   LEFT_BEFORE_OR_DURING_MONTH: 'parti(s) de l’école',
   LEGACY_MONTH_UNKNOWN: 'ancienne mensualité sans mois (à vérifier)',
   NO_MONTHLY_FEE: 'sans mensualité',
+  FULL_YEAR_DISCOUNT: 'exonérés (réduction annuelle couvrant toute la mensualité)',
 };
 const longDate = (value: string) => new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${value.slice(0, 10)}T00:00:00Z`));
 const monthName = (value: string) => { const [y, m] = value.split('-').map(Number); return new Intl.DateTimeFormat('fr-FR', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(Date.UTC(y, m - 1, 1))); };

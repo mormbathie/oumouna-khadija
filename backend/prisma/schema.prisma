@@ -178,11 +178,12 @@ model AcademicYear {
   isCurrent Boolean  @default(true)
   createdAt DateTime @default(now())
 
-  classrooms  Classroom[]
-  enrollments Enrollment[]
-  invoices    Invoice[]
-  grades      Grade[]
-  reportCards ReportCard[]
+  classrooms       Classroom[]
+  enrollments      Enrollment[]
+  invoices         Invoice[]
+  grades           Grade[]
+  reportCards      ReportCard[]
+  tuitionDiscounts TuitionDiscount[]
 }
 
 model Classroom {
@@ -290,6 +291,7 @@ model Student {
   preschoolDiary    PreschoolDiary[]
   preschoolHealth   PreschoolHealthLog[]
   quranMemorization QuranMemorization[]
+  tuitionDiscounts  TuitionDiscount[]
 
   @@index([schoolMatricule])
   @@index([quranCircle])
@@ -1127,4 +1129,25 @@ model PushSubscription {
   lastSentAt DateTime?
 
   @@index([userId])
+}
+
+// Discount granted once for the whole school year: every monthly invoice of the year is billed with it
+// (a discount covering the whole monthly fee means no monthly invoice). One per pupil and year.
+model TuitionDiscount {
+  id             String       @id @default(uuid())
+  studentId      String
+  student        Student      @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  academicYearId String
+  academicYear   AcademicYear @relation(fields: [academicYearId], references: [id], onDelete: Cascade)
+  amount         Float // discount on each monthly invoice, F CFA
+  type           String // DISCOUNT, SOCIAL_CASE, STAFF_CHILD_NP, STAFF_CHILD_P
+  reason         String?
+  source         String       @default("MANUAL") // MANUAL, or CONVERTED from a monthly invoice discount
+  approvedById   String?
+  approvedByName String?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  @@unique([studentId, academicYearId])
+  @@index([academicYearId])
 }

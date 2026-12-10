@@ -1,4 +1,5 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { discountedTuition } from './tuition-discount';
 import { InvoiceStatus, InvoiceType, PaymentMethod, Prisma } from '@prisma/client';
 import { randomUUID } from 'node:crypto';
 import { PrismaService } from '../prisma/prisma.service';
@@ -80,17 +81,20 @@ export class FamilyBillingService {
     const year = enrollment.academicYear;
     const first = [currentBillingMonth(), year.startDate.toISOString().slice(0, 7), enrollment.enrollmentDate.toISOString().slice(0, 7)].sort().at(-1)!;
     const last = year.endDate.toISOString().slice(0, 7);
-    const amount = schoolFees({ ...student, registrationKind: enrollment.registrationKind === 'RENEWAL' ? 'RENEWAL' : 'NEW' }, enrollment.classroom).monthlyTuition;
-    if (strict && amount <= 0) throw new BadRequestException('Aucune mensualité n’est prévue pour cet élève.');
+    const grossAmount = schoolFees({ ...student, registrationKind: enrollment.registrationKind === 'RENEWAL' ? 'RENEWAL' : 'NEW' }, enrollment.classroom).monthlyTuition;
+    const priced = discountedTuition(grossAmount, await tx.tuitionDiscount.findFirst({ where: { studentId, academicYearId: year.id } }));
+    const amount = priced.exempt ? 0 : priced.amount;
+    if (strict && grossAmount <= 0) throw new BadRequestException('Aucune mensualité n’est prévue pour cet élève.');
     const existing = await tx.invoice.findMany({ where: { studentId, academicYearId: year.id, type: InvoiceType.TUITION, cancelledAt: null }, select: { billingMonth: true } });
     if (strict && existing.some(row => row.billingMonth === null)) {
       throw new BadRequestException('Des mensualités anciennes sans mois précis existent : confirmez leur mois dans Finances avant de payer l’année.');
     }
     const billed = new Set(existing.map(row => row.billingMonth));
-    const toCreate = amount > 0 ? monthsBetween(first, last).filter(month => !billed.has(month)).map(billingMonth => ({ billingMonth, label: MONTH_LABEL(billingMonth), amount })) : [];
+    const toCreate = amount > 0 ? monthsBetween(first, last).filter(month => !billed.has(month)).map(billingMonth => ({ billingMonth, label: MONTH_LABEL(billingMonth), amount, ...(priced.fields.discountAmount ? { grossAmount, discountAmount: priced.fields.discountAmount } : {}) })) : [];
+    const discountFields = priced.fields;
     const open = await tx.invoice.findMany({ where: { studentId, academicYearId: year.id, cancelledAt: null, balance: { gt: 0 } }, orderBy: [{ billingMonth: 'asc' }, { createdAt: 'asc' }], select: invoiceSelect });
     const total = toCreate.reduce((sum, row) => sum + row.amount, 0) + open.reduce((sum, row) => sum + row.balance, 0);
-    return { student, enrollment, year, toCreate, open, total };
+    return { student, enrollment, year, toCreate, open, total, discountFields };
   }
 
   /** Whole school year: creates the remaining monthly invoices and pays everything still due this year, in one go. */
@@ -112,7 +116,7 @@ export class FamilyBillingService {
         await tx.invoice.create({ data: {
           invoiceNumber: `FAC-${new Date().getFullYear()}-${randomUUID().toUpperCase()}`, studentId, academicYearId: plan.year.id,
           title: `Scolarité ${monthLabel(row.billingMonth)} - ${plan.enrollment.classroom.name}`, type: InvoiceType.TUITION, billingMonth: row.billingMonth,
-          tuitionPeriodKey: `TUITION:${studentId}:${plan.year.id}:${row.billingMonth}`, amount: row.amount, paidAmount: 0, balance: row.amount,
+          tuitionPeriodKey: `TUITION:${studentId}:${plan.year.id}:${row.billingMonth}`, amount: row.amount, paidAmount: 0, balance: row.amount, ...plan.discountFields,
           dueDate, status: InvoiceStatus.UNPAID, createdById: author.id, createdByName: author.name, createdByRole: author.role,
         } });
       }

@@ -1,4 +1,5 @@
 import { cashDay, openCashDay } from './cash-day';
+import { discountedTuition } from './tuition-discount';
 import { schoolFees, optionTariffs } from '../school/school-options';
 import { Inject, Injectable, NotFoundException, BadRequestException, Optional, ServiceUnavailableException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
@@ -367,6 +368,7 @@ export class FinancesService {
       if (academicYearId !== classroom.academicYearId) throw new BadRequestException('La classe ne correspond pas à l’année scolaire sélectionnée.');
       const result = { classroom: classroom.name, billingMonth: data.billingMonth, eligibleCount: 0, createdCount: 0, skippedCount: 0, reasons: {} as Record<string, number>, rows: [] as any[] };
       const skip = (reason: string) => { result.skippedCount++; result.reasons[reason] = (result.reasons[reason] || 0) + 1; };
+      const yearDiscounts = new Map((await tx.tuitionDiscount.findMany({ where: { academicYearId, studentId: { in: classroom.enrollments.map(row => row.studentId) } } })).map(row => [row.studentId, row] as const));
       for (const enrollment of classroom.enrollments) {
         const student = enrollment.student;
         const name = `${student.firstName} ${student.lastName}`;
@@ -377,14 +379,17 @@ export class FinancesService {
         if (existing) { skip('ALREADY_EXISTS'); result.rows.push({ studentId: student.id, name, action: 'SKIP', reason: 'ALREADY_EXISTS', invoiceNumber: existing.invoiceNumber }); continue; }
         const unknownLegacy = await tx.invoice.findFirst({ where: { studentId: student.id, academicYearId, type: InvoiceType.TUITION, billingMonth: null, cancelledAt: null } });
         if (unknownLegacy) { skip('LEGACY_MONTH_UNKNOWN'); result.rows.push({ studentId: student.id, name, action: 'SKIP', reason: 'LEGACY_MONTH_UNKNOWN', invoiceNumber: unknownLegacy.invoiceNumber }); continue; }
-        const amount = schoolFees(student, classroom).monthlyTuition;
-        if (amount <= 0) { skip('NO_MONTHLY_FEE'); result.rows.push({ studentId: student.id, name, action: 'SKIP', reason: 'NO_MONTHLY_FEE' }); continue; }
-        result.rows.push({ studentId: student.id, name, action: data.preview ? 'CREATE_PREVIEW' : 'CREATED', amount });
+        const grossAmount = schoolFees(student, classroom).monthlyTuition;
+        if (grossAmount <= 0) { skip('NO_MONTHLY_FEE'); result.rows.push({ studentId: student.id, name, action: 'SKIP', reason: 'NO_MONTHLY_FEE' }); continue; }
+        const priced = discountedTuition(grossAmount, yearDiscounts.get(student.id));
+        if (priced.exempt) { skip('FULL_YEAR_DISCOUNT'); result.rows.push({ studentId: student.id, name, action: 'SKIP', reason: 'FULL_YEAR_DISCOUNT' }); continue; }
+        const amount = priced.amount;
+        result.rows.push({ studentId: student.id, name, action: data.preview ? 'CREATE_PREVIEW' : 'CREATED', amount, ...(priced.fields.discountAmount ? { grossAmount, discountAmount: priced.fields.discountAmount } : {}) });
         if (!data.preview) {
           await tx.invoice.create({ data: {
             invoiceNumber: `FAC-${new Date().getFullYear()}-${randomUUID().toUpperCase()}`, studentId: student.id, academicYearId,
             title: `Scolarité ${monthLabel} - ${classroom.name}`, type: InvoiceType.TUITION, billingMonth: data.billingMonth,
-            tuitionPeriodKey: `TUITION:${student.id}:${academicYearId}:${data.billingMonth}`, amount, paidAmount: 0, balance: amount,
+            tuitionPeriodKey: `TUITION:${student.id}:${academicYearId}:${data.billingMonth}`, amount, paidAmount: 0, balance: amount, ...priced.fields,
             dueDate, status: InvoiceStatus.UNPAID, createdById: author.id, createdByName: author.name, createdByRole: author.role,
           } });
           result.createdCount++;

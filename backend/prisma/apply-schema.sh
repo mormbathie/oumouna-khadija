@@ -12,3 +12,4 @@ node prisma/apply-fee-grid.cjs
 node prisma/apply-tuition-options-fix.cjs
 node prisma/apply-boarder-tariff.cjs
 node prisma/apply-boarder-discounted-tuition.cjs
+node prisma/apply-yearly-tuition-discount.cjs

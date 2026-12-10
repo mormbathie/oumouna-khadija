@@ -338,6 +338,8 @@ export const studentsApi = {
   update: (id: string, data: any) => api.put(`/students/${id}`, data).then((r) => r.data),
   assignQuranCircle: (data: { studentIds: string[]; quranCircle: string | null }) =>
     api.put('/students/quran-circle/batch', data).then((r) => r.data),
+  setTuitionDiscount: (id: string, data: { amount: number; type: string; reason: string }) =>
+    api.put(`/students/${id}/tuition-discount`, data).then((r) => r.data),
   applyRegistrationDiscount: (id: string, data: { invoiceId: string; amount: number; type: string; reason: string }) =>
     api.put(`/students/${id}/registration-discount`, data).then((r) => r.data),
   refundRegistrationDiscount: (id: string, data: { invoiceId: string; refundedOn: string; paymentMethod: string; recipient: string; requestKey: string }) =>

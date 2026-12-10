@@ -52,6 +52,13 @@ export class StudentsController {
     return this.studentsService.applyRegistrationDiscount(id, body, actor);
   }
 
+  @Put(':id/tuition-discount')
+  @Roles('DIRECTEUR', 'ADMIN')
+  @ApiOperation({ summary: 'Accorder, modifier ou retirer la réduction sur les mensualités de toute l’année en cours' })
+  async setTuitionDiscount(@Param('id') id: string, @Body() body: any, @CurrentUser() actor: any) {
+    return this.studentsService.setTuitionDiscount(id, body, actor);
+  }
+
   @Post(':id/registration-discount/refund')
   @Roles('COMPTABLE', 'ADMIN')
   @ApiOperation({ summary: 'Enregistrer la remise au parent du trop-perçu approuvé par la direction' })

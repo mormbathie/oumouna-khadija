@@ -3,6 +3,7 @@ import { seesFamilies, taughtBy, teacherEmails, teaches, withoutFamily } from '.
 import { findOrCreateParent } from '../parents/parent-identity';
 import { syncOpenTuition } from '../finances/tuition-sync';
 import { syncRegistrationInvoice } from '../finances/registration-sync';
+import { applyYearDiscountToInvoices } from '../finances/tuition-discount';
 import { feeBreakdown, schoolFees, schoolOptions, validatePersonalOptions, validateProgramAge, validateOptionsForClass, registrationAdjustment, registrationSnapshot } from '../school/school-options';
 import { Injectable, NotFoundException, BadRequestException, ConflictException, ForbiddenException } from '@nestjs/common';
 import { DocumentsService } from '../documents/documents.service';
@@ -95,8 +96,9 @@ export class StudentsService {
         ...(!isTeacher && !isOustaz ? {
           invoices: {
             where: { cancelledAt: null },
-            select: { amount: true, paidAmount: true, balance: true, status: true },
+            select: { amount: true, paidAmount: true, balance: true, status: true, discountAmount: true, academicYear: { select: { isCurrent: true } } },
           },
+          tuitionDiscounts: { where: { academicYear: { isCurrent: true } }, select: { amount: true, type: true } },
         } : {}),
       },
       orderBy: { lastName: 'asc' },
@@ -133,6 +135,7 @@ export class StudentsService {
         },
         ...(!isTeacher && !isOustaz ? {
           invoices: { include: { payments: true }, orderBy: { createdAt: 'desc' } },
+          tuitionDiscounts: { where: { academicYear: { isCurrent: true } } },
         } : {}),
         grades: {
           include: { subject: true },
@@ -559,6 +562,36 @@ export class StudentsService {
       } });
     });
     return this.findOne(studentId, { roles: ['ADMIN', 'DIRECTEUR'] });
+  }
+
+  /** Discount for the whole current school year on every monthly invoice (amount 0 removes it). */
+  async setTuitionDiscount(studentId: string, data: { amount?: number; type?: string; reason?: string }, actor: ActingUser) {
+    const author = actorStamp(actor);
+    const amount = Number(data?.amount);
+    if (!Number.isInteger(amount) || amount < 0) throw new BadRequestException('Le montant de la réduction doit être un nombre entier positif ou zéro.');
+    const type = String(data?.type || '').trim();
+    if (amount > 0 && !['DISCOUNT', 'SOCIAL_CASE', 'STAFF_CHILD_NP', 'STAFF_CHILD_P'].includes(type)) throw new BadRequestException('Choisissez un type de réduction valide.');
+    const reason = String(data?.reason || '').trim();
+    if (reason.length > 1000) throw new BadRequestException('Le motif ne peut pas dépasser 1 000 caractères.');
+    const result = await this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw(Prisma.sql`SELECT id FROM "Student" WHERE id = ${studentId} FOR UPDATE`);
+      const enrollment = await tx.enrollment.findFirst({ where: { studentId, academicYear: { isCurrent: true } }, include: { academicYear: true } });
+      if (!enrollment) throw new BadRequestException('L’élève n’est pas inscrit pour l’année en cours.');
+      const academicYearId = enrollment.academicYearId;
+      const previous = await tx.tuitionDiscount.findUnique({ where: { studentId_academicYearId: { studentId, academicYearId } } });
+      if (!amount && !previous) throw new BadRequestException('Cet élève n’a pas de réduction annuelle.');
+      const discount = amount
+        ? await tx.tuitionDiscount.upsert({ where: { studentId_academicYearId: { studentId, academicYearId } }, create: { studentId, academicYearId, amount, type, reason: reason || null, approvedById: author.id, approvedByName: author.name }, update: { amount, type, reason: reason || null, source: 'MANUAL', approvedById: author.id, approvedByName: author.name } })
+        : (await tx.tuitionDiscount.delete({ where: { id: previous!.id } }), null);
+      const applied = await applyYearDiscountToInvoices(tx, { studentId, academicYearId, discount });
+      await tx.businessAudit.create({ data: {
+        action: amount ? 'TUITION_YEAR_DISCOUNT_SET' : 'TUITION_YEAR_DISCOUNT_REMOVED', entityId: studentId,
+        actorId: author.id, actorName: author.name, actorRole: author.role, reason: reason || (amount ? null : 'Réduction annuelle retirée par la direction.'),
+        details: JSON.stringify({ academicYear: enrollment.academicYear.name, previousAmount: previous?.amount ?? 0, amount, type: amount ? type : null, changedInvoices: applied.changed, keptInvoices: applied.kept }),
+      } });
+      return applied;
+    }, { timeout: 30000 });
+    return { ...(await this.findOne(studentId, { roles: ['ADMIN', 'DIRECTEUR'] })), tuitionDiscountResult: result };
   }
 
   async refundRegistrationDiscount(studentId: string, data: { invoiceId?: string; refundedOn?: string; paymentMethod?: PaymentMethod; recipient?: string; requestKey?: string }, actor: ActingUser) {

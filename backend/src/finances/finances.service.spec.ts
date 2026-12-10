@@ -95,10 +95,31 @@ describe('Oumouna Khadija tuition', () => {
     prisma.student = { findUnique: jest.fn(async ({where}: any) => ({ id: where.id, status: 'ACTIVE', fullDay: where.id !== 'ordinary' })) };
     prisma.enrollment = { findUnique: jest.fn(async () => ({ status: 'REGISTERED' })) };
     prisma.$executeRaw = jest.fn(); prisma.$transaction = jest.fn(async (fn: any) => fn(prisma));
+    prisma.tuitionDiscount = { findMany: jest.fn(async () => []) };
     const service = new FinancesService(prisma);
     const result = await service.generateTuitionInvoicesForClass({classroomId:'class',billingMonth:'2026-11',dueDate:'2026-11-01'}, {userId:'agent',username:'agent',roles:['ADMIN']});
     expect(prisma.invoice.create.mock.calls.map(([args]:any[])=>[args.data.studentId,args.data.amount,args.data.balance])).toEqual([['full',15000,15000],['ordinary',15000,15000]]);
     expect(result.createdCount).toBe(2);
+  });
+
+  it('bills a yearly discount on every month and creates nothing for an exempted pupil', async () => {
+    const pupil = (id: string) => ({ studentId: id, enrollmentDate: new Date('2026-09-01'), student: { id, firstName: id, lastName: id, fullDay: false, departure: null } });
+    const prisma: any = {
+      classroom: { findUnique: jest.fn().mockResolvedValue({ id: 'class', name: 'CP', level: 'CP', program: 'FRANCO_ARABE', monthlyTuition: 25000, registrationFee: 50000, academicYearId: 'year', enrollments: [pupil('reduced'), pupil('exempt'), pupil('normal')] }) },
+      invoice: { findFirst: jest.fn().mockResolvedValue(null), create: jest.fn().mockResolvedValue({}) },
+      tuitionDiscount: { findMany: jest.fn(async () => [
+        { studentId: 'reduced', amount: 10000, type: 'SOCIAL_CASE', reason: null, approvedById: 'd', approvedByName: 'Directeur', updatedAt: new Date() },
+        { studentId: 'exempt', amount: 999999, type: 'STAFF_CHILD_P', reason: null, approvedById: 'd', approvedByName: 'Directeur', updatedAt: new Date() },
+      ]) },
+    };
+    prisma.$executeRaw = jest.fn(); prisma.$transaction = jest.fn(async (fn: any) => fn(prisma));
+    const result = await new FinancesService(prisma).generateTuitionInvoicesForClass({ classroomId: 'class', billingMonth: '2026-12', dueDate: '2026-12-05' }, { userId: 'agent', username: 'agent', roles: ['ADMIN'] });
+    const created = prisma.invoice.create.mock.calls.map(([args]: any[]) => args.data);
+    const normal = created.find((row: any) => row.studentId === 'normal').amount;
+    const reduced = created.find((row: any) => row.studentId === 'reduced');
+    expect(reduced).toMatchObject({ amount: normal - 10000, grossAmount: normal, discountAmount: 10000, discountType: 'SOCIAL_CASE' });
+    expect(created.some((row: any) => row.studentId === 'exempt')).toBe(false);
+    expect(result.reasons.FULL_YEAR_DISCOUNT).toBe(1);
   });
 });
 
