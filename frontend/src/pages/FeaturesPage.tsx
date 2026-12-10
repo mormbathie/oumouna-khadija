@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { ToggleRight } from 'lucide-react';
 import { featuresApi } from '../services/api';
 import type { FeatureInfo } from '../services/api';
+import { AccessPermissionsSettings } from '../components/AccessPermissionsSettings';
 
 const order = ['Scolarité', 'Présences', 'Familles', 'Internat', 'Préscolaire', 'Comptabilité', 'Administration'];
 
@@ -58,5 +59,6 @@ export function FeaturesPage() {
         </li>;
       })}</ul>
     </section>)}
+    <AccessPermissionsSettings/>
   </div>;
 }

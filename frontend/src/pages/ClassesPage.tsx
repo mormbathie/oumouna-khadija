@@ -12,7 +12,7 @@ import {
   Pencil,
   X
 } from 'lucide-react';
-import { classesApi } from '../services/api';
+import { classesApi, permissionsApi } from '../services/api';
 import { useAuth } from '../auth/AuthContext';
 
 const defaultProgram = programs[0];
@@ -25,7 +25,14 @@ const emptyClassForm = () => ({
 
 export const ClassesPage: React.FC = () => {
   const { hasRole } = useAuth();
-  const canManage = hasRole(['ADMIN', 'DIRECTEUR', 'COMPTABLE']);
+  const isAdmin = hasRole('ADMIN');
+  const [rights, setRights] = useState<Record<string, boolean>>({});
+  useEffect(() => { permissionsApi.mine().then(setRights).catch(() => setRights({})); }, []);
+  const canManageClasses = isAdmin || Boolean(rights['classes.manage']);
+  const canEditAmounts = isAdmin || Boolean(rights['classes.amounts']);
+  const canAssignTeachers = isAdmin || Boolean(rights['classes.teachers']);
+  const canManageSubjects = isAdmin || Boolean(rights['subjects.manage']);
+  const canSeeTeachers = hasRole(['ADMIN', 'DIRECTEUR', 'COMPTABLE']);
   const [teachers, setTeachers] = useState<any[]>([]);
   const [classes, setClasses] = useState<any[]>([]);
   const [subjects, setSubjects] = useState<any[]>([]);
@@ -46,7 +53,7 @@ export const ClassesPage: React.FC = () => {
     try {
       if (!background) setLoading(true);
       const [cls, subs, teacherList] = await Promise.all([
-        classesApi.getAll(), classesApi.getSubjects(), canManage ? classesApi.getTeachers() : Promise.resolve([]),
+        classesApi.getAll(), classesApi.getSubjects(), canSeeTeachers ? classesApi.getTeachers() : Promise.resolve([]),
       ]);
       setClasses(cls);
       setSubjects(subs);
@@ -115,7 +122,10 @@ export const ClassesPage: React.FC = () => {
         monthlyTuition: Number(classForm.monthlyTuition),
         registrationFee: Number(classForm.registrationFee),
         teacherId: classForm.teacherId || null,
-      };
+      } as any;
+      // Only send what this account may change: the server refuses the rest.
+      if (!canEditAmounts) { delete payload.monthlyTuition; delete payload.registrationFee; }
+      if (!canAssignTeachers) delete payload.teacherId;
       if (editingClassId) await classesApi.update(editingClassId, payload);
       else await classesApi.create(payload);
       setShowClassModal(false);
@@ -153,14 +163,14 @@ export const ClassesPage: React.FC = () => {
             Préscolaire, Tahfiz et enseignement franco-arabe</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          {canManage && <button
+          {canManageClasses && <button
             onClick={() => { setEditingClassId(null); setClassForm(emptyClassForm()); setShowClassModal(true); }}
             className="inline-flex items-center space-x-2 bg-white hover:bg-amber-50 text-amber-700 border border-amber-200 px-4 py-2.5 rounded-xl font-medium text-sm transition"
           >
             <School className="w-4 h-4" />
             <span>{t("Create a class")}</span>
           </button>}
-          {canManage && <button
+          {canManageSubjects && <button
             onClick={() => { setEditingSubjectId(null); setSubName(''); setSubCode(''); setSubCoeff(1); setShowSubjectModal(true); }}
             className="inline-flex items-center space-x-2 bg-amber-600 hover:bg-amber-700 text-white px-4 py-2.5 rounded-xl font-medium text-sm shadow-md transition"
           >
@@ -180,7 +190,7 @@ export const ClassesPage: React.FC = () => {
               <School className="w-8 h-8 text-amber-600 mx-auto mb-3" />
               <p className="font-semibold text-slate-800">{t("No classes have been created yet.")}</p>
               <p className="text-xs text-slate-500 mt-1">{t("Create a class before assigning students.")}</p>
-              {canManage && <button
+              {canManageClasses && <button
                 type="button"
                 onClick={() => setShowClassModal(true)}
                 className="mt-4 inline-flex items-center space-x-2 bg-amber-600 hover:bg-amber-700 text-white px-4 py-2 rounded-lg text-xs font-semibold"
@@ -209,10 +219,10 @@ export const ClassesPage: React.FC = () => {
                 </p>
                 {c.coTeachers?.length > 0 && <p className="mt-0.5 text-xs text-slate-500">Autres professeurs : {c.coTeachers.map((row: any) => `${row.user.firstName} ${row.user.lastName}`).join(', ')}</p>}
               </div>
-              {canManage && <button type="button" onClick={() => editClass(c)} className="inline-flex items-center gap-1.5 rounded-lg border border-amber-200 px-3 py-2 text-xs font-semibold text-amber-800 hover:bg-amber-50"><Pencil className="h-3.5 w-3.5" />{t("Edit class")}</button>}
+              {canManageClasses && <button type="button" onClick={() => editClass(c)} className="inline-flex items-center gap-1.5 rounded-lg border border-amber-200 px-3 py-2 text-xs font-semibold text-amber-800 hover:bg-amber-50"><Pencil className="h-3.5 w-3.5" />{t("Edit class")}</button>}
 
-              {canManage && <label className="block text-xs font-medium text-slate-600">{t("Assign a teacher")}<select value={c.teacherId || ''} onChange={(event) => void handleAssignTeacher(c.id, event.target.value)} className="mt-1 w-full rounded-lg border border-slate-200 bg-white p-2 text-xs"><option value="">{t("No teacher")}</option>{teachers.map((teacher) => <option key={teacher.id} value={teacher.id}>{teacher.firstName} {teacher.lastName} · {teacher.email}</option>)}</select></label>}
-              {canManage && teachers.length > 0 && <details className="rounded-lg border border-slate-200 p-2 text-xs"><summary className="cursor-pointer font-medium text-slate-600">Autres professeurs de la classe ({c.coTeachers?.length || 0}) — arabe, Coran, sport…</summary>
+              {canAssignTeachers && <label className="block text-xs font-medium text-slate-600">{t("Assign a teacher")}<select value={c.teacherId || ''} onChange={(event) => void handleAssignTeacher(c.id, event.target.value)} className="mt-1 w-full rounded-lg border border-slate-200 bg-white p-2 text-xs"><option value="">{t("No teacher")}</option>{teachers.map((teacher) => <option key={teacher.id} value={teacher.id}>{teacher.firstName} {teacher.lastName} · {teacher.email}</option>)}</select></label>}
+              {canAssignTeachers && teachers.length > 0 && <details className="rounded-lg border border-slate-200 p-2 text-xs"><summary className="cursor-pointer font-medium text-slate-600">Autres professeurs de la classe ({c.coTeachers?.length || 0}) — arabe, Coran, sport…</summary>
                 <div className="mt-2 grid gap-1">{teachers.filter((teacher) => teacher.id !== c.teacherId).map((teacher) => <label key={teacher.id} className="flex min-h-9 items-center gap-2"><input type="checkbox" className="h-4 w-4 accent-amber-600" checked={(c.coTeachers || []).some((row: any) => row.userId === teacher.id)} onChange={() => void toggleCoTeacher(c, teacher.id)} />{teacher.firstName} {teacher.lastName}</label>)}</div>
                 <p className="mt-1 text-[11px] text-slate-500">Chaque professeur coché voit les élèves de la classe et peut faire l’appel et saisir les notes.</p></details>}
 
@@ -253,7 +263,7 @@ export const ClassesPage: React.FC = () => {
                 <td className="px-4 py-3 font-semibold text-slate-800">{sub.name}</td>
                 <td className="px-4 py-3 text-center font-bold text-slate-700">{sub.coefficient}</td>
                 <td className="px-5 py-3 text-right">
-                  {canManage ? <button type="button" onClick={() => editSubject(sub)} className="inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-amber-800 hover:bg-amber-50"><Pencil className="h-3 w-3" />{t("Edit")}</button> : <span className="inline-flex items-center gap-1 text-amber-800"><CheckCircle2 className="h-3 w-3" />{t("Active")}</span>}
+                  {canManageSubjects ? <button type="button" onClick={() => editSubject(sub)} className="inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-amber-800 hover:bg-amber-50"><Pencil className="h-3 w-3" />{t("Edit")}</button> : <span className="inline-flex items-center gap-1 text-amber-800"><CheckCircle2 className="h-3 w-3" />{t("Active")}</span>}
                 </td>
               </tr>
             ))}
@@ -262,7 +272,7 @@ export const ClassesPage: React.FC = () => {
       </div>
 
       {/* Modal: Create a class */}
-      {showClassModal && canManage && (
+      {showClassModal && canManageClasses && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
           <div className="bg-white rounded-2xl shadow-2xl max-w-xl w-full max-h-[90vh] overflow-y-auto">
             <div className="p-6 border-b border-slate-100 flex items-center justify-between">
@@ -320,14 +330,14 @@ export const ClassesPage: React.FC = () => {
                   />
                 </div>
 
-                <div className="sm:col-span-2">
+                {canAssignTeachers && <div className="sm:col-span-2">
                   <label className="font-medium text-slate-700 block mb-1">{t("Enseignant responsable")}</label>
                   <select value={classForm.teacherId} onChange={(e) => setClassForm((prev) => ({ ...prev, teacherId: e.target.value }))} className="w-full rounded-lg border border-slate-200 bg-white p-2.5 focus:ring-2 focus:ring-amber-500">
                     <option value="">{t("Affecter plus tard")}</option>
                     {teachers.map((teacher) => <option key={teacher.id} value={teacher.id}>{teacher.firstName} {teacher.lastName} · {teacher.email}</option>)}
                   </select>
                   {teachers.length === 0 && <p className="mt-1 text-[11px] text-slate-400">{t("Create a user with the Teacher role in User Management.")}</p>}
-                </div>
+                </div>}
 
                 <div>
                   <label className="font-medium text-slate-700 block mb-1">{t("Initial amount to invoice (FCFA)")}</label>
@@ -335,8 +345,9 @@ export const ClassesPage: React.FC = () => {
                     type="number"
                     min="0"
                     value={classForm.registrationFee}
+                    disabled={!canEditAmounts}
                     onChange={(e) => setClassForm((prev) => ({ ...prev, registrationFee: Number(e.target.value) }))}
-                    className="w-full p-2.5 border border-slate-200 rounded-lg focus:ring-2 focus:ring-amber-500"
+                    className="w-full p-2.5 border border-slate-200 rounded-lg focus:ring-2 focus:ring-amber-500 disabled:bg-slate-100 disabled:text-slate-500"
                   />
                 </div>
 
@@ -346,12 +357,14 @@ export const ClassesPage: React.FC = () => {
                     type="number"
                     min="0"
                     value={classForm.monthlyTuition}
+                    disabled={!canEditAmounts}
                     onChange={(e) => setClassForm((prev) => ({ ...prev, monthlyTuition: Number(e.target.value) }))}
-                    className="w-full p-2.5 border border-slate-200 rounded-lg focus:ring-2 focus:ring-amber-500"
+                    className="w-full p-2.5 border border-slate-200 rounded-lg focus:ring-2 focus:ring-amber-500 disabled:bg-slate-100 disabled:text-slate-500"
                   />
                 </div>
               </div>
 
+              {!canEditAmounts && <p className="rounded-lg bg-amber-50 p-2.5 text-[11px] text-amber-800">Vous ne pouvez pas modifier les montants. {editingClassId ? 'Les montants actuels de la classe restent inchangés.' : 'La nouvelle classe reprend les montants d’une classe du même niveau ; la direction pourra les ajuster.'}</p>}
               <p className="text-[11px] text-slate-500">
                 {t("If there is no school year yet, it will be created with the first class.")}</p>
 
@@ -376,7 +389,7 @@ export const ClassesPage: React.FC = () => {
       )}
 
       {/* Modal: Add Subject */}
-      {showSubjectModal && canManage && (
+      {showSubjectModal && canManageSubjects && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
           <div className="bg-white rounded-2xl shadow-2xl max-w-md w-full">
             <div className="p-6 border-b border-slate-100 flex items-center justify-between">

@@ -150,7 +150,7 @@ export class ClassesService {
     academicYearId?: string;
     teacherId?: string;
     program?: string;
-  }) {
+  }, options: { inheritAmounts?: boolean } = {}) {
     if (typeof data.name !== 'string' || !data.name.trim()) throw new BadRequestException('Le nom de la classe est obligatoire.');
     if (!LEVELS.includes(data.level)) throw new BadRequestException('Niveau invalide.');
     if (data.program && !PROGRAMS.includes(data.program)) throw new BadRequestException('Formule scolaire invalide.');
@@ -163,6 +163,13 @@ export class ClassesService {
       throw new NotFoundException('Année scolaire introuvable');
     }
 
+    if (options.inheritAmounts) {
+      const select = { monthlyTuition: true, registrationFee: true, reenrollmentFee: true };
+      const sameLevel = { academicYearId: academicYear.id, level: data.level };
+      const source = (data.program ? await this.prisma.classroom.findFirst({ where: { ...sameLevel, program: data.program }, orderBy: { name: 'asc' }, select }) : null)
+        ?? await this.prisma.classroom.findFirst({ where: sameLevel, orderBy: { name: 'asc' }, select });
+      if (source) data = { ...data, ...source };
+    }
     return this.prisma.classroom.create({
       data: {
         name: data.name.trim(),

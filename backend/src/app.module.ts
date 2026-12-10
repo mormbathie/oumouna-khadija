@@ -16,6 +16,7 @@ import { DataTransferModule } from './data-transfer/data-transfer.module';
 import { NotificationsModule } from './notifications/notifications.module';
 import { BoardingModule } from './boarding/boarding.module';
 import { FeaturesModule } from './features/features.module';
+import { PermissionsModule } from './permissions/permissions.module';
 import { ClassListsModule } from './class-lists/class-lists.module';
 import { FeeGridModule } from './fee-grid/fee-grid.module';
 import { CashbookModule } from './cashbook/cashbook.module';
@@ -39,6 +40,7 @@ import { AppService } from './app.service';
     }),
     PrismaModule,
     FeaturesModule,
+    PermissionsModule,
     FeeGridModule,
     AuthModule,
     ClassesModule,

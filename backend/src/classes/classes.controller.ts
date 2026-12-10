@@ -5,13 +5,18 @@ import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
+import { PermissionsService } from '../permissions/permissions.service';
+
+const AMOUNT_FIELDS = ['monthlyTuition', 'registrationFee', 'reenrollmentFee'] as const;
+const CLASS_FIELDS = ['name', 'level', 'capacity', 'program', 'academicYearId'] as const;
+const has = (body: any, fields: readonly string[]) => fields.some(field => body?.[field] !== undefined);
 
 @ApiTags('Classes & Matières')
 @Controller('classes')
 @UseGuards(JwtAuthGuard, RolesGuard)
 @ApiBearerAuth()
 export class ClassesController {
-  constructor(private readonly classesService: ClassesService) {}
+  constructor(private readonly classesService: ClassesService, private readonly permissions: PermissionsService) {}
 
   @Get()
   @Roles('ADMIN', 'DIRECTEUR', 'COMPTABLE', 'ENSEIGNANT', 'CONTROLEUR_PRESENCE')
@@ -41,14 +46,16 @@ export class ClassesController {
   @Post('subjects')
   @Roles('ADMIN', 'DIRECTEUR', 'COMPTABLE')
   @ApiOperation({ summary: 'Ajouter une matière' })
-  async createSubject(@Body() body: { name: string; code: string; coefficient?: number; level?: string }) {
+  async createSubject(@Body() body: { name: string; code: string; coefficient?: number; level?: string }, @CurrentUser() user: any) {
+    this.permissions.assert(user, 'subjects.manage');
     return this.classesService.createSubject(body);
   }
 
   @Put('subjects/:id')
   @Roles('ADMIN', 'DIRECTEUR', 'COMPTABLE')
   @ApiOperation({ summary: 'Modifier une matière' })
-  async updateSubject(@Param('id') id: string, @Body() body: { name?: string; code?: string; coefficient?: number; level?: string | null }) {
+  async updateSubject(@Param('id') id: string, @Body() body: { name?: string; code?: string; coefficient?: number; level?: string | null }, @CurrentUser() user: any) {
+    this.permissions.assert(user, 'subjects.manage');
     return this.classesService.updateSubject(id, body);
   }
 
@@ -75,14 +82,23 @@ export class ClassesController {
   @Post()
   @Roles('ADMIN', 'DIRECTEUR', 'COMPTABLE')
   @ApiOperation({ summary: 'Créer une nouvelle classe' })
-  async create(@Body() body: any) {
-    return this.classesService.create(body);
+  async create(@Body() body: any, @CurrentUser() user: any) {
+    this.permissions.assert(user, 'classes.manage');
+    if (body?.teacherId) this.permissions.assert(user, 'classes.teachers');
+    if (this.permissions.can(user, 'classes.amounts')) return this.classesService.create(body);
+    // Without the amounts right, the new class takes the amounts of a class of the same level.
+    const rest = { ...(body || {}) };
+    for (const field of AMOUNT_FIELDS) delete rest[field];
+    return this.classesService.create(rest, { inheritAmounts: true });
   }
 
   @Put(':id')
   @Roles('ADMIN', 'DIRECTEUR', 'COMPTABLE')
   @ApiOperation({ summary: 'Modifier une classe' })
-  async update(@Param('id') id: string, @Body() body: any) {
+  async update(@Param('id') id: string, @Body() body: any, @CurrentUser() user: any) {
+    if (has(body, CLASS_FIELDS)) this.permissions.assert(user, 'classes.manage');
+    if (has(body, AMOUNT_FIELDS)) this.permissions.assert(user, 'classes.amounts');
+    if (has(body, ['teacherId', 'coTeacherIds'])) this.permissions.assert(user, 'classes.teachers');
     return this.classesService.update(id, body);
   }
 }

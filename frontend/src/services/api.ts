@@ -223,6 +223,13 @@ export const boardingApi = {
 };
 
 export type FeatureInfo = { key: string; label: string; description: string; category: string; parent?: string; defaultEnabled: boolean; enabled: boolean; effective: boolean };
+export type AccessPermission = { key: string; category: string; label: string; description: string; roles: string[] };
+export const permissionsApi = {
+  mine: () => api.get<Record<string, boolean>>('/permissions/me').then((r) => r.data),
+  list: () => api.get<{ roles: string[]; permissions: AccessPermission[] }>('/permissions').then((r) => r.data),
+  set: (key: string, roles: string[]) => api.put<{ roles: string[]; permissions: AccessPermission[] }>(`/permissions/${encodeURIComponent(key)}`, { roles }).then((r) => r.data),
+};
+
 export const featuresApi = {
   states: () => api.get<Record<string, boolean>>('/features').then((r) => r.data),
   list: () => api.get<FeatureInfo[]>('/features/admin').then((r) => r.data),
