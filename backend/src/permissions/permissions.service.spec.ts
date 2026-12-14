@@ -18,7 +18,7 @@ const accountant = { roles: ['COMPTABLE'] };
 describe('PermissionsService', () => {
   it('gives the accountant classes, subjects and teachers by default, never the amounts', async () => {
     const service = new PermissionsService(prisma()); await service.reload();
-    expect(await service.mine(accountant)).toEqual({ 'classes.manage': true, 'classes.amounts': false, 'classes.teachers': true, 'subjects.manage': true });
+    expect(await service.mine(accountant)).toEqual({ 'classes.manage': true, 'classes.amounts': false, 'classes.teachers': true, 'subjects.manage': true, 'certificates.create': true, 'certificates.cancel': false });
     expect(service.can({ roles: ['DIRECTEUR'] }, 'classes.amounts')).toBe(true);
     expect(service.can({ roles: ['ADMIN'] }, 'classes.amounts')).toBe(true);
     expect(() => service.assert(accountant, 'classes.amounts')).toThrow(ForbiddenException);

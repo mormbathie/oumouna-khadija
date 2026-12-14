@@ -1,6 +1,8 @@
 import { RefundsPage } from './pages/RefundsPage';
 import { RegistrationReportPage } from './pages/RegistrationReportPage';
 import { DirectorReportsPage } from './pages/DirectorReportsPage';
+import { CertificatesPage } from './pages/CertificatesPage';
+import { CertificateVerificationPage } from './pages/CertificateVerificationPage';
 import { TeacherBadgePage } from './pages/TeacherBadgePage';
 import { ParentPortalPage } from './pages/ParentPortalPage';
 import { AcademicTransitionPage } from './pages/AcademicTransitionPage';
@@ -83,6 +85,7 @@ export const App: React.FC = () => (
       <Routes>
         <Route path="/login" element={<LoginPage />} />
         <Route path="/verifier/:code" element={<ReceiptVerificationPage />} />
+        <Route path="/verifier-certificat/:code" element={<CertificateVerificationPage />} />
         <Route path="/" element={<RequireAuth><Layout /></RequireAuth>}>
           <Route index element={<RequireRoles roles={['ADMIN', 'DIRECTEUR', 'COMPTABLE']}><DashboardPage /></RequireRoles>} />
           <Route path="students" element={<RequireRoles roles={['ADMIN', 'DIRECTEUR', 'COMPTABLE', 'ENSEIGNANT', 'PARENT']}><StudentsPage /></RequireRoles>} />
@@ -105,6 +108,7 @@ export const App: React.FC = () => (
           <Route path="cashbook" element={<RequireFeature feature="cashbook"><RequireRoles roles={['ADMIN', 'DIRECTEUR', 'COMPTABLE']}><CashbookPage /></RequireRoles></RequireFeature>} />
           <Route path="refunds" element={<RequireRoles roles={['ADMIN', 'DIRECTEUR', 'COMPTABLE']}><RefundsPage /></RequireRoles>} />
           <Route path="finance-control" element={<RequireRoles roles={['ADMIN', 'DIRECTEUR', 'COMPTABLE']}><FinanceControlPage /></RequireRoles>} />
+          <Route path="certificates" element={<RequireRoles roles={['ADMIN','DIRECTEUR','COMPTABLE']}><CertificatesPage /></RequireRoles>} />
           <Route path="reports" element={<RequireRoles roles={['ADMIN','DIRECTEUR','COMPTABLE']}><DirectorReportsPage /></RequireRoles>} />
           <Route path="registration-report" element={<RequireRoles roles={['ADMIN','DIRECTEUR','COMPTABLE']}><RegistrationReportPage /></RequireRoles>} />
           <Route path="teacher-badge" element={<RequireFeature feature="staffAttendance"><RequireRoles roles={['ENSEIGNANT']}><TeacherBadgePage /></RequireRoles></RequireFeature>} />

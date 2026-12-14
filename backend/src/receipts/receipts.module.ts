@@ -8,5 +8,6 @@ import { ReceiptsService } from './receipts.service';
   imports: [AuthModule, PrismaModule],
   controllers: [ReceiptVerificationController, ReceiptsController],
   providers: [ReceiptsService],
+  exports: [ReceiptsService],
 })
 export class ReceiptsModule {}

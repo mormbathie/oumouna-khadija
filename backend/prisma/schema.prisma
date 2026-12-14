@@ -1172,3 +1172,35 @@ model DirectorReport {
   @@index([kind, periodKey])
   @@index([createdAt])
 }
+
+// School certificate (certificat de scolarité) issued to a pupil. The text is kept as printed, so a
+// reprint is identical; its QR code lets anyone check it online. The pupil is referenced by id only:
+// a certificate stays in the register even if the pupil record is removed later.
+model SchoolCertificate {
+  id                 String    @id @default(uuid())
+  number             String    @unique // CS-2026-0001
+  year               Int
+  sequence           Int
+  studentId          String
+  studentName        String
+  matricule          String
+  academicYearName   String
+  classroomName      String?
+  content            Json // { paragraphs, identity, situation… } as printed
+  purpose            String?
+  place              String
+  issuedOn           DateTime  @db.Date
+  signerName         String
+  signerTitle        String
+  createdById        String
+  createdByName      String
+  createdByRole      String
+  createdAt          DateTime  @default(now())
+  cancelledAt        DateTime?
+  cancellationReason String?
+  cancelledByName    String?
+
+  @@unique([year, sequence])
+  @@index([studentId])
+  @@index([createdAt])
+}

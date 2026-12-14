@@ -465,3 +465,21 @@ export const directorReportsApi = {
   saveSettings: (settings: DirectorReportSettings) => api.put<DirectorReportSettingsView>('/director-reports/settings', settings).then((r) => r.data),
   send: (kind: 'DAILY' | 'MONTHLY', period?: string) => api.post<DirectorReport>('/director-reports/send', { kind, period }, { timeout: 180000 }).then((r) => r.data),
 };
+
+export type CertificateContent = { title: string; intro: string; identity: [string, string][]; paragraphs: string[]; situation: 'ENROLLED' | 'DEPARTED' | 'PAST'; issued: string; studentName: string };
+export type CertificateStudent = { id: string; firstName: string; lastName: string; matricule: string; gender: string; dateOfBirth: string; placeOfBirth: string | null; status: string; departure: { departedOn: string } | null; years: { id: string; name: string; isCurrent: boolean; classroom: string }[] };
+export type CertificateRecord = { id: string; number: string; studentId: string; studentName: string; matricule: string; academicYearName: string; classroomName: string | null; purpose: string | null; issuedOn: string; createdByName: string; createdAt: string; cancelledAt: string | null; cancellationReason: string | null; cancelledByName: string | null };
+export type CertificateDocument = { certificate: CertificateRecord & { content: CertificateContent; place: string; signerName: string; signerTitle: string }; seal: { code: string; path: string; stamp: string | null; signature: string | null } };
+export type CertificateInput = { studentId: string; academicYearId?: string; purpose?: string; note?: string; place?: string; issuedOn?: string };
+export type CertificateCheck = { valid: false } | { valid: true; cancelled: boolean; number: string; studentName: string; academicYear: string; classroom: string | null; issuedOn: string; situation: string | null };
+
+/** Certificats de scolarité: register, creation, reprint, cancellation and public check. */
+export const certificatesApi = {
+  list: (params: { search?: string; before?: string } = {}) => api.get<{ items: CertificateRecord[]; more: boolean }>('/certificates', { params }).then((r) => r.data),
+  students: (search: string) => api.get<CertificateStudent[]>('/certificates/students', { params: { search } }).then((r) => r.data),
+  preview: (input: CertificateInput) => api.post<CertificateContent & { signerName: string; signerTitle: string }>('/certificates/preview', input).then((r) => r.data),
+  create: (input: CertificateInput) => api.post<CertificateDocument>('/certificates', input).then((r) => r.data),
+  document: (id: string) => api.get<CertificateDocument>(`/certificates/${encodeURIComponent(id)}/document`).then((r) => r.data),
+  cancel: (id: string, reason: string) => api.post<CertificateRecord>(`/certificates/${encodeURIComponent(id)}/cancel`, { reason }).then((r) => r.data),
+  verify: (code: string) => api.get<CertificateCheck>(`/certificates/verify/${encodeURIComponent(code)}`).then((r) => r.data),
+};

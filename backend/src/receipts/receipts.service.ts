@@ -33,7 +33,20 @@ export class ReceiptsService {
   }
 
   private async signature(paymentId: string) {
-    return createHmac('sha256', await this.secret()).update(`receipt:${paymentId}`).digest('base64url').slice(0, 22);
+    return this.sign('receipt', paymentId);
+  }
+
+  /** Short signature of a document by the school (receipts, certificates): it cannot be made up without the secret. */
+  async sign(kind: string, id: string) {
+    return createHmac('sha256', await this.secret()).update(`${kind}:${id}`).digest('base64url').slice(0, 22);
+  }
+
+  /** Checks a "<id>.<signature>" code; returns the id when the school signed it. */
+  async verifiedId(kind: string, code: string) {
+    const [id, given] = String(code || '').split('.');
+    if (!id || !given || id.length > 64 || given.length > 64) return null;
+    const expected = Buffer.from(await this.sign(kind, id)), received = Buffer.from(given);
+    return expected.length === received.length && timingSafeEqual(expected, received) ? id : null;
   }
 
   async codeFor(paymentId: string) {

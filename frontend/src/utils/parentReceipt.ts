@@ -6,7 +6,7 @@ import { financialPdfName, financialPrintHtml, htmlToPdf, type ParentSeal } from
 const escapeXml = (value: string) => value.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' }[c]!));
 
 /** The school's round stamp, drawn by the application when no scanned stamp was given. */
-export function defaultStamp(date?: string | Date) {
+export function defaultStamp(date?: string | Date, label = 'PAYÉ') {
   const shown = date ? new Date(date).toLocaleDateString('fr-FR') : '';
   const ink = '#1e3a8a';
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 300" width="300" height="300">
@@ -15,7 +15,7 @@ export function defaultStamp(date?: string | Date) {
   <g fill="${ink}" font-family="Arial, Helvetica, sans-serif" font-weight="700">
     <text font-size="19" letter-spacing="1"><textPath href="#top" startOffset="50%" text-anchor="middle">${escapeXml(school.name.toUpperCase())}</textPath></text>
     <text font-size="17" letter-spacing="3"><textPath href="#bottom" startOffset="50%" text-anchor="middle">DAKAR · SÉNÉGAL</textPath></text>
-    <text x="150" y="146" font-size="46" text-anchor="middle" letter-spacing="2">PAYÉ</text>
+    <text x="150" y="146" font-size="${label.length > 5 ? 34 : 46}" text-anchor="middle" letter-spacing="2">${escapeXml(label)}</text>
     <text x="150" y="176" font-size="19" text-anchor="middle">${escapeXml(shown)}</text>
     <text x="150" y="200" font-size="12" text-anchor="middle" letter-spacing="1">LA DIRECTION</text>
   </g></svg>`;
