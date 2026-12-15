@@ -273,6 +273,9 @@ export const cashbookApi = {
   export: (params: CashQuery) => api.get('/cashbook/export', { params, responseType: 'blob' }).then((r) => r.data as Blob),
 };
 
+export type ApeDirectoryParent = { id: string; name: string; relation: string; phone: string; whatsappPhone: string | null; children: { id: string; name: string; classroom: string; relation: string }[] };
+export type ApeDirectory = { year: { id: string; name: string }; years: { id: string; name: string; isCurrent: boolean }[]; classrooms: string[]; parents: ApeDirectoryParent[]; totals: { parents: number; pupils: number } };
+
 export const apeApi = {
   summary: (academicYearId?: string) => api.get('/ape', { params: { academicYearId } }).then((r) => r.data),
   setAmount: (academicYearId: string, amounts: { amount?: number; fundAmount?: number }) => api.put('/ape/amount', { academicYearId, ...amounts }).then((r) => r.data),
@@ -282,6 +285,8 @@ export const apeApi = {
   createEntry: (data: { direction: 'IN' | 'OUT'; label: string; amount: number; date: string; paymentMethod: string; note?: string }) => api.post('/ape/entries', data).then((r) => r.data),
   cancelEntry: (id: string, reason: string) => api.post(`/ape/entries/${id}/cancel`, { reason }).then((r) => r.data),
   export: (academicYearId?: string) => api.get('/ape/export', { params: { academicYearId }, responseType: 'blob' }).then((r) => r.data as Blob),
+  parents: (academicYearId?: string) => api.get<ApeDirectory>('/ape/parents', { params: { academicYearId } }).then((r) => r.data),
+  exportParents: (academicYearId?: string) => api.get('/ape/parents/export', { params: { academicYearId }, responseType: 'blob' }).then((r) => r.data as Blob),
 };
 
 export const preschoolApi = {

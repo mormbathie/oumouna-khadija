@@ -24,6 +24,17 @@ export class ApeController {
   @Get() @Roles(...READERS) @ApiOperation({ summary: 'Familles, cotisations et caisse de l’APE pour une année' })
   summary(@Query('academicYearId') academicYearId?: string) { return this.service.summary(academicYearId); }
 
+  @Get('parents') @Roles(...READERS) @ApiOperation({ summary: 'Liste des parents et tuteurs des élèves inscrits (nom, lien, téléphones, enfants et classes)' })
+  parents(@Query('academicYearId') academicYearId?: string) { return this.service.directory(academicYearId); }
+
+  @Get('parents/export') @Roles(...READERS)
+  async exportParents(@Query('academicYearId') academicYearId: string | undefined, @Res() response: Response) {
+    const file = await this.service.directoryWorkbook(academicYearId);
+    response.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    response.setHeader('Content-Disposition', 'attachment; filename="parents-d-eleves.xlsx"');
+    response.send(file);
+  }
+
   @Get('mine') @Roles('PARENT') @ApiOperation({ summary: 'Parent : cotisation APE de chacun de ses enfants (lecture seule)' })
   mine(@CurrentUser() user: any) { return this.service.forParent(user); }
 

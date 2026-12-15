@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { ArrowDownCircle, ArrowUpCircle, Ban, Download, Eye, HandHeart, MessageCircle, Pencil, Printer, Receipt, Search, Users, Wallet, X } from 'lucide-react';
 import { apeApi } from '../services/api';
 import { useAuth } from '../auth/AuthContext';
@@ -130,6 +131,7 @@ export function ApePage() {
       <nav className="flex gap-1 rounded-xl border border-stone-200 bg-white p-1 shadow-sm">
         {([['families', 'Familles', Users], ['cash', 'Caisse de l’APE', Wallet]] as const).map(([id, label, Icon]) => <button key={id} type="button" onClick={() => setTab(id)} className={`flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold ${tab === id ? 'bg-[#3b2f55] text-white' : 'text-stone-600 hover:bg-stone-100'}`}><Icon className="h-4 w-4"/>{label}</button>)}
       </nav>
+      <Link to="/ape/parents" className={`${button} border border-teal-200 bg-teal-50 text-teal-800`}><Users className="h-4 w-4"/>Liste des parents</Link>
       <button type="button" disabled={exporting} onClick={() => void exportExcel()} className={`${button} border border-emerald-200 bg-emerald-50 text-emerald-800`}><Download className="h-4 w-4"/>{exporting ? 'Préparation…' : 'Excel'}</button>
     </div>
 

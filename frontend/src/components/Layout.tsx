@@ -63,6 +63,7 @@ export const Layout: React.FC = () => {
     { to: '/boarding', feature: 'boarding', label: t("Boarding"), icon: navigationVisuals['/boarding'].icon, roles: ['ADMIN', 'DIRECTEUR', 'SURVEILLANT_INTERNAT'] },
     { to: '/preschool', feature: 'preschool', label: 'Préscolaire', icon: navigationVisuals['/preschool'].icon, roles: ['ADMIN', 'DIRECTEUR', 'ENSEIGNANT', 'CONTROLEUR_PRESENCE'] },
     { to: '/ape', feature: 'ape', label: 'Association des parents', icon: navigationVisuals['/ape'].icon, roles: ['ADMIN', 'DIRECTEUR', 'ASSOCIATION_PARENTS'] },
+    { to: '/ape/parents', feature: 'ape', label: 'Parents d’élèves (APE)', icon: navigationVisuals['/ape/parents'].icon, roles: ['ASSOCIATION_PARENTS'] },
     { to: '/notifications', feature: 'whatsapp', label: t("WhatsApp messages"), icon: navigationVisuals['/notifications'].icon, roles: ['ADMIN', 'DIRECTEUR', 'COMPTABLE'] },
     { to: '/parent-portal', feature: 'parentPortal', label: 'Espace parents', icon: navigationVisuals['/parent-portal'].icon, roles: ['PARENT'] },
     { to: '/academic-transition', label: 'Passage d’année', icon: navigationVisuals['/academic-transition'].icon, roles: ['ADMIN', 'DIRECTEUR'] },
@@ -100,7 +101,7 @@ export const Layout: React.FC = () => {
     : activeRole === 'CONTROLEUR_PRESENCE' ? ['/attendance/scan', '/staff-attendance', '/quran', '/attendance']
     : activeRole === 'SURVEILLANT_INTERNAT' ? ['/boarding', '/quran', '/profile']
     : activeRole === 'OUSTAZ' ? ['/quran-memorization', '/quran', '/quran-circles', '/profile']
-    : activeRole === 'ASSOCIATION_PARENTS' ? ['/ape', '/quran', '/profile']
+    : activeRole === 'ASSOCIATION_PARENTS' ? ['/ape', '/ape/parents', '/quran', '/profile']
     : ['/', '/messages', '/requests', '/quran', '/staff-attendance', '/students', '/finances', '/attendance/scan', '/profile'];
   const mobileTabs = mobilePriority
     .map(to => navItems.find(item => item.to === to)).filter((item): item is typeof navItems[number] => Boolean(item)).slice(0, 4);

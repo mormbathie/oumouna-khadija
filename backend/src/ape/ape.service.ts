@@ -310,6 +310,73 @@ export class ApeService {
     return Buffer.from(await wb.xlsx.writeBuffer());
   }
 
+  /**
+   * Directory of the parents of pupils enrolled for the year (main parent and guardians), for the
+   * association's board: name, relation, phone numbers and children with their class. Nothing else
+   * (no address, no school fees).
+   */
+  async directory(academicYearId?: string) {
+    const year = await this.year(academicYearId);
+    const [years, students] = await Promise.all([
+      this.prisma.academicYear.findMany({ orderBy: { startDate: 'desc' }, select: { id: true, name: true, isCurrent: true } }),
+      this.prisma.student.findMany({
+        where: { status: 'ACTIVE', departure: { is: null }, enrollments: { some: { academicYearId: year.id, status: 'REGISTERED' } } },
+        select: { id: true, firstName: true, lastName: true,
+          enrollments: { where: { academicYearId: year.id, status: 'REGISTERED' }, take: 1, select: { classroom: { select: { name: true, level: true } } } },
+          parent: { select: { id: true, firstName: true, lastName: true, phone: true, whatsappPhone: true, relation: true } },
+          guardians: { select: { relation: true, parent: { select: { id: true, firstName: true, lastName: true, phone: true, whatsappPhone: true, relation: true } } } } },
+      }),
+    ]);
+    type Entry = { id: string; name: string; relation: string; phone: string; whatsappPhone: string | null; children: { id: string; name: string; classroom: string; relation: string }[] };
+    const parents = new Map<string, Entry>();
+    const add = (parent: { id: string; firstName: string; lastName: string; phone: string; whatsappPhone: string | null; relation: string | null }, child: typeof students[number], relation: string) => {
+      const entry = parents.get(parent.id) || { id: parent.id, name: `${parent.firstName} ${parent.lastName}`.trim(), relation: parent.relation || 'Parent', phone: parent.phone,
+        whatsappPhone: parent.whatsappPhone && parent.whatsappPhone !== parent.phone ? parent.whatsappPhone : null, children: [] };
+      if (!entry.children.some(row => row.id === child.id)) entry.children.push({ id: child.id, name: `${child.firstName} ${child.lastName}`, classroom: child.enrollments[0]?.classroom.name || '', relation });
+      parents.set(parent.id, entry);
+    };
+    for (const student of students) {
+      if (student.parent) add(student.parent, student, student.parent.relation || 'Parent');
+      for (const guardian of student.guardians) add(guardian.parent, student, guardian.relation || guardian.parent.relation || 'Tuteur');
+    }
+    const list = [...parents.values()].map(row => ({ ...row, children: row.children.sort((a, b) => a.classroom.localeCompare(b.classroom, 'fr') || a.name.localeCompare(b.name, 'fr')) }))
+      .sort((a, b) => a.name.localeCompare(b.name, 'fr'));
+    const classrooms = [...new Set(students.map(student => student.enrollments[0]?.classroom.name).filter(Boolean) as string[])].sort((a, b) => a.localeCompare(b, 'fr'));
+    return { year: { id: year.id, name: year.name }, years, classrooms, parents: list, totals: { parents: list.length, pupils: students.length } };
+  }
+
+  async directoryWorkbook(academicYearId?: string) {
+    const data = await this.directory(academicYearId);
+    const wb = new ExcelJS.Workbook();
+    wb.creator = 'Institut Oumouna Khadija'; wb.title = 'Parents d’élèves'; wb.created = new Date();
+    const logo = schoolLogo(wb);
+    const sheet = wb.addWorksheet('Parents d’élèves', { views: [{ state: 'frozen', ySplit: 6, showGridLines: false }] });
+    banner(sheet, 6, `PARENTS D’ÉLÈVES — ${data.year.name}`, `${data.totals.parents} parents et tuteurs · ${data.totals.pupils} élèves inscrits`, logo);
+    const columns = [{ label: 'Parent / tuteur', width: 28 }, { label: 'Lien', width: 12 }, { label: 'Téléphone', width: 16 }, { label: 'WhatsApp', width: 16 }, { label: 'Enfant', width: 28 }, { label: 'Classe', width: 14 }];
+    sheet.columns = columns.map(column => ({ width: column.width }));
+    const border = { style: 'thin' as const, color: { argb: 'FFDCE8E1' } };
+    const header = sheet.getRow(6);
+    columns.forEach((column, index) => {
+      const cell = header.getCell(index + 1);
+      cell.value = column.label; cell.font = { name: 'Calibri', size: 11, bold: true, color: { argb: 'FFFFFFFF' } };
+      cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF14532D' } }; cell.alignment = { vertical: 'middle', horizontal: 'center' };
+    });
+    header.height = 24;
+    const rows = data.parents.flatMap(parent => parent.children.map(child => [parent.name, child.relation, parent.phone, parent.whatsappPhone || '', child.name, child.classroom]));
+    rows.forEach((values, rowIndex) => {
+      const row = sheet.getRow(7 + rowIndex);
+      values.forEach((value, index) => {
+        const cell = row.getCell(index + 1);
+        cell.value = value; cell.font = { name: 'Calibri', size: 11 }; cell.border = { top: border, bottom: border, left: border, right: border };
+        cell.alignment = { vertical: 'middle', wrapText: true };
+        if (rowIndex % 2) cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF4F8F5' } };
+      });
+    });
+    if (rows.length) sheet.autoFilter = { from: { row: 6, column: 1 }, to: { row: 6 + rows.length, column: columns.length } };
+    sheet.pageSetup = { ...sheet.pageSetup, orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0, printTitlesRow: '6:6' };
+    return Buffer.from(await wb.xlsx.writeBuffer());
+  }
+
   private audit(action: string, entityId: string, author: { id: string; name: string; role: string }, details: unknown) {
     return this.prisma.businessAudit.create({ data: { action, entityId, actorId: author.id, actorName: author.name, actorRole: author.role, details: JSON.stringify(details) } });
   }
