@@ -85,6 +85,15 @@ export function ApePage() {
   const [batchOpen, setBatchOpen] = useState(false);
   const [assigning, setAssigning] = useState(false);
   const [distributing, setDistributing] = useState(false);
+  // The month bar scrolls sideways to the chosen month — only itself, never the page, and only when the month changes
+  // (the figures refresh every few seconds: the page must not jump while someone scrolls the list).
+  const monthBar = useRef<HTMLDivElement>(null);
+  const shownMonth = data?.month;
+  useEffect(() => {
+    const bar = monthBar.current;
+    const button = bar?.querySelector<HTMLElement>(`[data-month="${shownMonth}"]`);
+    if (bar && button) bar.scrollLeft = button.offsetLeft - bar.offsetLeft - (bar.clientWidth - button.offsetWidth) / 2;
+  }, [shownMonth]);
 
   const yearRef = useRef('');
   const monthRef = useRef('');
@@ -172,8 +181,8 @@ export function ApePage() {
 
     <section className="min-w-0 rounded-2xl border border-violet-200 bg-violet-50 p-3">
       <p className="mb-2 text-sm font-semibold text-violet-900">Mois : <span className="font-bold">{data.monthLabel}</span></p>
-      <div className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1 sm:flex-wrap sm:overflow-visible">{data.months.map((month: any) => <button key={month.key} type="button" onClick={() => void load(yearId, month.key)}
-        ref={month.key === data.month ? (node) => node?.scrollIntoView({ block: 'nearest', inline: 'center' }) : undefined}
+      <div ref={monthBar} className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1 sm:flex-wrap sm:overflow-visible">{data.months.map((month: any) => <button key={month.key} type="button" onClick={() => void load(yearId, month.key)}
+        data-month={month.key}
         className={`shrink-0 whitespace-nowrap rounded-lg px-3 py-2 text-xs font-semibold ${month.key === data.month ? 'bg-[#3b2f55] text-white' : month.due ? 'bg-white text-violet-900 hover:bg-violet-100' : 'bg-white/60 text-stone-400 hover:bg-white'}`}>{month.label}</button>)}</div>
     </section>
 
