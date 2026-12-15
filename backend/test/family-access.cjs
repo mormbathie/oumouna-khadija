@@ -47,6 +47,12 @@ const { ParentsService } = require('../dist/src/parents/parents.service');
     assert.deepEqual(cards['Oncle'], [['Awa', 'Oncle', false]]);
     assert.deepEqual(cards['Autre'], []);
     assert.deepEqual((await parents.findOne(uncle.id)).students.map(child => child.id), [pupil.id]);
+    // Search: number written in any way, first and last name together.
+    const found = async search => (await parents.findAll(search)).filter(row => row.lastName === tag).map(row => row.firstName);
+    assert.deepEqual(await found('777000002'), ['Oncle']);
+    assert.deepEqual(await found('+221 77 700 00 02'), ['Oncle']);
+    assert.deepEqual(await found('77 700 00 02'), ['Oncle']);
+    assert.deepEqual(await found(`oncle ${tag}`), ['Oncle']);
     console.log('family access: OK');
   } finally {
     await db.user.deleteMany({ where: { keycloakId: { in: ids.users } } });

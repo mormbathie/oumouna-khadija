@@ -1,5 +1,6 @@
 import { findOrCreateParent } from './parent-identity';
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { whatsappNumber } from '../notifications/whatsapp-templates';
 import { PrismaService } from '../prisma/prisma.service';
 import { DocumentsService } from '../documents/documents.service';
@@ -30,17 +31,30 @@ function withAllChildren<T extends { id: string; relation?: string | null; stude
 export class ParentsService {
   constructor(private prisma: PrismaService, private readonly documents: DocumentsService) {}
 
+  /**
+   * Search by first name and last name together ("Awa Ndiaye"), e-mail, or phone number written in any
+   * way ("774163821", "77 416 38 21", "+221 77…"): digits are compared without spaces or prefix.
+   */
+  private async searchWhere(search?: string): Promise<Prisma.ParentWhereInput> {
+    const text = String(search || '').trim();
+    if (!text) return {};
+    const digits = text.replace(/\D/g, '');
+    if (digits.length >= 6 && /^[+\d\s().-]+$/.test(text)) {
+      const local = digits.replace(/^(00)?221/, '');
+      const rows = await this.prisma.$queryRaw<{ id: string }[]>`SELECT id FROM "Parent" WHERE regexp_replace(coalesce(phone, ''), '\\D', '', 'g') LIKE ${'%' + local + '%'} OR regexp_replace(coalesce("whatsappPhone", ''), '\\D', '', 'g') LIKE ${'%' + local + '%'}`;
+      return { id: { in: rows.map(row => row.id) } };
+    }
+    const words = text.split(/\s+/).filter(Boolean).slice(0, 5);
+    return { AND: words.map(word => ({ OR: [
+      { firstName: { contains: word, mode: 'insensitive' as const } },
+      { lastName: { contains: word, mode: 'insensitive' as const } },
+      { phone: { contains: word } },
+      { email: { contains: word, mode: 'insensitive' as const } },
+    ] })) };
+  }
+
   async findAll(search?: string) {
-    const where = search
-      ? {
-          OR: [
-            { firstName: { contains: search, mode: 'insensitive' as const } },
-            { lastName: { contains: search, mode: 'insensitive' as const } },
-            { phone: { contains: search } },
-            { email: { contains: search, mode: 'insensitive' as const } },
-          ],
-        }
-      : {};
+    const where = await this.searchWhere(search);
 
     return this.prisma.parent.findMany({
       where,

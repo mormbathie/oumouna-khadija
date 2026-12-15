@@ -25,15 +25,27 @@ interface ManagedUser {
 type RoleForm = { roles: string[]; phone: string; parentId: string; quranCircles: string[] };
 
 /** Several roles can be ticked: a person can be accountant, teacher and parent at the same time. */
+/** Phone digits without spaces nor country code: "+221 77 416 38 21" → "774163821". */
+const localDigits = (value: unknown) => String(value || '').replace(/\D/g, '').replace(/^(00)?221/, '');
+
 function RoleFields({ value, onChange, lockAdmin }: { value: RoleForm; onChange: (next: RoleForm) => void; lockAdmin?: boolean }) {
   const [parents, setParents] = useState<any[]>([]);
   const [search, setSearch] = useState('');
   const isParent = value.roles.includes('PARENT');
+  // Without a search, the parent records carrying the account's phone number are proposed.
+  const phoneDigits = localDigits(value.phone);
+  const term = search.trim() || (phoneDigits.length >= 9 ? phoneDigits : '');
   useEffect(() => {
     if (!isParent) return;
-    const timer = setTimeout(() => { parentsApi.getAll(search || undefined).then(rows => setParents(Array.isArray(rows) ? rows.slice(0, 50) : [])).catch(() => setParents([])); }, 250);
+    const timer = setTimeout(() => { parentsApi.getAll(term || undefined).then(rows => setParents(Array.isArray(rows) ? rows.slice(0, 50) : [])).catch(() => setParents([])); }, 250);
     return () => clearTimeout(timer);
-  }, [isParent, search]);
+  }, [isParent, term]);
+  // One record with exactly this number: it is chosen (it can still be changed).
+  const samePhone = phoneDigits.length >= 9 ? parents.filter(parent => localDigits(parent.phone) === phoneDigits || localDigits(parent.whatsappPhone) === phoneDigits) : [];
+  useEffect(() => {
+    if (isParent && !value.parentId && !search.trim() && samePhone.length === 1) onChange({ ...value, parentId: samePhone[0].id });
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isParent, value.parentId, search, samePhone.length === 1 ? samePhone[0].id : '']);
   const toggle = (role: string) => onChange({ ...value, roles: value.roles.includes(role) ? value.roles.filter(item => item !== role) : [...value.roles, role] });
   return <div className="space-y-3 sm:col-span-2">
     <fieldset><legend className="text-xs font-medium text-slate-700">Rôles * <span className="font-normal text-slate-500">(cochez-en un ou plusieurs)</span></legend>
@@ -46,11 +58,12 @@ function RoleFields({ value, onChange, lockAdmin }: { value: RoleForm; onChange:
     <label className="block text-xs font-medium text-slate-700">Téléphone <span className="font-normal text-slate-500">(permet aussi de se connecter avec ce numéro)</span><input inputMode="tel" value={value.phone} onChange={e => onChange({ ...value, phone: e.target.value })} placeholder="77 123 45 67" className="mt-1 w-full rounded-lg border border-slate-200 p-2.5 text-sm" /></label>
     {isParent && <div className="rounded-lg border border-amber-200 bg-amber-50/50 p-3">
       <p className="text-xs font-medium text-slate-700">Fiche parent liée <span className="font-normal text-slate-500">(pour voir ses enfants dans le portail parent)</span></p>
-      <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Rechercher par nom ou téléphone…" className="mt-2 w-full rounded-lg border border-slate-200 bg-white p-2 text-sm" />
+      <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Rechercher par prénom et nom, ou téléphone…" className="mt-2 w-full rounded-lg border border-slate-200 bg-white p-2 text-sm" />
+      {!search.trim() && phoneDigits.length >= 9 && <p className="mt-1 text-[11px] text-slate-500">{samePhone.length ? `Fiche${samePhone.length > 1 ? 's' : ''} avec le numéro ${value.phone} proposée${samePhone.length > 1 ? 's' : ''} ci-dessous.` : `Aucune fiche parent avec le numéro ${value.phone} : cherchez par nom.`}</p>}
       <select value={value.parentId} onChange={e => onChange({ ...value, parentId: e.target.value })} className="mt-2 w-full rounded-lg border border-slate-200 bg-white p-2.5 text-sm">
         <option value="">— Aucune fiche liée —</option>
         {value.parentId && !parents.some(parent => parent.id === value.parentId) && <option value={value.parentId}>Fiche actuelle</option>}
-        {parents.map(parent => <option key={parent.id} value={parent.id}>{parent.firstName} {parent.lastName} · {parent.phone}</option>)}
+        {parents.map(parent => <option key={parent.id} value={parent.id}>{parent.firstName} {parent.lastName} · {parent.phone}{parent.students?.length ? ` · ${parent.students.map((child: any) => child.firstName).join(', ')}` : ''}</option>)}
       </select>
     </div>}
     {value.roles.includes('OUSTAZ') && <fieldset className="rounded-lg border border-emerald-200 bg-emerald-50/50 p-3">
