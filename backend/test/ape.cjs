@@ -41,11 +41,13 @@ const { ApeService } = require('../dist/src/ape/ape.service');
     let data = await service.summary(year.id);
     const first = `${year.startDate.getUTCFullYear()}-${String(year.startDate.getUTCMonth() + 1).padStart(2, '0')}`;
     const last = `${year.endDate.getUTCFullYear()}-${String(year.endDate.getUTCMonth() + 1).padStart(2, '0')}`;
-    const defaultStart = first > '2026-11' ? first : '2026-11';
-    assert.equal(data.startMonth, defaultStart <= last ? defaultStart : first, 'monthly contributions start in November 2026');
-    // The board chooses the first month (here the year's first month, so that two months exist).
-    data = await service.setAmount({ academicYearId: year.id, startMonth: first }, actor);
-    assert.equal(data.startMonth, first);
+    const defaultStart = first > '2026-12' ? first : '2026-12';
+    assert.equal(data.startMonth, defaultStart <= last ? defaultStart : first, 'monthly contributions start in December 2026');
+    assert.ok(!data.months.some(month => month.key === '2026-11') && !data.yearMonths.includes('2026-11'), 'November 2026 is never a contribution month');
+    // The board may choose the first month, never before December 2026.
+    data = await service.setAmount({ academicYearId: year.id, startMonth: data.startMonth }, actor);
+    assert.equal(data.startMonth, defaultStart);
+    if (first < '2026-12') await assert.rejects(service.setAmount({ academicYearId: year.id, startMonth: '2026-11' }, actor), /Premier mois invalide/);
     await assert.rejects(service.setAmount({ academicYearId: year.id, startMonth: '1999-01' }, actor), /Premier mois invalide/);
     const [m1, m2] = data.months.map(month => month.key);
     assert.equal(data.months.at(-1).key, last);
@@ -203,6 +205,20 @@ const { ApeService } = require('../dist/src/ape/ape.service');
     await migRow('N2', '2026-11');
     assert.equal(await service.moveNovemberToDecember(), null, 'runs once');
     assert.equal(await db.apeContribution.count({ where: { academicYearId: migYear.id, month: '2026-11' } }), 1, 'November recorded afterwards stays November');
+    // Second correction: November is not a contribution month at all. Rows go to the first month the
+    // same child or fund has not fully paid (the fund already has December twice above).
+    const kid = (number, studentId, cancelled) => db.apeContribution.create({ data: { number: `${tag}-${number}`, parentId: diop.id, parentName: 'x', studentId, academicYearId: migYear.id, month: '2026-11', amount: 1000, paidOn: new Date('2026-12-02T12:00:00Z'), paymentMethod: 'CASH', actorId: 'x', actorName: 'x', ...(cancelled ? { cancelledAt: new Date(), cancellationReason: 'x' } : {}) } });
+    await kid('K1', awa); await kid('K2', awa); await kid('K3', omar, true);
+    const flag2 = await db.appSetting.findUnique({ where: { key: 'ape.migration.2026-11-out' } });
+    await db.appSetting.deleteMany({ where: { key: 'ape.migration.2026-11-out' } });
+    assert.ok(await service.moveNovemberOut() >= 4);
+    const monthOf = async number => (await db.apeContribution.findFirst({ where: { number: `${tag}-${number}` } })).month;
+    assert.deepEqual([await monthOf('N2'), await monthOf('K1'), await monthOf('K2'), await monthOf('K3')], ['2027-01', '2026-12', '2027-01', '2026-12'],
+      'fund already paid for December → January; first child row → December, second → January; cancelled → December');
+    await kid('K4', awa);
+    assert.equal(await service.moveNovemberOut(), null, 'runs once');
+    await db.apeContribution.deleteMany({ where: { number: `${tag}-K4` } });
+    if (flag2) await db.appSetting.upsert({ where: { key: flag2.key }, create: { key: flag2.key, value: flag2.value }, update: { value: flag2.value } });
     if (flag) await db.appSetting.upsert({ where: { key: flag.key }, create: { key: flag.key, value: flag.value }, update: { value: flag.value } });
     console.log('PASS: APE monthly contributions: body lotion and shower gel per child and fund per parent (1 000 F each per month by default), several months on one receipt, older rows count for the first month, already paid child refused, parent sees only his children, cancellation, separate cash, Excel');
   } finally {

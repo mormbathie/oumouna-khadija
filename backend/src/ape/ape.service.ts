@@ -14,13 +14,13 @@ import { PAYMENT_METHODS } from '../cashbook/cashbook.service';
 // two contributions are due EVERY MONTH (amounts set by the association):
 //  - body lotion and shower gel: per child (1 000 F by default), a row with the child (studentId);
 //  - the association's fund: once per parent (1 000 F by default), a row without a child.
-// Months run from the first contribution month (November 2026 for 2026-2027, or as set by the
-// board) to the last month of the school year. Rows recorded before monthly contributions have
+// Months run from the first contribution month (December 2026 for 2026-2027 — November is not
+// claimed — or a later month set by the board) to the last month of the school year. Rows recorded before monthly contributions have
 // no month: they count for the first contribution month.
 export const DEFAULT_CHILD_FEE = 1000;
 export const DEFAULT_FUND_FEE = 1000;
 /** Monthly contributions started with this month: earlier months are never claimed. */
-export const APE_MONTHLY_SINCE = '2026-11';
+export const APE_MONTHLY_SINCE = '2026-12';
 const fundKey = (academicYearId: string) => `ape.fund.${academicYearId}`;
 const feeKey = (academicYearId: string) => `ape.contribution.${academicYearId}`;
 const startKey = (academicYearId: string) => `ape.startMonth.${academicYearId}`;
@@ -77,6 +77,8 @@ export class ApeService implements OnModuleInit {
     try {
       const moved = await this.moveNovemberToDecember();
       if (moved !== null) new Logger('ApeService').log(`Cotisations APE de novembre 2026 rattachées à décembre 2026 : ${moved}`);
+      const moved2 = await this.moveNovemberOut();
+      if (moved2 !== null) new Logger('ApeService').log(`Cotisations APE saisies pour novembre 2026 reportées sur le premier mois impayé : ${moved2}`);
     } catch (error) {
       new Logger('ApeService').error(`Rattachement des cotisations APE à décembre impossible : ${error}`);
     }
@@ -102,19 +104,24 @@ export class ApeService implements OnModuleInit {
   /** The association's fund, per parent and per month. */
   private fundFee(academicYearId: string) { return this.setting(fundKey(academicYearId), DEFAULT_FUND_FEE); }
 
+  /** First month that may be claimed in a year: the later of its first month and December 2026. */
+  private earliest(year: { startDate: Date; endDate: Date }) {
+    const yearFirst = monthOfDate(year.startDate), yearLast = monthOfDate(year.endDate);
+    const earliest = yearFirst > APE_MONTHLY_SINCE ? yearFirst : APE_MONTHLY_SINCE;
+    return earliest > yearLast ? yearFirst : earliest; // years before monthly contributions
+  }
+
   /**
-   * Contribution months of a year: from the first contribution month (set by the board, otherwise
-   * the later of the year's first month and November 2026) to the year's last month.
+   * Contribution months of a year: from the first contribution month (set by the board, never before
+   * December 2026) to the year's last month.
    */
   private async calendar(year: { id: string; startDate: Date; endDate: Date }) {
-    const yearFirst = monthOfDate(year.startDate), yearLast = monthOfDate(year.endDate);
+    const yearLast = monthOfDate(year.endDate), earliest = this.earliest(year);
     const saved = (await this.prisma.appSetting.findUnique({ where: { key: startKey(year.id) } }))?.value;
-    let start = saved && MONTH.test(saved) && saved >= yearFirst && saved <= yearLast ? saved
-      : yearFirst > APE_MONTHLY_SINCE ? yearFirst : APE_MONTHLY_SINCE;
-    if (start > yearLast) start = yearFirst; // years before monthly contributions
+    const start = saved && MONTH.test(saved) && saved >= earliest && saved <= yearLast ? saved : earliest;
     const months = monthsBetween(start, yearLast);
     const now = currentMonth();
-    return { start, months, due: months.filter(month => month <= now), now, yearMonths: monthsBetween(yearFirst, yearLast) };
+    return { start, months, due: months.filter(month => month <= now), now, yearMonths: monthsBetween(earliest, yearLast) };
   }
 
   private chosenMonth(calendar: { months: string[]; due: string[] }, requested?: string) {
@@ -222,7 +229,7 @@ export class ApeService implements OnModuleInit {
     }
     if (body.startMonth !== undefined && body.startMonth !== null && body.startMonth !== '') {
       const start = String(body.startMonth);
-      if (!MONTH.test(start) || start < monthOfDate(year.startDate) || start > monthOfDate(year.endDate)) throw new BadRequestException(`Premier mois invalide : choisissez un mois de l’année scolaire ${year.name}.`);
+      if (!MONTH.test(start) || start < this.earliest(year) || start > monthOfDate(year.endDate)) throw new BadRequestException(`Premier mois invalide : choisissez un mois de ${monthLabel(this.earliest(year))} à ${monthLabel(monthOfDate(year.endDate))}.`);
       changes.push([startKey(year.id), start]);
     }
     if (!changes.length) throw new BadRequestException('Indiquez un montant ou le premier mois.');
@@ -627,6 +634,53 @@ export class ApeService implements OnModuleInit {
     if (rows.length) sheet.autoFilter = { from: { row: 6, column: 1 }, to: { row: 6 + rows.length, column: columns.length } };
     sheet.pageSetup = { ...sheet.pageSetup, orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0, printTitlesRow: '6:6' };
     return Buffer.from(await wb.xlsx.writeBuffer());
+  }
+
+  /**
+   * One-off correction: November 2026 is not a contribution month. Contributions recorded for it
+   * (after the first correction) go to the first month from December 2026 that the same child, or
+   * the same parent's fund, has not fully paid. Runs once, recorded in the audit log.
+   */
+  async moveNovemberOut() {
+    const key = 'ape.migration.2026-11-out';
+    return this.prisma.$transaction(async tx => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${key}))`;
+      if (await tx.appSetting.findUnique({ where: { key } })) return null;
+      const november = await tx.apeContribution.findMany({ where: { month: '2026-11' }, orderBy: [{ paidOn: 'asc' }, { createdAt: 'asc' }] });
+      const years = new Map((await tx.academicYear.findMany({ where: { id: { in: [...new Set(november.map(row => row.academicYearId))] } } })).map(year => [year.id, year]));
+      const fees = new Map<string, number>();
+      const feeOf = async (yearId: string, fund: boolean) => {
+        const settingKey = fund ? fundKey(yearId) : feeKey(yearId);
+        if (!fees.has(settingKey)) fees.set(settingKey, await this.setting(settingKey, fund ? DEFAULT_FUND_FEE : DEFAULT_CHILD_FEE));
+        return fees.get(settingKey)!;
+      };
+      const paid = new Map<string, number>(); // "year|line|month" → amount already paid
+      const loaded = new Set<string>();
+      let moved = 0;
+      for (const row of november) {
+        const year = years.get(row.academicYearId);
+        const months = year ? monthsBetween(APE_MONTHLY_SINCE, monthOfDate(year.endDate)) : [];
+        let target = months[0] || APE_MONTHLY_SINCE;
+        if (!row.cancelledAt && year) {
+          const line = row.studentId || `fund:${row.parentId}`;
+          if (!loaded.has(`${year.id}|${line}`)) {
+            loaded.add(`${year.id}|${line}`);
+            const others = await tx.apeContribution.findMany({ where: { academicYearId: year.id, cancelledAt: null, month: { not: '2026-11' },
+              ...(row.studentId ? { studentId: row.studentId } : { parentId: row.parentId, studentId: null }) }, select: { month: true, amount: true } });
+            for (const other of others) if (other.month) paid.set(`${year.id}|${line}|${other.month}`, (paid.get(`${year.id}|${line}|${other.month}`) || 0) + other.amount);
+          }
+          const fee = await feeOf(year.id, !row.studentId);
+          target = months.find(month => (paid.get(`${year.id}|${line}|${month}`) || 0) < fee) || target;
+          paid.set(`${year.id}|${line}|${target}`, (paid.get(`${year.id}|${line}|${target}`) || 0) + row.amount);
+        }
+        await tx.apeContribution.update({ where: { id: row.id }, data: { month: target } });
+        moved++;
+      }
+      await tx.appSetting.create({ data: { key, value: String(moved), updatedByName: 'Correction automatique' } });
+      await tx.businessAudit.create({ data: { action: 'APE_CONTRIBUTIONS_MOVED_TO_DECEMBER', entityId: key, actorId: 'system', actorName: 'Correction automatique', actorRole: 'SYSTEME',
+        details: JSON.stringify({ from: 'novembre 2026 (mois retiré)', to: 'premier mois impayé à partir de décembre 2026', contributions: moved }) } });
+      return moved;
+    });
   }
 
   private audit(action: string, entityId: string, author: { id: string; name: string; role: string }, details: unknown) {
