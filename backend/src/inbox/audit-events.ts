@@ -109,7 +109,7 @@ export async function auditEvent(db: Db, audit: Audit): Promise<InboxEvent | nul
       const row = await db.apeContribution.findUnique({ where: { id: audit.entityId }, select: { parentId: true } });
       const children: string[] = Array.isArray(details.children) ? details.children : [];
       const what = [details.fund ? 'caisse de l’APE' : '', children.length ? `lait de corps et gel douche (${children.join(', ')})` : ''].filter(Boolean).join(' + ');
-      return { ...base, category: 'ape', title: `Cotisation APE reçue : ${money(details.amount)}`, body: `${details.parent || 'Parent'} — ${what || 'cotisation'}. Reçu ${details.number || ''}${by}.`, link: '/ape', parentIds: row?.parentId ? [row.parentId] : [] };
+      return { ...base, category: 'ape', title: `Cotisation APE reçue : ${money(details.amount)}`, body: `${details.parent || 'Parent'} — ${what || 'cotisation'}${Array.isArray(details.months) && details.months.length ? ` · ${details.months.join(', ')}` : ''}. Reçu ${details.number || ''}${by}.`, link: '/ape', parentIds: row?.parentId ? [row.parentId] : [] };
     }
     case 'APE_CONTRIBUTION_CANCELLED': {
       const row = await db.apeContribution.findUnique({ where: { id: audit.entityId }, select: { parentId: true, parentName: true, number: true, amount: true } });

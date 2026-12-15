@@ -277,9 +277,9 @@ export type ApeDirectoryParent = { id: string; name: string; relation: string; p
 export type ApeDirectory = { year: { id: string; name: string }; years: { id: string; name: string; isCurrent: boolean }[]; classrooms: string[]; parents: ApeDirectoryParent[]; totals: { parents: number; pupils: number } };
 
 export const apeApi = {
-  summary: (academicYearId?: string) => api.get('/ape', { params: { academicYearId } }).then((r) => r.data),
-  setAmount: (academicYearId: string, amounts: { amount?: number; fundAmount?: number }) => api.put('/ape/amount', { academicYearId, ...amounts }).then((r) => r.data),
-  contribute: (data: { parentId: string; studentIds: string[]; includeFund?: boolean; academicYearId: string; paidOn: string; paymentMethod: string; note?: string }) => api.post('/ape/contributions', data).then((r) => r.data),
+  summary: (academicYearId?: string, month?: string) => api.get('/ape', { params: { academicYearId, month } }).then((r) => r.data),
+  setAmount: (academicYearId: string, amounts: { amount?: number; fundAmount?: number; startMonth?: string }) => api.put('/ape/amount', { academicYearId, ...amounts }).then((r) => r.data),
+  contribute: (data: { parentId: string; studentIds: string[]; includeFund?: boolean; months: string[]; academicYearId: string; paidOn: string; paymentMethod: string; note?: string }) => api.post('/ape/contributions', data).then((r) => r.data),
   mine: () => api.get('/ape/mine').then((r) => r.data),
   cancelContribution: (id: string, reason: string) => api.post(`/ape/contributions/${id}/cancel`, { reason }).then((r) => r.data),
   createEntry: (data: { direction: 'IN' | 'OUT'; label: string; amount: number; date: string; paymentMethod: string; note?: string }) => api.post('/ape/entries', data).then((r) => r.data),

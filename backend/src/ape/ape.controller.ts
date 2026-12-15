@@ -21,8 +21,8 @@ const WRITERS = ['ASSOCIATION_PARENTS', 'ADMIN'];
 export class ApeController {
   constructor(private readonly service: ApeService) {}
 
-  @Get() @Roles(...READERS) @ApiOperation({ summary: 'Familles, cotisations et caisse de l’APE pour une année' })
-  summary(@Query('academicYearId') academicYearId?: string) { return this.service.summary(academicYearId); }
+  @Get() @Roles(...READERS) @ApiOperation({ summary: 'Familles, cotisations du mois choisi (month=2026-11) et caisse de l’APE pour une année' })
+  summary(@Query('academicYearId') academicYearId?: string, @Query('month') month?: string) { return this.service.summary(academicYearId, month); }
 
   @Get('parents') @Roles(...READERS) @ApiOperation({ summary: 'Liste des parents et tuteurs des élèves inscrits (nom, lien, téléphones, enfants et classes)' })
   parents(@Query('academicYearId') academicYearId?: string) { return this.service.directory(academicYearId); }
@@ -38,10 +38,10 @@ export class ApeController {
   @Get('mine') @Roles('PARENT') @ApiOperation({ summary: 'Parent : cotisation APE de chacun de ses enfants (lecture seule)' })
   mine(@CurrentUser() user: any) { return this.service.forParent(user); }
 
-  @Put('amount') @Roles(...WRITERS) @ApiOperation({ summary: 'Montant de la cotisation par élève pour l’année' })
+  @Put('amount') @Roles(...WRITERS) @ApiOperation({ summary: 'Montants mensuels (par élève, par parent) et premier mois des cotisations' })
   setAmount(@Body() body: any, @CurrentUser() actor: any) { return this.service.setAmount(body, actor); }
 
-  @Post('contributions') @Roles(...WRITERS) @ApiOperation({ summary: 'Encaisser la cotisation des enfants choisis d’une famille' })
+  @Post('contributions') @Roles(...WRITERS) @ApiOperation({ summary: 'Encaisser la cotisation des enfants choisis d’une famille pour un ou plusieurs mois' })
   contribute(@Body() body: any, @CurrentUser() actor: any) { return this.service.createContribution(body, actor); }
 
   @Post('contributions/:id/cancel') @Roles(...WRITERS)

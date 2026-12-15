@@ -10,13 +10,36 @@ import { PAYMENT_METHODS } from '../cashbook/cashbook.service';
 // Parents' association (APE). Its money is kept apart from the school's: contributions and
 // movements live in their own tables and never appear in invoices, cash closings or school stats.
 // A family is a parent record with at least one active child enrolled for the school year;
-// two contributions are due every year (amounts set by the association):
+// two contributions are due EVERY MONTH (amounts set by the association):
 //  - body lotion and shower gel: per child (1 000 F by default), a row with the child (studentId);
 //  - the association's fund: once per parent (1 000 F by default), a row without a child.
+// Months run from the first contribution month (November 2026 for 2026-2027, or as set by the
+// board) to the last month of the school year. Rows recorded before monthly contributions have
+// no month: they count for the first contribution month.
 export const DEFAULT_CHILD_FEE = 1000;
 export const DEFAULT_FUND_FEE = 1000;
+/** Monthly contributions started with this month: earlier months are never claimed. */
+export const APE_MONTHLY_SINCE = '2026-11';
 const fundKey = (academicYearId: string) => `ape.fund.${academicYearId}`;
 const feeKey = (academicYearId: string) => `ape.contribution.${academicYearId}`;
+const startKey = (academicYearId: string) => `ape.startMonth.${academicYearId}`;
+const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
+const MONTH_NAMES = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+export const monthLabel = (key: string) => `${MONTH_NAMES[Number(key.slice(5, 7)) - 1]} ${key.slice(0, 4)}`;
+const monthOfDate = (value: Date) => `${value.getUTCFullYear()}-${String(value.getUTCMonth() + 1).padStart(2, '0')}`;
+/** Current month in Dakar (UTC+0). */
+export const currentMonth = () => monthOfDate(new Date());
+export function monthsBetween(first: string, last: string) {
+  const months: string[] = [];
+  let [year, month] = first.split('-').map(Number);
+  while (`${year}-${String(month).padStart(2, '0')}` <= last && months.length < 36) {
+    months.push(`${year}-${String(month).padStart(2, '0')}`);
+    month++; if (month > 12) { month = 1; year++; }
+  }
+  return months;
+}
+type Status = 'PAID' | 'PARTIAL' | 'UNPAID';
+const statusOf = (paid: number, due: number): Status => paid >= due ? 'PAID' : paid > 0 ? 'PARTIAL' : 'UNPAID';
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const validDay = (value: string) => DAY.test(value) && new Date(`${value}T00:00:00Z`).toISOString?.().slice(0, 10) === value;
 const frDay = (value: Date) => `${String(value.getUTCDate()).padStart(2, '0')}/${String(value.getUTCMonth() + 1).padStart(2, '0')}/${value.getUTCFullYear()}`;
@@ -63,15 +86,37 @@ export class ApeService {
     return row && Number.isInteger(value) && value > 0 ? value : fallback;
   }
 
-  /** Body lotion and shower gel, per child. */
+  /** Body lotion and shower gel, per child and per month. */
   private fee(academicYearId: string) { return this.setting(feeKey(academicYearId), DEFAULT_CHILD_FEE); }
 
-  /** The association's fund, per parent. */
+  /** The association's fund, per parent and per month. */
   private fundFee(academicYearId: string) { return this.setting(fundKey(academicYearId), DEFAULT_FUND_FEE); }
 
-  /** Families of the year with what they paid, plus the association's cash for the year. */
-  async summary(academicYearId?: string) {
+  /**
+   * Contribution months of a year: from the first contribution month (set by the board, otherwise
+   * the later of the year's first month and November 2026) to the year's last month.
+   */
+  private async calendar(year: { id: string; startDate: Date; endDate: Date }) {
+    const yearFirst = monthOfDate(year.startDate), yearLast = monthOfDate(year.endDate);
+    const saved = (await this.prisma.appSetting.findUnique({ where: { key: startKey(year.id) } }))?.value;
+    let start = saved && MONTH.test(saved) && saved >= yearFirst && saved <= yearLast ? saved
+      : yearFirst > APE_MONTHLY_SINCE ? yearFirst : APE_MONTHLY_SINCE;
+    if (start > yearLast) start = yearFirst; // years before monthly contributions
+    const months = monthsBetween(start, yearLast);
+    const now = currentMonth();
+    return { start, months, due: months.filter(month => month <= now), now, yearMonths: monthsBetween(yearFirst, yearLast) };
+  }
+
+  private chosenMonth(calendar: { months: string[]; due: string[] }, requested?: string) {
+    if (requested && calendar.months.includes(requested)) return requested;
+    return calendar.due.at(-1) || calendar.months[0];
+  }
+
+  /** Families of the year with what they paid month by month, plus the association's cash for the year. */
+  async summary(academicYearId?: string, requestedMonth?: string) {
     const year = await this.year(academicYearId);
+    const calendar = await this.calendar(year);
+    const month = this.chosenMonth(calendar, requestedMonth);
     const [amount, fundAmount, years, parents, contributions, entries] = await Promise.all([
       this.fee(year.id),
       this.fundFee(year.id),
@@ -80,127 +125,167 @@ export class ApeService {
         where: { students: { some: { status: 'ACTIVE', departure: { is: null }, enrollments: { some: { academicYearId: year.id, status: 'REGISTERED' } } } } },
         orderBy: [{ lastName: 'asc' }, { firstName: 'asc' }],
         select: { id: true, firstName: true, lastName: true, phone: true, whatsappPhone: true,
-          students: { where: { status: 'ACTIVE', departure: { is: null }, enrollments: { some: { academicYearId: year.id, status: 'REGISTERED' } } },
+          students: { where: { status: 'ACTIVE', departure: { is: null }, enrollments: { some: { academicYearId: year.id, status: 'REGISTERED' } } }, orderBy: [{ firstName: 'asc' }, { lastName: 'asc' }],
             select: { id: true, firstName: true, lastName: true, enrollments: { where: { academicYearId: year.id }, select: { classroom: { select: { name: true } } } } } } },
       }),
       this.prisma.apeContribution.findMany({ where: { academicYearId: year.id }, orderBy: { paidOn: 'desc' } }),
       this.prisma.apeEntry.findMany({ where: { date: { gte: year.startDate, lte: new Date(year.endDate.getTime() + 24 * 3600 * 1000 - 1) } }, orderBy: [{ date: 'desc' }, { createdAt: 'desc' }] }),
     ]);
-    const active = contributions.filter(row => !row.cancelledAt);
-    const paidByChild = new Map<string, number>();
-    const fundByParent = new Map<string, number>();
+    const rows = contributions.map(row => ({ ...row, month: row.month || calendar.start }));
+    const active = rows.filter(row => !row.cancelledAt);
+    // paid[child or "fund:" + parent][month]
+    const paid = new Map<string, Map<string, number>>();
     for (const row of active) {
-      if (row.studentId) paidByChild.set(row.studentId, (paidByChild.get(row.studentId) || 0) + row.amount);
-      else if (row.parentId) fundByParent.set(row.parentId, (fundByParent.get(row.parentId) || 0) + row.amount);
+      const key = row.studentId || (row.parentId ? `fund:${row.parentId}` : '');
+      if (!key) continue;
+      const byMonth = paid.get(key) || new Map<string, number>();
+      byMonth.set(row.month, (byMonth.get(row.month) || 0) + row.amount);
+      paid.set(key, byMonth);
     }
+    const line = (key: string, due: number) => {
+      const byMonth = paid.get(key) || new Map<string, number>();
+      const months = Object.fromEntries(calendar.months.map(m => [m, byMonth.get(m) || 0]));
+      const monthPaid = months[month] || 0;
+      const unpaidMonths = calendar.due.filter(m => (months[m] || 0) < due);
+      return { months, paid: monthPaid, remaining: Math.max(0, due - monthPaid), status: statusOf(monthPaid, due),
+        unpaidMonths, arrears: unpaidMonths.reduce((sum, m) => sum + Math.max(0, due - (months[m] || 0)), 0) };
+    };
     const families = parents.map(parent => {
-      const children = parent.students.map(student => {
-        const paid = paidByChild.get(student.id) || 0;
-        return { id: student.id, name: `${student.firstName} ${student.lastName}`, classroom: student.enrollments[0]?.classroom.name || '',
-          paid, remaining: Math.max(0, amount - paid), status: paid >= amount ? 'PAID' : paid > 0 ? 'PARTIAL' : 'UNPAID' };
-      });
-      const fundPaid = fundByParent.get(parent.id) || 0;
-      const fund = { paid: fundPaid, remaining: Math.max(0, fundAmount - fundPaid), status: fundPaid >= fundAmount ? 'PAID' : fundPaid > 0 ? 'PARTIAL' : 'UNPAID' };
-      const due = amount * children.length + fundAmount, paid = children.reduce((sum, child) => sum + child.paid, 0) + fundPaid;
-      const status = fund.status === 'PAID' && children.every(child => child.status === 'PAID') ? 'PAID' : paid > 0 ? 'PARTIAL' : 'UNPAID';
+      const children = parent.students.map(student => ({ id: student.id, name: `${student.firstName} ${student.lastName}`,
+        classroom: student.enrollments[0]?.classroom.name || '', ...line(student.id, amount) }));
+      const fund = line(`fund:${parent.id}`, fundAmount);
+      const due = amount * children.length + fundAmount;
+      const monthPaid = children.reduce((sum, child) => sum + child.paid, 0) + fund.paid;
+      const status: Status = fund.status === 'PAID' && children.every(child => child.status === 'PAID') ? 'PAID' : monthPaid > 0 ? 'PARTIAL' : 'UNPAID';
       return {
         parentId: parent.id, name: `${parent.firstName} ${parent.lastName}`.trim(), phone: parent.whatsappPhone || parent.phone,
-        children, fund, due, paid, remaining: Math.max(0, due - paid), status,
-        contributions: contributions.filter(row => row.parentId === parent.id),
+        children, fund, due, paid: monthPaid, remaining: Math.max(0, due - monthPaid), status,
+        arrears: fund.arrears + children.reduce((sum, child) => sum + child.arrears, 0),
+        contributions: rows.filter(row => row.parentId === parent.id),
       };
     });
     const pupils = families.flatMap(family => family.children);
+    const ofMonth = active.filter(row => row.month === month);
+    const hygieneCollected = ofMonth.filter(row => row.studentId).reduce((sum, row) => sum + row.amount, 0);
+    const fundCollected = ofMonth.filter(row => !row.studentId).reduce((sum, row) => sum + row.amount, 0);
     const collected = active.reduce((sum, row) => sum + row.amount, 0);
-    const hygieneCollected = active.filter(row => row.studentId).reduce((sum, row) => sum + row.amount, 0);
     const liveEntries = entries.filter(entry => !entry.cancelledAt);
     const otherIncome = liveEntries.filter(entry => entry.direction === 'IN').reduce((sum, entry) => sum + entry.amount, 0);
     const expenses = liveEntries.filter(entry => entry.direction === 'OUT').reduce((sum, entry) => sum + entry.amount, 0);
+    const monthlyDue = amount * pupils.length + fundAmount * families.length;
     return {
-      year: { id: year.id, name: year.name }, years, amount, fundAmount, families, contributions, entries,
+      year: { id: year.id, name: year.name }, years, amount, fundAmount, contributions: rows, entries, families,
+      month, monthLabel: monthLabel(month), startMonth: calendar.start,
+      months: calendar.months.map(key => ({ key, label: monthLabel(key), due: calendar.due.includes(key) })),
+      yearMonths: calendar.yearMonths.map(key => ({ key, label: monthLabel(key) })),
       totals: {
+        // The chosen month
         families: families.length, paid: families.filter(f => f.status === 'PAID').length, partial: families.filter(f => f.status === 'PARTIAL').length, unpaid: families.filter(f => f.status === 'UNPAID').length,
         pupils: pupils.length, pupilsPaid: pupils.filter(child => child.status === 'PAID').length,
         familiesFundPaid: families.filter(f => f.fund.status === 'PAID').length,
-        hygieneExpected: amount * pupils.length, hygieneCollected, fundExpected: fundAmount * families.length, fundCollected: collected - hygieneCollected,
-        expected: amount * pupils.length + fundAmount * families.length, collected, otherIncome, expenses, balance: collected + otherIncome - expenses,
+        hygieneExpected: amount * pupils.length, hygieneCollected, fundExpected: fundAmount * families.length, fundCollected,
+        expected: monthlyDue, monthCollected: hygieneCollected + fundCollected,
+        // The year to date and the association's cash
+        dueMonths: calendar.due.length, expectedToDate: monthlyDue * calendar.due.length,
+        arrears: families.reduce((sum, family) => sum + family.arrears, 0),
+        collected, otherIncome, expenses, balance: collected + otherIncome - expenses,
       },
     };
   }
 
-  /** Sets the yearly amounts: per child (body lotion, shower gel) and/or per parent (association's fund). */
-  async setAmount(body: { academicYearId?: string; amount?: unknown; fundAmount?: unknown }, actor: ActingUser) {
+  /** Sets the monthly amounts (per child and/or per parent) and/or the first contribution month of the year. */
+  async setAmount(body: { academicYearId?: string; amount?: unknown; fundAmount?: unknown; startMonth?: unknown }, actor: ActingUser) {
     const author = actorStamp(actor);
     const year = await this.year(body.academicYearId);
-    const changes: [string, number][] = [];
+    const changes: [string, string][] = [];
     for (const [field, key, label] of [['amount', feeKey(year.id), 'par élève'], ['fundAmount', fundKey(year.id), 'par parent']] as const) {
       if (body[field] === undefined || body[field] === null || body[field] === '') continue;
       const value = Number(body[field]);
       if (!Number.isInteger(value) || value <= 0 || value > 10_000_000) throw new BadRequestException(`Montant de cotisation ${label} invalide.`);
-      changes.push([key, value]);
+      changes.push([key, String(value)]);
     }
-    if (!changes.length) throw new BadRequestException('Indiquez un montant.');
+    if (body.startMonth !== undefined && body.startMonth !== null && body.startMonth !== '') {
+      const start = String(body.startMonth);
+      if (!MONTH.test(start) || start < monthOfDate(year.startDate) || start > monthOfDate(year.endDate)) throw new BadRequestException(`Premier mois invalide : choisissez un mois de l’année scolaire ${year.name}.`);
+      changes.push([startKey(year.id), start]);
+    }
+    if (!changes.length) throw new BadRequestException('Indiquez un montant ou le premier mois.');
     for (const [key, value] of changes) {
-      await this.prisma.appSetting.upsert({ where: { key }, create: { key, value: String(value), updatedByName: author.name }, update: { value: String(value), updatedByName: author.name } });
+      await this.prisma.appSetting.upsert({ where: { key }, create: { key, value, updatedByName: author.name }, update: { value, updatedByName: author.name } });
     }
     await this.audit('APE_CONTRIBUTION_AMOUNT_SET', year.id, author, { year: year.name, ...Object.fromEntries(changes) });
     return this.summary(year.id);
   }
 
-  /** Records the contribution of the chosen children of one family (the full amount still due for each). */
-  async createContribution(body: { parentId?: string; studentIds?: unknown; includeFund?: unknown; academicYearId?: string; paidOn?: string; paymentMethod?: string; note?: string }, actor: ActingUser) {
+  /**
+   * Records the contribution of the chosen children (and/or the parent's fund) of one family for the
+   * chosen months: for each child and month, what is still due. One receipt, one line per child and month.
+   */
+  async createContribution(body: { parentId?: string; studentIds?: unknown; includeFund?: unknown; months?: unknown; month?: unknown; academicYearId?: string; paidOn?: string; paymentMethod?: string; note?: string }, actor: ActingUser) {
     const author = actorStamp(actor);
     const year = await this.year(body.academicYearId);
+    const calendar = await this.calendar(year);
     const paidOn = dayOf(body.paidOn), paymentMethod = methodOf(body.paymentMethod);
     const note = clean(body.note, 300, 'La note');
     const studentIds = Array.isArray(body.studentIds) ? [...new Set(body.studentIds.map(String))] : [];
     const includeFund = body.includeFund === true;
     if ((!studentIds.length && !includeFund) || studentIds.length > 30) throw new BadRequestException('Choisissez la cotisation de la caisse et/ou le ou les enfants concernés.');
+    const requested = Array.isArray(body.months) ? body.months.map(String) : body.month ? [String(body.month)] : [];
+    const months = [...new Set(requested)].sort();
+    if (!months.length) throw new BadRequestException('Choisissez le ou les mois payés.');
+    const outside = months.filter(month => !calendar.months.includes(month));
+    if (outside.length) throw new BadRequestException(`Mois hors de la période des cotisations (${monthLabel(calendar.start)} à ${monthLabel(calendar.months.at(-1)!)}) : ${outside.map(m => MONTH.test(m) ? monthLabel(m) : m).join(', ')}.`);
     return this.prisma.$transaction(async tx => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`APE:${year.id}:${body.parentId}`}))`;
       const enrolled = { status: 'ACTIVE' as const, departure: { is: null }, enrollments: { some: { academicYearId: year.id, status: 'REGISTERED' as const } } };
       const parent = await tx.parent.findFirst({ where: { id: String(body.parentId || ''), students: { some: enrolled } },
-        include: { students: { where: { id: { in: studentIds }, ...enrolled }, select: { id: true, firstName: true, lastName: true } } } });
+        include: { students: { where: { id: { in: studentIds }, ...enrolled }, orderBy: [{ firstName: 'asc' }, { lastName: 'asc' }], select: { id: true, firstName: true, lastName: true } } } });
       if (!parent) throw new BadRequestException('Famille introuvable pour cette année scolaire.');
       if (parent.students.length !== studentIds.length) throw new BadRequestException('Un des enfants choisis n’est pas un élève inscrit de cette famille.');
       const [fee, fundFee] = await Promise.all([this.fee(year.id), this.fundFee(year.id)]);
-      let fundDue = 0;
-      if (includeFund) {
-        const fundPaid = (await tx.apeContribution.aggregate({ where: { academicYearId: year.id, parentId: parent.id, studentId: null, cancelledAt: null }, _sum: { amount: true } }))._sum.amount || 0;
-        fundDue = Math.max(0, fundFee - fundPaid);
-        if (!fundDue) throw new BadRequestException('La cotisation de la caisse de l’APE est déjà payée pour ce parent.');
-      }
-      const paid = await tx.apeContribution.groupBy({ by: ['studentId'], where: { academicYearId: year.id, studentId: { in: studentIds }, cancelledAt: null }, _sum: { amount: true } });
-      const paidOf = new Map(paid.map(row => [row.studentId, row._sum.amount || 0]));
-      const children = parent.students.map(student => ({ ...student, due: Math.max(0, fee - (paidOf.get(student.id) || 0)) }));
-      const settled = children.filter(child => child.due <= 0);
-      if (settled.length) throw new BadRequestException(`Cotisation déjà payée pour : ${settled.map(child => `${child.firstName} ${child.lastName}`).join(', ')}.`);
-      const base = `APE-${paidOn.getUTCFullYear()}-${randomBytes(3).toString('hex').toUpperCase()}`;
+      const previous = await tx.apeContribution.findMany({ where: { academicYearId: year.id, cancelledAt: null, OR: [{ studentId: { in: studentIds } }, { parentId: parent.id, studentId: null }] },
+        select: { studentId: true, month: true, amount: true } });
+      const paidFor = (studentId: string | null, month: string) => previous
+        .filter(row => row.studentId === studentId && (row.month || calendar.start) === month).reduce((sum, row) => sum + row.amount, 0);
       const parentName = `${parent.firstName} ${parent.lastName}`.trim();
-      const rows: Awaited<ReturnType<typeof tx.apeContribution.create>>[] = [];
-      const lines = children.length + (fundDue ? 1 : 0);
-      if (fundDue) {
-        rows.push(await tx.apeContribution.create({ data: {
-          number: lines > 1 ? `${base}-1` : base, parentId: parent.id, parentName, academicYearId: year.id,
-          amount: fundDue, paidOn, paymentMethod, note, actorId: author.id, actorName: author.name,
-        } }));
+      const lines: { studentId: string | null; studentName: string | null; month: string; amount: number }[] = [];
+      const settled: string[] = [];
+      for (const month of months) {
+        if (includeFund) {
+          const due = Math.max(0, fundFee - paidFor(null, month));
+          if (due) lines.push({ studentId: null, studentName: null, month, amount: due }); else settled.push(`caisse de l’APE (${monthLabel(month)})`);
+        }
+        for (const child of parent.students) {
+          const name = `${child.firstName} ${child.lastName}`;
+          const due = Math.max(0, fee - paidFor(child.id, month));
+          if (due) lines.push({ studentId: child.id, studentName: name, month, amount: due }); else settled.push(`${name} (${monthLabel(month)})`);
+        }
       }
-      for (const child of children) {
+      if (!lines.length) {
+        if (includeFund && !studentIds.length) throw new BadRequestException(`La cotisation de la caisse de l’APE est déjà payée pour ce parent : ${months.map(monthLabel).join(', ')}.`);
+        throw new BadRequestException(`Cotisation déjà payée pour : ${settled.join(', ')}.`);
+      }
+      const base = `APE-${paidOn.getUTCFullYear()}-${randomBytes(3).toString('hex').toUpperCase()}`;
+      const rows: Awaited<ReturnType<typeof tx.apeContribution.create>>[] = [];
+      for (const line of lines) {
         rows.push(await tx.apeContribution.create({ data: {
-          number: lines > 1 ? `${base}-${rows.length + 1}` : base, parentId: parent.id, parentName,
-          studentId: child.id, studentName: `${child.firstName} ${child.lastName}`, academicYearId: year.id,
-          amount: child.due, paidOn, paymentMethod, note, actorId: author.id, actorName: author.name,
+          number: lines.length > 1 ? `${base}-${rows.length + 1}` : base, parentId: parent.id, parentName,
+          studentId: line.studentId, studentName: line.studentName, academicYearId: year.id, month: line.month,
+          amount: line.amount, paidOn, paymentMethod, note, actorId: author.id, actorName: author.name,
         } }));
       }
       const total = rows.reduce((sum, row) => sum + row.amount, 0);
       await tx.businessAudit.create({ data: { action: 'APE_CONTRIBUTION_RECORDED', entityId: rows[0].id, actorId: author.id, actorName: author.name, actorRole: author.role,
-        details: JSON.stringify({ number: base, parent: parentName, fund: fundDue, children: rows.filter(row => row.studentId).map(row => row.studentName), amount: total, year: year.name }) } });
-      return { number: base, parentName, paidOn, paymentMethod, note, actorName: author.name, yearName: year.name, amount: total, rows };
+        details: JSON.stringify({ number: base, parent: parentName, months: months.map(monthLabel), fund: rows.filter(row => !row.studentId).reduce((sum, row) => sum + row.amount, 0),
+          children: [...new Set(rows.filter(row => row.studentId).map(row => row.studentName))], amount: total, year: year.name, alreadyPaid: settled }) } });
+      return { number: base, parentName, paidOn, paymentMethod, note, actorName: author.name, yearName: year.name, amount: total, months, alreadyPaid: settled, rows };
     });
   }
 
-  /** A parent's view: the contribution of each of his children this year, read only. */
+  /** A parent's view: month by month, the contribution of each of his children and his fund this year, read only. */
   async forParent(requester: any) {
     const year = await this.year();
+    const calendar = await this.calendar(year);
     const scope = await parentStudentScope(this.prisma, requester);
     const [fee, fundFee, students] = await Promise.all([
       this.fee(year.id),
@@ -210,18 +295,28 @@ export class ApeService {
     ]);
     const account = requester?.userId ? await this.prisma.user.findUnique({ where: { keycloakId: String(requester.userId) }, select: { parentId: true } }) : null;
     const parentId = account?.parentId || students.find(student => student.parentId)?.parentId || null;
-    const fundRows = parentId ? await this.prisma.apeContribution.findMany({ where: { academicYearId: year.id, parentId, studentId: null, cancelledAt: null }, orderBy: { paidOn: 'desc' },
-      select: { id: true, number: true, amount: true, paidOn: true, paymentMethod: true, actorName: true } }) : [];
-    const fundPaid = fundRows.reduce((sum, row) => sum + row.amount, 0);
-    const fund = { amount: fundFee, paid: fundPaid, remaining: Math.max(0, fundFee - fundPaid), status: fundPaid >= fundFee ? 'PAID' : fundPaid > 0 ? 'PARTIAL' : 'UNPAID', receipts: fundRows };
-    const rows = await this.prisma.apeContribution.findMany({ where: { academicYearId: year.id, studentId: { in: students.map(student => student.id) }, cancelledAt: null }, orderBy: { paidOn: 'desc' },
-      select: { id: true, number: true, studentId: true, amount: true, paidOn: true, paymentMethod: true, actorName: true } });
+    const select = { id: true, number: true, studentId: true, month: true, amount: true, paidOn: true, paymentMethod: true, actorName: true };
+    const withMonth = <T extends { month: string | null }>(row: T) => ({ ...row, month: row.month || calendar.start, monthLabel: monthLabel(row.month || calendar.start) });
+    const fundRows = (parentId ? await this.prisma.apeContribution.findMany({ where: { academicYearId: year.id, parentId, studentId: null, cancelledAt: null }, orderBy: { paidOn: 'desc' }, select }) : []).map(withMonth);
+    const rows = (await this.prisma.apeContribution.findMany({ where: { academicYearId: year.id, studentId: { in: students.map(student => student.id) }, cancelledAt: null }, orderBy: { paidOn: 'desc' }, select })).map(withMonth);
+    // Up to now: the months already due (from the first contribution month to the current month).
+    const account_ = (receipts: { month: string; amount: number }[], due: number) => {
+      const months = calendar.due.map(month => {
+        const paid = receipts.filter(row => row.month === month).reduce((sum, row) => sum + row.amount, 0);
+        return { month, label: monthLabel(month), paid, status: statusOf(paid, due) };
+      });
+      const paid = months.reduce((sum, row) => sum + Math.min(row.paid, due), 0);
+      const owed = due * months.length;
+      return { months, paid, due: owed, remaining: Math.max(0, owed - paid), status: owed === 0 ? 'PAID' as Status : statusOf(paid, owed) };
+    };
+    const fund = { amount: fundFee, ...account_(fundRows, fundFee), receipts: fundRows };
     const children = students.map(student => {
       const receipts = rows.filter(row => row.studentId === student.id);
-      const paid = receipts.reduce((sum, row) => sum + row.amount, 0);
-      return { id: student.id, name: `${student.firstName} ${student.lastName}`, paid, remaining: Math.max(0, fee - paid), status: paid >= fee ? 'PAID' : paid > 0 ? 'PARTIAL' : 'UNPAID', receipts };
+      return { id: student.id, name: `${student.firstName} ${student.lastName}`, ...account_(receipts, fee), receipts };
     });
-    return { year: { id: year.id, name: year.name }, amount: fee, fund, children, due: fee * children.length + fundFee, paid: children.reduce((sum, child) => sum + child.paid, 0) + fundPaid };
+    return { year: { id: year.id, name: year.name }, amount: fee, startMonth: calendar.start, startLabel: monthLabel(calendar.start),
+      monthsDue: calendar.due.map(month => ({ month, label: monthLabel(month) })), fund, children,
+      due: fund.due + children.reduce((sum, child) => sum + child.due, 0), paid: fund.paid + children.reduce((sum, child) => sum + child.paid, 0) };
   }
 
   async cancelContribution(id: string, reason: unknown, actor: ActingUser) {
@@ -289,19 +384,19 @@ export class ApeService {
       if (rows.length) sheet.autoFilter = { from: { row: 6, column: 1 }, to: { row: 6 + rows.length, column: columns.length } };
       sheet.pageSetup = { ...sheet.pageSetup, orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0, printTitlesRow: '6:6' };
     };
-    const statusLabel: Record<string, string> = { PAID: 'À jour', PARTIAL: 'Partiel', UNPAID: 'Non payé' };
     const families = wb.addWorksheet('Cotisations', { views: [{ state: 'frozen', ySplit: 6, showGridLines: false }] });
-    banner(families, 7, `COTISATIONS APE — ${data.year.name}`, `Lait de corps et gel douche : ${data.amount.toLocaleString('fr-FR')} F par élève (${data.totals.pupilsPaid}/${data.totals.pupils}) · caisse APE : ${data.fundAmount.toLocaleString('fr-FR')} F par parent (${data.totals.familiesFundPaid}/${data.totals.families}) · encaissé ${data.totals.collected.toLocaleString('fr-FR')} F sur ${data.totals.expected.toLocaleString('fr-FR')} F`, logo);
-    const receiptsOf = (family: any, studentId: string | null) => family.contributions.filter((row: any) => !row.cancelledAt && row.studentId === studentId).map((row: any) => `${row.number} (${frDay(row.paidOn)})`).join(', ');
-    table(families, [{ label: 'Parent', width: 26 }, { label: 'Téléphone', width: 16 }, { label: 'Cotisation', width: 30 }, { label: 'Classe', width: 14 }, { label: 'Payé (F CFA)', width: 14, money: true }, { label: 'Reste (F CFA)', width: 14, money: true }, { label: 'Statut', width: 12 }, { label: 'Reçu', width: 24 }],
+    banner(families, 6 + data.months.length, `COTISATIONS MENSUELLES APE — ${data.year.name}`, `Chaque mois : lait de corps et gel douche ${data.amount.toLocaleString('fr-FR')} F par élève · caisse APE ${data.fundAmount.toLocaleString('fr-FR')} F par parent · de ${monthLabel(data.months[0].key)} à ${monthLabel(data.months.at(-1)!.key)} · reste dû à ce jour ${data.totals.arrears.toLocaleString('fr-FR')} F`, logo);
+    // One line per parent fund and per child, one column per month (amount paid that month).
+    table(families, [{ label: 'Parent', width: 26 }, { label: 'Téléphone', width: 16 }, { label: 'Cotisation', width: 30 }, { label: 'Classe', width: 12 },
+      ...data.months.map(month => ({ label: month.label.replace(/^(\S{3,4})\S*/, '$1.'), width: 10, money: true })), { label: 'Reste dû à ce jour (F CFA)', width: 16, money: true }, { label: 'Mois impayés', width: 26 }],
       data.families.flatMap(family => [
-        [family.name, family.phone, 'Caisse de l’APE (par parent)', '', family.fund.paid, family.fund.remaining, statusLabel[family.fund.status], receiptsOf(family, null)],
-        ...family.children.map(child => [family.name, family.phone, `Lait de corps et gel douche — ${child.name}`, child.classroom, child.paid, child.remaining, statusLabel[child.status], receiptsOf(family, child.id)]),
+        [family.name, family.phone, 'Caisse de l’APE (par parent)', '', ...data.months.map(month => family.fund.months[month.key] || null), family.fund.arrears, family.fund.unpaidMonths.map(monthLabel).join(', ')],
+        ...family.children.map(child => [family.name, family.phone, `Lait de corps et gel douche — ${child.name}`, child.classroom, ...data.months.map(month => child.months[month.key] || null), child.arrears, child.unpaidMonths.map(monthLabel).join(', ')]),
       ]));
     const cash = wb.addWorksheet('Caisse APE', { views: [{ state: 'frozen', ySplit: 6, showGridLines: false }] });
     banner(cash, 6, `CAISSE DE L’APE — ${data.year.name}`, `Cotisations ${data.totals.collected.toLocaleString('fr-FR')} F · autres entrées ${data.totals.otherIncome.toLocaleString('fr-FR')} F · dépenses ${data.totals.expenses.toLocaleString('fr-FR')} F · solde ${data.totals.balance.toLocaleString('fr-FR')} F`, logo);
     const movements = [
-      ...data.contributions.filter(row => !row.cancelledAt).map(row => ({ date: row.paidOn, number: row.number, label: row.studentName ? `Lait de corps et gel douche — ${row.studentName} (${row.parentName})` : `Caisse de l’APE — ${row.parentName}`, method: row.paymentMethod, income: row.amount, expense: null as number | null })),
+      ...data.contributions.filter(row => !row.cancelledAt).map(row => ({ date: row.paidOn, number: row.number, label: `${row.studentName ? `Lait de corps et gel douche — ${row.studentName} (${row.parentName})` : `Caisse de l’APE — ${row.parentName}`} · ${monthLabel(row.month)}`, method: row.paymentMethod, income: row.amount, expense: null as number | null })),
       ...data.entries.filter(row => !row.cancelledAt).map(row => ({ date: row.date, number: row.number, label: row.label + (row.note ? ` (${row.note})` : ''), method: row.paymentMethod, income: row.direction === 'IN' ? row.amount : null, expense: row.direction === 'OUT' ? row.amount : null })),
     ].sort((a, b) => a.date.getTime() - b.date.getTime());
     table(cash, [{ label: 'Date', width: 12 }, { label: 'N°', width: 20 }, { label: 'Libellé', width: 40 }, { label: 'Mode', width: 15 }, { label: 'Entrée (F CFA)', width: 15, money: true }, { label: 'Dépense (F CFA)', width: 15, money: true }],

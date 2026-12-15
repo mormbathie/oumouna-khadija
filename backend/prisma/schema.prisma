@@ -940,6 +940,9 @@ model ApeContribution {
   studentId          String?
   studentName        String?
   academicYearId     String
+  // Month paid for ("2026-11"): contributions are monthly. Null = recorded before monthly
+  // contributions, counted for the year's first contribution month.
+  month              String?
   amount             Int
   paidOn             DateTime
   paymentMethod      String

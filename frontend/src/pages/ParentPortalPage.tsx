@@ -32,7 +32,7 @@ const apeStatus: Record<string, { label: string; className: string }> = {
   UNPAID: { label: 'Non payée', className: 'bg-rose-50 text-rose-700' },
 };
 
-/** Parents' association contribution of each child (1 per pupil), read only and kept current. */
+/** Parents' association contributions, month by month (fund per parent, lotion and gel per child), read only and kept current. */
 function ApeContributions() {
   const [data, setData] = useState<any>(null);
   useEffect(() => {
@@ -42,23 +42,21 @@ function ApeContributions() {
     return () => window.clearInterval(timer);
   }, []);
   if (!data?.children?.length) return null;
+  const line = (label: string, row: any) => <li key={label} className="py-2 text-sm">
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <span className="font-medium text-stone-800">{label}</span>
+      <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${apeStatus[row.status].className}`}>{row.status === 'PAID' ? 'À jour' : `Reste ${money(row.remaining)}`}</span>
+    </div>
+    {row.months.length > 0 && <div className="mt-1 flex flex-wrap gap-1">{row.months.map((month: any) => <span key={month.month} className={`rounded-md px-2 py-0.5 text-[11px] font-medium ${apeStatus[month.status].className}`}>{month.label} · {apeStatus[month.status].label.toLowerCase()}</span>)}</div>}
+    {row.receipts.length > 0 && <p className="mt-1 text-xs text-stone-500">{row.receipts.map((receipt: any) => `Reçu ${receipt.number} (${receipt.monthLabel}) · ${new Date(receipt.paidOn).toLocaleDateString('fr-FR', { timeZone: 'UTC' })}`).join(' — ')}</p>}
+  </li>;
   return <section className="rounded-2xl border border-violet-100 bg-white p-4 shadow-sm sm:p-5">
-    <h3 className="flex items-center gap-2 font-bold text-stone-900"><HandHeart className="h-5 w-5 text-violet-700"/>Cotisation de l’association des parents — {data.year.name}</h3>
-    <p className="mt-1 text-xs text-stone-500">Caisse de l’APE : {money(data.fund.amount)} par parent · lait de corps et gel douche : {money(data.amount)} par enfant. À régler auprès du bureau de l’APE (séparé des frais de scolarité). Payé : <b>{money(data.paid)}</b> sur {money(data.due)}.</p>
+    <h3 className="flex items-center gap-2 font-bold text-stone-900"><HandHeart className="h-5 w-5 text-violet-700"/>Cotisations de l’association des parents — {data.year.name}</h3>
+    <p className="mt-1 text-xs text-stone-500">Chaque mois depuis {data.startLabel} : caisse de l’APE {money(data.fund.amount)} par parent · lait de corps et gel douche {money(data.amount)} par enfant. À régler auprès du bureau de l’APE (séparé des frais de scolarité). Payé à ce jour : <b>{money(data.paid)}</b> sur {money(data.due)}.</p>
     <ul className="mt-3 divide-y divide-stone-100">
-      <li className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
-        <span className="font-medium text-stone-800">Caisse de l’APE</span>
-        <span className="flex flex-wrap items-center gap-2">
-          {data.fund.receipts.map((receipt: any) => <span key={receipt.id} className="text-xs text-stone-500">Reçu {receipt.number} · {new Date(receipt.paidOn).toLocaleDateString('fr-FR', { timeZone: 'UTC' })}</span>)}
-          <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${apeStatus[data.fund.status].className}`}>{apeStatus[data.fund.status].label}{data.fund.status !== 'PAID' ? ` · reste ${money(data.fund.remaining)}` : ''}</span>
-        </span>
-      </li>{data.children.map((child: any) => <li key={child.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
-      <span className="font-medium text-stone-800">Lait de corps et gel douche — {child.name}</span>
-      <span className="flex flex-wrap items-center gap-2">
-        {child.receipts.map((receipt: any) => <span key={receipt.id} className="text-xs text-stone-500">Reçu {receipt.number} · {new Date(receipt.paidOn).toLocaleDateString('fr-FR', { timeZone: 'UTC' })}</span>)}
-        <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${apeStatus[child.status].className}`}>{apeStatus[child.status].label}{child.status !== 'PAID' ? ` · reste ${money(child.remaining)}` : ''}</span>
-      </span>
-    </li>)}</ul>
+      {line('Caisse de l’APE', data.fund)}
+      {data.children.map((child: any) => line(`Lait de corps et gel douche — ${child.name}`, child))}
+    </ul>
   </section>;
 }
 
