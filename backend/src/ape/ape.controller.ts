@@ -22,7 +22,7 @@ export class ApeController {
   constructor(private readonly service: ApeService) {}
 
   @Get() @Roles(...READERS) @ApiOperation({ summary: 'Familles, cotisations du mois choisi (month=2026-11) et caisse de l’APE pour une année' })
-  summary(@Query('academicYearId') academicYearId?: string, @Query('month') month?: string) { return this.service.summary(academicYearId, month); }
+  summary(@Query('academicYearId') academicYearId?: string, @Query('month') month?: string, @CurrentUser() user?: any) { return this.service.summary(academicYearId, month, user); }
 
   @Get('parents') @Roles(...READERS) @ApiOperation({ summary: 'Liste des parents et tuteurs des élèves inscrits (nom, lien, téléphones, enfants et classes)' })
   parents(@Query('academicYearId') academicYearId?: string) { return this.service.directory(academicYearId); }
@@ -43,6 +43,15 @@ export class ApeController {
 
   @Post('contributions') @Roles(...WRITERS) @ApiOperation({ summary: 'Encaisser la cotisation des enfants choisis d’une famille pour un ou plusieurs mois' })
   contribute(@Body() body: any, @CurrentUser() actor: any) { return this.service.createContribution(body, actor); }
+
+  @Post('contributions/batch') @Roles(...WRITERS) @ApiOperation({ summary: 'Encaissement en lot : tout ce que doivent les familles choisies pour les mois choisis (un reçu par famille)' })
+  contributeBatch(@Body() body: any, @CurrentUser() actor: any) { return this.service.createBatch(body, actor); }
+
+  @Get('collectors') @Roles(...READERS) @ApiOperation({ summary: 'Membres du bureau qui encaissent les cotisations' })
+  collectors() { return this.service.collectors(); }
+
+  @Put('assignments') @Roles(...WRITERS) @ApiOperation({ summary: 'Mettre des familles sur la liste d’un membre du bureau (collectorId vide : retirer de toute liste)' })
+  assign(@Body() body: any, @CurrentUser() actor: any) { return this.service.assign(body, actor); }
 
   @Post('contributions/:id/cancel') @Roles(...WRITERS)
   cancelContribution(@Param('id') id: string, @Body() body: { reason?: string }, @CurrentUser() actor: any) { return this.service.cancelContribution(id, body.reason, actor); }

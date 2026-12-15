@@ -86,8 +86,8 @@ export function ApeParentsPage() {
             {whatsapp && <a href={`https://wa.me/${whatsapp}`} target="_blank" rel="noopener noreferrer" aria-label={`WhatsApp ${parent.name}`} className="rounded-lg border border-green-200 p-2 text-green-700 hover:bg-green-50"><MessageCircle className="h-4 w-4"/></a>}
           </div>
         </div>
-        <ul className="mt-3 space-y-1 border-t border-stone-100 pt-2 text-sm">{parent.children.map(child => <li key={child.id} className={`flex justify-between gap-2 ${classroom && child.classroom !== classroom ? 'text-stone-400' : ''}`}>
-          <span>{child.name} <span className="text-xs text-stone-400">({child.relation})</span></span><span className="shrink-0 rounded-full bg-teal-50 px-2 py-0.5 text-xs font-semibold text-teal-800">{child.classroom || '—'}</span>
+        <ul className="mt-3 space-y-1 border-t border-stone-100 pt-2 text-sm">{parent.children.map(child => <li key={child.id} className={`flex items-start justify-between gap-2 ${classroom && child.classroom !== classroom ? 'text-stone-400' : ''}`}>
+          <span className="min-w-0 [overflow-wrap:anywhere]">{child.name} <span className="text-xs text-stone-400">({child.relation})</span></span><span className="shrink-0 whitespace-nowrap rounded-full bg-teal-50 px-2 py-0.5 text-xs font-semibold text-teal-800">{child.classroom || '—'}</span>
         </li>)}</ul>
       </li>;
     })}</ul>

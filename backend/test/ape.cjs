@@ -122,6 +122,43 @@ const { ApeService } = require('../dist/src/ape/ape.service');
       assert.ok(!JSON.stringify(view).includes(`Fall ${tag}`), 'no other family');
     }
 
+    // A guardian's account (not the main responsible): sees what the main responsible owes, owes nothing himself.
+    const mother = await db.parent.create({ data: { firstName: 'Mère', lastName: tag, phone: '77' + Math.floor(Math.random() * 1e7) } });
+    ids.parents.push(mother.id);
+    await db.studentGuardian.create({ data: { studentId: awa, parentId: mother.id, relation: 'Mère' } });
+    const motherAccount = await db.user.create({ data: { keycloakId: `${tag}-m`, username: `${tag}-m`, email: `${tag}-m@qa.test`, firstName: 'Mère', lastName: tag, role: 'PARENT', roles: ['PARENT'], parentId: mother.id } });
+    ids.users.push(motherAccount.id);
+    const guardianView = await service.forParent({ userId: motherAccount.keycloakId, roles: ['PARENT'] });
+    assert.equal(guardianView.payer, `Diop ${tag}`);
+    assert.equal(guardianView.isPayer, false);
+    assert.equal(guardianView.fund.receipts.length, 2, 'the main responsible’s fund, not a fund of her own');
+    data = await service.summary(year.id, m1);
+    assert.ok(!mine().some(f => f.parentId === mother.id), 'a guardian is not a family of her own');
+
+    // Lists: the board splits the families between the people who collect.
+    const collectorA = await db.user.create({ data: { keycloakId: `${tag}-ca`, username: `${tag}-ca`, email: `${tag}-ca@qa.test`, firstName: 'Awa', lastName: `Collecte ${tag}`, role: 'ASSOCIATION_PARENTS', roles: ['ASSOCIATION_PARENTS'] } });
+    const collectorB = await db.user.create({ data: { keycloakId: `${tag}-cb`, username: `${tag}-cb`, email: `${tag}-cb@qa.test`, firstName: 'Binta', lastName: `Collecte ${tag}`, role: 'ASSOCIATION_PARENTS', roles: ['ASSOCIATION_PARENTS'] } });
+    ids.users.push(collectorA.id, collectorB.id);
+    assert.ok((await service.collectors()).some(row => row.id === collectorA.keycloakId && row.name === `Awa Collecte ${tag}`));
+    await service.assign({ parentIds: [diop.id, fall.id], collectorId: collectorA.keycloakId }, actor);
+    await service.assign({ parentIds: [fall.id], collectorId: collectorB.keycloakId }, actor);
+    await assert.rejects(service.assign({ parentIds: [fall.id], collectorId: 'nobody' }, actor), /bureau de l’APE/);
+    data = await service.summary(year.id, m1, { userId: collectorA.keycloakId });
+    assert.equal(data.me, collectorA.keycloakId);
+    assert.deepEqual([of(diop.id).collector?.id, of(fall.id).collector?.name], [collectorA.keycloakId, `Binta Collecte ${tag}`]);
+    await service.assign({ parentIds: [diop.id], collectorId: null }, actor);
+    data = await service.summary(year.id, m1);
+    assert.equal(of(diop.id).collector, null);
+
+    // Batch: everything still due by the chosen families for the month, one receipt per family.
+    const batch = await service.createBatch({ parentIds: [diop.id, fall.id], months: [m1], academicYearId: year.id, paidOn: '2026-11-08', paymentMethod: 'CASH' }, actor);
+    assert.deepEqual(batch.receipts.map(r => [r.parentName, r.amount]), [[`Fall ${tag}`, 1000]], 'Fall still owed the fund; Diop was up to date');
+    assert.deepEqual(batch.skipped, [`Diop ${tag}`]);
+    await assert.rejects(service.createBatch({ parentIds: [diop.id, fall.id], months: [m1], academicYearId: year.id, paidOn: '2026-11-08' }, actor), /Rien à encaisser/);
+    await assert.rejects(service.createBatch({ parentIds: [], months: [m1], academicYearId: year.id, paidOn: '2026-11-08' }, actor), /au moins une famille/);
+    data = await service.summary(year.id, m1);
+    assert.equal(of(fall.id).status, 'PAID');
+
     for (const row of fallPay.rows) await service.cancelContribution(row.id, 'Erreur de saisie', actor);
     await assert.rejects(service.cancelContribution(fallPay.rows[0].id, 'Encore', actor), /déjà annulée/);
     const spent = await service.createEntry({ direction: 'OUT', label: tag + ' Fête de fin d’année', amount: 2500, date: '2026-11-20' }, actor);
@@ -140,9 +177,24 @@ const { ApeService } = require('../dist/src/ape/ape.service');
     assert.ok(rows.includes(`Lait de corps et gel douche — Awa ${tag}`) && rows.includes('Caisse de l’APE (par parent)'), 'one line per pupil and one per parent');
     assert.equal(wb.worksheets[0].getRow(6).cellCount, 6 + data.months.length, 'one column per month');
     await service.cancelEntry(spent.id, 'Test', actor);
+    // One-off correction: November 2026 and month-less contributions belong to December 2026.
+    const migYear = await db.academicYear.create({ data: { name: tag + '-mig', startDate: new Date('2026-09-01'), endDate: new Date('2027-07-31'), isCurrent: false } });
+    ids.years.push(migYear.id);
+    const migRow = (number, month) => db.apeContribution.create({ data: { number: `${tag}-${number}`, parentId: diop.id, parentName: 'x', academicYearId: migYear.id, month, amount: 1000, paidOn: new Date('2026-12-02T12:00:00Z'), paymentMethod: 'CASH', actorId: 'x', actorName: 'x' } });
+    const [legacy, november, october] = [await migRow('L', null), await migRow('N', '2026-11'), await migRow('O', '2026-10')];
+    const flag = await db.appSetting.findUnique({ where: { key: 'ape.migration.2026-11-to-2026-12' } });
+    await db.appSetting.deleteMany({ where: { key: 'ape.migration.2026-11-to-2026-12' } });
+    assert.ok(await service.moveNovemberToDecember() >= 2);
+    const months = async () => (await db.apeContribution.findMany({ where: { id: { in: [legacy.id, november.id, october.id] } }, orderBy: { number: 'asc' } })).map(row => row.month);
+    assert.deepEqual(await months(), ['2026-12', '2026-12', '2026-10']);
+    await migRow('N2', '2026-11');
+    assert.equal(await service.moveNovemberToDecember(), null, 'runs once');
+    assert.equal(await db.apeContribution.count({ where: { academicYearId: migYear.id, month: '2026-11' } }), 1, 'November recorded afterwards stays November');
+    if (flag) await db.appSetting.upsert({ where: { key: flag.key }, create: { key: flag.key, value: flag.value }, update: { value: flag.value } });
     console.log('PASS: APE monthly contributions: body lotion and shower gel per child and fund per parent (1 000 F each per month by default), several months on one receipt, older rows count for the first month, already paid child refused, parent sees only his children, cancellation, separate cash, Excel');
   } finally {
-    await db.apeContribution.deleteMany({ where: { parentId: { in: ids.parents } } });
+    await db.apeContribution.deleteMany({ where: { OR: [{ parentId: { in: ids.parents } }, { academicYearId: { in: ids.years } }] } });
+    await db.apeAssignment.deleteMany({ where: { parentId: { in: ids.parents } } });
     if (ids.users) await db.user.deleteMany({ where: { id: { in: ids.users } } });
     await db.apeEntry.deleteMany({ where: { label: { startsWith: tag } } });
     if (yearId) { if (previousFund) await db.appSetting.upsert({ where: { key: previousFund.key }, create: { key: previousFund.key, value: previousFund.value }, update: { value: previousFund.value } }); else await db.appSetting.deleteMany({ where: { key: `ape.fund.${yearId}` } }); }

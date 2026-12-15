@@ -958,6 +958,21 @@ model ApeContribution {
   @@index([academicYearId, studentId])
 }
 
+// The board splits the families between the people who collect the contributions: each family
+// (its main responsible) is on one collector's list. No foreign key: a parent or account removed
+// later simply leaves the family unassigned.
+model ApeAssignment {
+  id             String   @id @default(uuid())
+  parentId       String   @unique
+  collectorId    String // Keycloak id of the collector's account
+  collectorName  String
+  assignedByName String
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@index([collectorId])
+}
+
 // Other money of the association: expenses (OUT) and other income (IN).
 model ApeEntry {
   id                 String    @id @default(uuid())

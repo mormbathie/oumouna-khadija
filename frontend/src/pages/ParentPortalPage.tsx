@@ -52,7 +52,7 @@ function ApeContributions() {
   </li>;
   return <section className="rounded-2xl border border-violet-100 bg-white p-4 shadow-sm sm:p-5">
     <h3 className="flex items-center gap-2 font-bold text-stone-900"><HandHeart className="h-5 w-5 text-violet-700"/>Cotisations de l’association des parents — {data.year.name}</h3>
-    <p className="mt-1 text-xs text-stone-500">Chaque mois depuis {data.startLabel} : caisse de l’APE {money(data.fund.amount)} par parent · lait de corps et gel douche {money(data.amount)} par enfant. À régler auprès du bureau de l’APE (séparé des frais de scolarité). Payé à ce jour : <b>{money(data.paid)}</b> sur {money(data.due)}.</p>
+    <p className="mt-1 text-xs text-stone-500">Chaque mois depuis {data.startLabel} : caisse de l’APE {money(data.fund.amount)} par parent · lait de corps et gel douche {money(data.amount)} par enfant. À régler auprès du bureau de l’APE (séparé des frais de scolarité) par le responsable principal{data.payer ? ` : ${data.payer}` : ''}. Payé à ce jour : <b>{money(data.paid)}</b> sur {money(data.due)}.</p>
     <ul className="mt-3 divide-y divide-stone-100">
       {line('Caisse de l’APE', data.fund)}
       {data.children.map((child: any) => line(`Lait de corps et gel douche — ${child.name}`, child))}
