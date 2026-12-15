@@ -1,3 +1,4 @@
+import { examLabel, examTypeFromText } from '../grades/grading';
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { InvoiceStatus, InvoiceType, PaymentMethod } from '@prisma/client';
 import * as ExcelJS from 'exceljs';
@@ -404,9 +405,8 @@ export class ExternalImportService {
 
   private async checkGrades(rows: Row[], firstLine: number): Promise<Checked[]> {
     const pupils = await this.pupils();
-    const subjects = await this.prisma.subject.findMany({ select: { id: true, name: true, code: true, coefficient: true } });
+    const subjects = await this.prisma.subject.findMany({ select: { id: true, name: true, code: true, coefficient: true, maxScore: true } });
     const subjectOf = (value: string) => subjects.find(subject => plain(subject.name) === plain(value) || plain(subject.code) === plain(value));
-    const year = await this.currentYear();
     const today = new Date().toISOString().slice(0, 10);
     const result: Checked[] = [];
     for (const [index, row] of rows.entries()) {
@@ -417,27 +417,36 @@ export class ExternalImportService {
       if (student && !enrollment) messages.push('Élève sans classe cette année.');
       const subject = row.subject ? subjectOf(row.subject) : undefined;
       if (!subject) messages.push(row.subject ? `Matière « ${row.subject} » inconnue (matières : ${subjects.map(item => item.name).join(', ') || 'aucune'}).` : 'Matière manquante.');
-      const maxScore = row.maxScore ? Number(String(row.maxScore).replace(',', '.')) : 20;
-      if (!Number.isFinite(maxScore) || maxScore <= 0 || maxScore > 100) messages.push(`Barème « ${row.maxScore} » invalide.`);
+      const maxScore = row.maxScore ? Number(String(row.maxScore).replace(',', '.')) : subject?.maxScore ?? 20; // barème de la matière par défaut
+      if (!Number.isFinite(maxScore) || maxScore <= 0 || maxScore > 1000) messages.push(`Barème « ${row.maxScore} » invalide.`);
       const score = Number(String(row.score || '').replace(',', '.').replace(/\s/g, ''));
       if (!row.score || !Number.isFinite(score)) messages.push(row.score ? `Note « ${row.score} » invalide.` : 'Note manquante.');
-      else if (score < 0 || score > maxScore) messages.push(`Note ${score} hors du barème (0 à ${maxScore}).`);
+      else if (score < 0 || score > maxScore) messages.push(subject && !row.maxScore ? `Note ${score} hors du barème : ${subject.name} est notée sur ${maxScore}` : `Note ${score} hors du barème (0 à ${maxScore}).`);
       const term = termValue(row.term);
       if (!term) messages.push(row.term ? `Trimestre « ${row.term} » non reconnu (1, 2 ou 3).` : 'Trimestre manquant.');
-      const examType = /compo/.test(plain(row.examType)) ? 'COMPOSITION' : /interro/.test(plain(row.examType)) ? 'INTERRO' : 'DEVOIR';
+      // « Devoir 2 », « compo 1 », « interro », « exercice 3 »… (sans numéro : 1) ; vide : Devoir 1.
+      const examType = row.examType ? examTypeFromText(row.examType) : 'DEVOIR_1';
+      if (!examType) messages.push(`Type d’évaluation « ${row.examType} » non reconnu (exercice, devoir, composition ou interrogation, suivi d’un numéro de 1 à 12).`);
       const date = row.date ? dateValue(row.date) : today;
       if (!date) messages.push(`Date « ${row.date} » non reconnue.`);
       const summary = `${student ? `${student.firstName} ${student.lastName}` : row.studentName || `${row.firstName || ''} ${row.lastName || ''}`.trim()} — ${subject?.name || row.subject || '?'} : ${row.score || '?'}/${maxScore} · ${term ? `T${term.slice(-1)}` : '?'}`;
-      if (messages.length || !student || !enrollment || !subject || !term || !date) { result.push({ line, status: 'error', messages, summary }); continue; }
-      const duplicate = await this.prisma.grade.findFirst({ where: { studentId: student.id, subjectId: subject.id, term, examType, score, academicYearId: year.id, date: new Date(`${date}T12:00:00Z`) }, select: { id: true } });
-      if (duplicate) { result.push({ line, status: 'skip', messages: ['Note déjà présente : ignorée.'], summary }); continue; }
-      result.push({ line, status: 'ok', messages: [], summary, data: { studentId: student.id, subjectId: subject.id, classroomId: enrollment.classroomId, academicYearId: enrollment.academicYearId, term, score, maxScore, coefficient: subject.coefficient, examType, date: new Date(`${date}T12:00:00Z`), remarks: row.remarks || null } });
+      if (messages.length || !student || !enrollment || !subject || !term || !date || !examType) { result.push({ line, status: 'error', messages, summary }); continue; }
+      // One evaluation = one grade: the same evaluation already entered is replaced (or skipped if unchanged).
+      const existing = await this.prisma.grade.findFirst({ where: { studentId: student.id, subjectId: subject.id, classroomId: enrollment.classroomId, term, examType, academicYearId: enrollment.academicYearId }, select: { id: true, score: true, maxScore: true } });
+      if (existing && existing.score === score && existing.maxScore === maxScore) { result.push({ line, status: 'skip', messages: ['Note déjà présente : ignorée.'], summary }); continue; }
+      result.push({ line, status: 'ok', messages: existing ? [`Remplace la note ${existing.score}/${existing.maxScore} déjà saisie (${examLabel(examType)}).`] : [], summary, data: { studentId: student.id, subjectId: subject.id, classroomId: enrollment.classroomId, academicYearId: enrollment.academicYearId, term, score, maxScore, coefficient: subject.coefficient, examType, date: new Date(`${date}T12:00:00Z`), remarks: row.remarks || null } });
     }
     return result;
   }
 
   private async importGrade(row: Checked) {
-    await this.prisma.grade.create({ data: row.data });
+    const { studentId, subjectId, classroomId, academicYearId, term, examType } = row.data;
+    await this.prisma.$transaction(async (tx) => {
+      const existing = await tx.grade.findMany({ where: { studentId, subjectId, classroomId, academicYearId, term, examType }, orderBy: { createdAt: 'asc' }, select: { id: true } });
+      if (!existing.length) return tx.grade.create({ data: row.data });
+      if (existing.length > 1) await tx.grade.deleteMany({ where: { id: { in: existing.slice(1).map(item => item.id) } } });
+      return tx.grade.update({ where: { id: existing[0].id }, data: row.data });
+    });
     return 'Note enregistrée';
   }
 

@@ -117,7 +117,7 @@ const { dateValue, monthValue, amountValue, genderValue } = require('../dist/src
     assert.match(check.rows[2].messages[0], /hors du barème/);
     run = await service.run('grades', { rows: grades.slice(0, 1), firstLine: 2 }, actor);
     const grade = await db.grade.findFirst({ where: { studentId: awa.id, subjectId: subject.id } });
-    assert.equal(grade.score, 15.5); assert.equal(grade.term, 'TRIMESTRE_1'); assert.equal(grade.examType, 'COMPOSITION'); assert.equal(grade.coefficient, 2);
+    assert.equal(grade.score, 15.5); assert.equal(grade.term, 'TRIMESTRE_1'); assert.equal(grade.examType, 'COMPOSITION_1'); assert.equal(grade.coefficient, 2);
     assert.equal((await service.check('grades', { rows: grades.slice(0, 1), firstLine: 2 })).rows[0].status, 'skip');
 
     // Staff: accounts with a temporary password, no invitation e-mail; the administrator role is refused.

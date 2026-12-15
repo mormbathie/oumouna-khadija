@@ -5083,5 +5083,180 @@
     "fr": "Authentification",
     "en": "Authentication",
     "ar": "المصادقة"
+  },
+  "Appreciation": {
+    "fr": "Appréciation",
+    "en": "Appreciation",
+    "ar": "التقدير"
+  },
+  "Aucune matière pour ce niveau": {
+    "fr": "Aucune matière pour ce niveau",
+    "en": "No subject for this level",
+    "ar": "لا توجد مادة لهذا المستوى"
+  },
+  "Barème": {
+    "fr": "Barème",
+    "en": "Scale",
+    "ar": "سلّم التنقيط"
+  },
+  "Compte dans la moyenne du bulletin.": {
+    "fr": "Compte dans la moyenne du bulletin.",
+    "en": "Counts in the report card average.",
+    "ar": "تُحتسب في معدل الكشف."
+  },
+  "Déjà saisies ce trimestre :": {
+    "fr": "Déjà saisies ce trimestre :",
+    "en": "Already entered this term:",
+    "ar": "المُدخلة هذا الفصل:"
+  },
+  "Exercices, devoirs et interrogations": {
+    "fr": "Exercices, devoirs et interrogations",
+    "en": "Exercises, homework and quizzes",
+    "ar": "التمارين والفروض والاستجوابات"
+  },
+  "Moyenne : {0} / 10": {
+    "fr": "Moyenne : {0} / 10",
+    "en": "Average: {0} / 10",
+    "ar": "المعدل: {0} / 10"
+  },
+  "Ne compte pas dans la moyenne (seules les compositions comptent).": {
+    "fr": "Ne compte pas dans la moyenne (seules les compositions comptent).",
+    "en": "Does not count in the average (only compositions count).",
+    "ar": "لا تُحتسب في المعدل (تُحتسب الاختبارات الفصلية فقط)."
+  },
+  "Note": {
+    "fr": "Note",
+    "en": "Mark",
+    "ar": "النقطة"
+  },
+  "Note sur {0}": {
+    "fr": "Note sur {0}",
+    "en": "Mark out of {0}",
+    "ar": "النقطة من {0}"
+  },
+  "Note {0} hors du barème : {1} est notée sur {2}": {
+    "fr": "Note {0} hors du barème : {1} est notée sur {2}",
+    "en": "Mark {0} is outside the scale: {1} is marked out of {2}",
+    "ar": "النقطة {0} خارج السلّم: مادة {1} تُنقَّط من {2}"
+  },
+  "Notes sur {0} (barème de la matière). Une case vidée supprime la note.": {
+    "fr": "Notes sur {0} (barème de la matière). Une case vidée supprime la note.",
+    "en": "Marks out of {0} (the subject's scale). Emptying a box deletes the mark.",
+    "ar": "النقاط من {0} (سلّم المادة). إفراغ الخانة يحذف النقطة."
+  },
+  "Numéro de l’évaluation": {
+    "fr": "Numéro de l’évaluation",
+    "en": "Evaluation number",
+    "ar": "رقم التقييم"
+  },
+  "Rouvrir pour corriger": {
+    "fr": "Rouvrir pour corriger",
+    "en": "Reopen to correct",
+    "ar": "إعادة الفتح للتصحيح"
+  },
+  "ne comptent pas dans la moyenne": {
+    "fr": "ne comptent pas dans la moyenne",
+    "en": "do not count in the average",
+    "ar": "لا تُحتسب في المعدل"
+  },
+  "sur {0}": {
+    "fr": "sur {0}",
+    "en": "out of {0}",
+    "ar": "من {0}"
+  },
+  "Évaluation": {
+    "fr": "Évaluation",
+    "en": "Evaluation",
+    "ar": "التقييم"
+  },
+  "Barème (noté sur) *": {
+    "fr": "Barème (noté sur) *",
+    "en": "Scale (marked out of) *",
+    "ar": "السلّم (تُنقَّط من) *"
+  },
+  "Domaine": {
+    "fr": "Domaine",
+    "en": "Domain",
+    "ar": "المجال"
+  },
+  "Ex. 40 pour les ressources, 20 pour les compétences.": {
+    "fr": "Ex. 40 pour les ressources, 20 pour les compétences.",
+    "en": "E.g. 40 for resources, 20 for skills.",
+    "ar": "مثال: 40 للموارد، 20 للكفايات."
+  },
+  "Ex. Mathématiques": {
+    "fr": "Ex. Mathématiques",
+    "en": "E.g. Mathematics",
+    "ar": "مثال: الرياضيات"
+  },
+  "Ordre sur le bulletin": {
+    "fr": "Ordre sur le bulletin",
+    "en": "Order on the report card",
+    "ar": "الترتيب في الكشف"
+  },
+  "Tous niveaux": {
+    "fr": "Tous niveaux",
+    "en": "All levels",
+    "ar": "كل المستويات"
+  },
+  "ordre": {
+    "fr": "ordre",
+    "en": "order",
+    "ar": "الترتيب"
+  },
+  "Composition": {
+    "fr": "Composition",
+    "en": "Composition",
+    "ar": "اختبار فصلي"
+  },
+  "Devoir": {
+    "fr": "Devoir",
+    "en": "Homework",
+    "ar": "فرض"
+  },
+  "Exercice": {
+    "fr": "Exercice",
+    "en": "Exercise",
+    "ar": "تمرين"
+  },
+  "Interrogation": {
+    "fr": "Interrogation",
+    "en": "Quiz",
+    "ar": "استجواب"
+  },
+  "Très bien": {
+    "fr": "Très bien",
+    "en": "Very good",
+    "ar": "حسن جدًا"
+  },
+  "Bien": {
+    "fr": "Bien",
+    "en": "Good",
+    "ar": "حسن"
+  },
+  "Assez bien": {
+    "fr": "Assez bien",
+    "en": "Fairly good",
+    "ar": "مستحسن"
+  },
+  "Passable": {
+    "fr": "Passable",
+    "en": "Satisfactory",
+    "ar": "مقبول"
+  },
+  "Insuffisant": {
+    "fr": "Insuffisant",
+    "en": "Insufficient",
+    "ar": "غير كافٍ"
+  },
+  "Supprimer la matière {0} ({1}) ?": {
+    "fr": "Supprimer la matière {0} ({1}) ?",
+    "en": "Delete the subject {0} ({1})?",
+    "ar": "حذف المادة {0} ({1})؟"
+  },
+  "Attention : {0} a déjà {1} note(s). Elles seront définitivement supprimées avec la matière. Continuer ?": {
+    "fr": "Attention : {0} a déjà {1} note(s). Elles seront définitivement supprimées avec la matière. Continuer ?",
+    "en": "Warning: {0} already has {1} mark(s). They will be permanently deleted with the subject. Continue?",
+    "ar": "تنبيه: لمادة {0} {1} نقطة مسجلة. ستُحذف نهائيًا مع المادة. هل تريد المتابعة؟"
   }
 }

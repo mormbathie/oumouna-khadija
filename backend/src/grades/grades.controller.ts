@@ -24,15 +24,30 @@ export class GradesController {
   @ApiQuery({ name: 'term', enum: Term, required: false })
   @ApiQuery({ name: 'studentId', required: false })
   @ApiQuery({ name: 'academicYearId', required: false })
+  @ApiQuery({ name: 'examType', required: false, description: 'COMPOSITION_1, DEVOIR_2, EXERCICE_3, INTERROGATION_1…' })
   async getGrades(
     @Query('classroomId') classroomId?: string,
     @Query('subjectId') subjectId?: string,
     @Query('term') term?: Term,
     @Query('studentId') studentId?: string,
     @Query('academicYearId') academicYearId?: string,
+    @Query('examType') examType?: string,
     @CurrentUser() user?: any,
   ) {
-    return this.gradesService.getGrades({ classroomId, subjectId, term, studentId, academicYearId }, user);
+    return this.gradesService.getGrades({ classroomId, subjectId, term, studentId, academicYearId, examType }, user);
+  }
+
+  @Roles('ADMIN', 'DIRECTEUR', 'ENSEIGNANT')
+  @Get('evaluations')
+  @ApiOperation({ summary: 'Évaluations déjà saisies pour une classe, une matière et un trimestre' })
+  async evaluations(
+    @Query('classroomId') classroomId: string,
+    @Query('subjectId') subjectId: string,
+    @Query('term') term: Term,
+    @Query('academicYearId') academicYearId?: string,
+    @CurrentUser() user?: any,
+  ) {
+    return this.gradesService.evaluations(classroomId, subjectId, term, academicYearId, user);
   }
 
   @Post()

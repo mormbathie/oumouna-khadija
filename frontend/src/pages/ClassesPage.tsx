@@ -10,6 +10,7 @@ import {
   Users,
   CheckCircle2,
   Pencil,
+  Trash2,
   X
 } from 'lucide-react';
 import { classesApi, permissionsApi } from '../services/api';
@@ -48,6 +49,14 @@ export const ClassesPage: React.FC = () => {
   const [subName, setSubName] = useState('');
   const [subCode, setSubCode] = useState('');
   const [subCoeff, setSubCoeff] = useState(1.0);
+  const [subMax, setSubMax] = useState('20');
+  const [subLevel, setSubLevel] = useState('');
+  const [subDomain, setSubDomain] = useState('');
+  const [subOrder, setSubOrder] = useState('0');
+  const SCHOOL_LEVELS = ['PS', 'MS', 'GS', 'TAHFIZ', 'CI', 'CP', 'CE1', 'CE2', 'CM1', 'CM2'];
+  const classLevels = [...new Set(classes.map((c) => String(c.level || '').trim()).filter(Boolean))]
+    .sort((a, b) => (SCHOOL_LEVELS.indexOf(a) + 1 || 99) - (SCHOOL_LEVELS.indexOf(b) + 1 || 99) || a.localeCompare(b));
+  const resetSubjectForm = () => { setSubName(''); setSubCode(''); setSubCoeff(1.0); setSubMax('20'); setSubLevel(''); setSubDomain(''); setSubOrder('0'); };
 
   const loadData = async (background = false) => {
     try {
@@ -97,14 +106,36 @@ export const ClassesPage: React.FC = () => {
         name: subName,
         code: subCode,
         coefficient: Number(subCoeff),
+        maxScore: Number(subMax),
+        level: subLevel || null,
+        domain: subDomain.trim() || null,
+        sortOrder: Number(subOrder || 0),
       };
       if (editingSubjectId) await classesApi.updateSubject(editingSubjectId, payload);
       else await classesApi.createSubject(payload);
       setShowSubjectModal(false);
       setEditingSubjectId(null);
-      setSubName('');
-      setSubCode('');
-      setSubCoeff(1.0);
+      resetSubjectForm();
+      await loadData();
+    } catch (err: any) {
+      alert(t("Error: {0}", [err.response?.data?.message || err.message]));
+    }
+  };
+
+  const deleteSubject = async (subject: any) => {
+    if (!window.confirm(t("Supprimer la matière {0} ({1}) ?", [subject.name, subject.code]))) return;
+    try {
+      let result;
+      try {
+        result = await classesApi.deleteSubject(subject.id);
+      } catch (err: any) {
+        if (err.response?.status !== 409) throw err;
+        // The subject already has grades: they are deleted with it, only after a second confirmation.
+        const count = err.response?.data?.grades ?? '?';
+        if (!window.confirm(t("Attention : {0} a déjà {1} note(s). Elles seront définitivement supprimées avec la matière. Continuer ?", [subject.name, count]))) return;
+        result = await classesApi.deleteSubject(subject.id, true);
+      }
+      alert(result.message);
       await loadData();
     } catch (err: any) {
       alert(t("Error: {0}", [err.response?.data?.message || err.message]));
@@ -150,6 +181,10 @@ export const ClassesPage: React.FC = () => {
     setSubName(subject.name);
     setSubCode(subject.code);
     setSubCoeff(subject.coefficient);
+    setSubMax(String(subject.maxScore ?? 20));
+    setSubLevel(subject.level || '');
+    setSubDomain(subject.domain || '');
+    setSubOrder(String(subject.sortOrder ?? 0));
     setShowSubjectModal(true);
   };
 
@@ -171,7 +206,7 @@ export const ClassesPage: React.FC = () => {
             <span>{t("Create a class")}</span>
           </button>}
           {canManageSubjects && <button
-            onClick={() => { setEditingSubjectId(null); setSubName(''); setSubCode(''); setSubCoeff(1); setShowSubjectModal(true); }}
+            onClick={() => { setEditingSubjectId(null); resetSubjectForm(); setShowSubjectModal(true); }}
             className="inline-flex items-center space-x-2 bg-amber-600 hover:bg-amber-700 text-white px-4 py-2.5 rounded-xl font-medium text-sm shadow-md transition"
           >
             <Plus className="w-4 h-4" />
@@ -252,6 +287,8 @@ export const ClassesPage: React.FC = () => {
             <tr>
               <th className="px-5 py-3">{t("Code")}</th>
               <th className="px-4 py-3">{t("Subject")}</th>
+              <th className="px-4 py-3">{t("Niveau")}</th>
+              <th className="px-4 py-3 text-center">{t("Barème")}</th>
               <th className="px-4 py-3 text-center">{t("Coefficient Officiel")}</th>
               <th className="px-5 py-3 text-right">{t("Actions")}</th>
             </tr>
@@ -260,10 +297,12 @@ export const ClassesPage: React.FC = () => {
             {subjects.map((sub) => (
               <tr key={sub.id} className="hover:bg-slate-50">
                 <td className="px-5 py-3 font-mono font-bold text-amber-800">{sub.code}</td>
-                <td className="px-4 py-3 font-semibold text-slate-800">{sub.name}</td>
+                <td className="px-4 py-3 font-semibold text-slate-800">{sub.name}{sub.domain && <span className="block text-[10px] font-normal text-slate-500">{t("Domaine")} : {sub.domain}{sub.sortOrder ? ` · ${t("ordre")} ${sub.sortOrder}` : ''}</span>}{!sub.domain && sub.sortOrder ? <span className="block text-[10px] font-normal text-slate-500">{t("ordre")} {sub.sortOrder}</span> : null}</td>
+                <td className="px-4 py-3 text-slate-700">{sub.level || <span className="text-slate-400">{t("Tous niveaux")}</span>}</td>
+                <td className="px-4 py-3 text-center font-bold text-indigo-700">{t("sur {0}", [sub.maxScore ?? 20])}</td>
                 <td className="px-4 py-3 text-center font-bold text-slate-700">{sub.coefficient}</td>
                 <td className="px-5 py-3 text-right">
-                  {canManageSubjects ? <button type="button" onClick={() => editSubject(sub)} className="inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-amber-800 hover:bg-amber-50"><Pencil className="h-3 w-3" />{t("Edit")}</button> : <span className="inline-flex items-center gap-1 text-amber-800"><CheckCircle2 className="h-3 w-3" />{t("Active")}</span>}
+                  {canManageSubjects ? <span className="inline-flex gap-1"><button type="button" onClick={() => editSubject(sub)} className="inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-amber-800 hover:bg-amber-50"><Pencil className="h-3 w-3" />{t("Edit")}</button><button type="button" onClick={() => deleteSubject(sub)} className="inline-flex items-center gap-1 rounded-lg border border-rose-200 px-2 py-1 text-rose-700 hover:bg-rose-50"><Trash2 className="h-3 w-3" />{t("Supprimer")}</button></span> : <span className="inline-flex items-center gap-1 text-amber-800"><CheckCircle2 className="h-3 w-3" />{t("Active")}</span>}
                 </td>
               </tr>
             ))}
@@ -422,6 +461,32 @@ export const ClassesPage: React.FC = () => {
                   onChange={(e) => setSubCode(e.target.value)}
                   className="w-full p-2.5 border border-slate-200 rounded-lg focus:ring-2 focus:ring-amber-500"
                 />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="font-medium text-slate-700 block mb-1">{t("Barème (noté sur) *")}</label>
+                  <input type="number" step="any" min="0.5" required value={subMax} onChange={(e) => setSubMax(e.target.value)}
+                    className="w-full p-2.5 border border-slate-200 rounded-lg focus:ring-2 focus:ring-amber-500" />
+                  <p className="mt-1 text-[10px] text-slate-500">{t("Ex. 40 pour les ressources, 20 pour les compétences.")}</p>
+                </div>
+                <div>
+                  <label className="font-medium text-slate-700 block mb-1">{t("Niveau")}</label>
+                  <select value={subLevel} onChange={(e) => setSubLevel(e.target.value)} className="w-full p-2.5 border border-slate-200 rounded-lg focus:ring-2 focus:ring-amber-500 bg-white">
+                    <option value="">{t("Tous niveaux")}</option>
+                    {[...new Set([...classLevels, ...(subLevel ? [subLevel] : [])])].map((level) => <option key={level} value={level}>{level}</option>)}
+                  </select>
+                </div>
+                <div>
+                  <label className="font-medium text-slate-700 block mb-1">{t("Domaine")}</label>
+                  <input type="text" placeholder={t("Ex. Mathématiques")} value={subDomain} onChange={(e) => setSubDomain(e.target.value)}
+                    className="w-full p-2.5 border border-slate-200 rounded-lg focus:ring-2 focus:ring-amber-500" />
+                </div>
+                <div>
+                  <label className="font-medium text-slate-700 block mb-1">{t("Ordre sur le bulletin")}</label>
+                  <input type="number" step="1" value={subOrder} onChange={(e) => setSubOrder(e.target.value)}
+                    className="w-full p-2.5 border border-slate-200 rounded-lg focus:ring-2 focus:ring-amber-500" />
+                </div>
               </div>
 
               <div>

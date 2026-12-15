@@ -224,7 +224,7 @@ export class InboxService implements OnModuleInit, OnModuleDestroy {
     const terms: Record<string, string> = { TRIMESTRE_1: '1er trimestre', TRIMESTRE_2: '2e trimestre', TRIMESTRE_3: '3e trimestre' };
     return cards.filter(card => !this.alreadySeen(`report:${card.id}:${card.generatedAt.getTime()}`)).map(card => ({
       sourceKey: `report:${card.id}:${card.generatedAt.getTime()}`, category: 'notes' as InboxCategory, staff: false,
-      title: 'Bulletin disponible', body: `${card.student.firstName} ${card.student.lastName} — ${terms[card.term] || card.term} : moyenne ${card.overallAverage.toFixed(2)}/20.`,
+      title: 'Bulletin disponible', body: `${card.student.firstName} ${card.student.lastName} — ${terms[card.term] || card.term} : moyenne ${card.overallAverage.toFixed(2)}/10.`,
       parentLink: '/parent-portal', studentIds: [card.studentId],
     }));
   }

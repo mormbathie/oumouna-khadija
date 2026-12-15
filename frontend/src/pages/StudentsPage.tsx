@@ -1,3 +1,4 @@
+import { examTypeLabel } from '../utils/grading';
 import { useFeatures } from '../auth/FeaturesContext';
 import { useLiveReload } from '../live/LiveContext';
 import { RegistrationFees } from '../components/RegistrationFees';
@@ -660,8 +661,8 @@ export const StudentsPage: React.FC = () => {
 
               <section>
                 <h4 className="mb-2 text-xs font-bold uppercase text-slate-500">{t("Notes & bulletins")}</h4>
-                {selectedStudent.reportCards?.length > 0 && <div className="mb-2 flex flex-wrap gap-2">{selectedStudent.reportCards.map((card: any) => <span key={card.id} className="rounded-lg bg-indigo-50 px-3 py-2 text-xs text-indigo-800">{card.term.replace('_', ' ')} {t("· moyenne")}<b>{Number(card.overallAverage).toFixed(2)}/20</b>{card.rank ? ' · rang ' + card.rank : ''}</span>)}</div>}
-                {!selectedStudent.grades?.length ? <p className="text-xs text-slate-400">{t("No grades recorded")}</p> : <div className="max-h-56 space-y-2 overflow-auto">{selectedStudent.grades.map((grade: any) => <div key={grade.id} className="flex flex-col gap-1 rounded-lg border border-slate-100 bg-slate-50 p-3 text-xs sm:flex-row sm:items-center sm:justify-between"><div><p className="font-semibold text-slate-800">{grade.subject?.name || t("Subject")}</p><p className="text-[11px] text-slate-500">{grade.term.replace('_', ' ')} · {grade.examType} · {new Date(grade.date).toLocaleDateString(locale())}</p></div><b className="text-amber-700">{Number(grade.score).toFixed(2)} / {Number(grade.maxScore).toFixed(2)}</b></div>)}</div>}
+                {selectedStudent.reportCards?.length > 0 && <div className="mb-2 flex flex-wrap gap-2">{selectedStudent.reportCards.map((card: any) => <span key={card.id} className="rounded-lg bg-indigo-50 px-3 py-2 text-xs text-indigo-800">{card.term.replace('_', ' ')} {t("· moyenne")}<b>{Number(card.overallAverage).toFixed(2)}/10</b>{card.rank ? ' · rang ' + card.rank : ''}</span>)}</div>}
+                {!selectedStudent.grades?.length ? <p className="text-xs text-slate-400">{t("No grades recorded")}</p> : <div className="max-h-56 space-y-2 overflow-auto">{selectedStudent.grades.map((grade: any) => <div key={grade.id} className="flex flex-col gap-1 rounded-lg border border-slate-100 bg-slate-50 p-3 text-xs sm:flex-row sm:items-center sm:justify-between"><div><p className="font-semibold text-slate-800">{grade.subject?.name || t("Subject")}</p><p className="text-[11px] text-slate-500">{grade.term.replace("_", " ")} · {examTypeLabel(grade.examType)} · {new Date(grade.date).toLocaleDateString(locale())}</p></div><b className="text-amber-700">{Number(grade.score).toFixed(2)} / {Number(grade.maxScore).toFixed(2)}</b></div>)}</div>}
               </section>
 
               <section>

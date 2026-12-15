@@ -337,7 +337,10 @@ model Subject {
   name        String // "Français", "Mathématiques", "Éveil / Science", etc.
   code        String   @unique
   coefficient Float    @default(1.0)
-  level       String? // optionnel si spécifique au niveau
+  level       String? // niveau (CI, CP, CE1…) ; vide = tous niveaux
+  maxScore    Float    @default(20) // barème : la matière est notée sur maxScore (ex. 40)
+  domain      String? // domaine facultatif (ex. « Mathématiques » pour ses lignes ressources et compétences)
+  sortOrder   Int      @default(0) // ordre d'affichage sur le bulletin
   createdAt   DateTime @default(now())
 
   grades Grade[]
@@ -357,7 +360,7 @@ model Grade {
   score          Float // Note obtenue (e.g. 16.5)
   maxScore       Float        @default(20.0) // Sur 10 ou sur 20
   coefficient    Float        @default(1.0)
-  examType       String       @default("DEVOIR") // "DEVOIR", "COMPOSITION", "INTERRO"
+  examType       String       @default("DEVOIR") // COMPOSITION_1, DEVOIR_2, EXERCICE_3, INTERROGATION_1… (1 à 12)
   date           DateTime     @default(now())
   remarks        String?
   createdAt      DateTime     @default(now())
@@ -372,7 +375,7 @@ model ReportCard {
   academicYearId  String
   academicYear    AcademicYear @relation(fields: [academicYearId], references: [id], onDelete: Cascade)
   term            Term
-  overallAverage  Float // Moyenne générale de l'élève (sur 20)
+  overallAverage  Float // Moyenne générale de l'élève (sur 10 : points / barèmes × 10)
   totalScore      Float?
   totalMaxScore   Float?
   totalCoeff      Float?

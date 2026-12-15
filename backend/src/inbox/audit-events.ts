@@ -44,12 +44,12 @@ const ADMIN_LABELS: Record<string, string> = {
   LEGACY_TUITION_MONTH_CONFIRMED: 'Ancienne mensualité confirmée', TUITION_OPTIONS_ADJUSTED: 'Mensualité ajustée aux options',
   DIRECTOR_REPORT_SETTINGS_SAVED: 'Réglages des rapports de la direction modifiés',
   PARENT_APE_MEMBER_ADDED: 'Parent ajouté au bureau de l’APE', PARENT_APE_MEMBER_REMOVED: 'Parent retiré du bureau de l’APE',
-  SCHOOL_CERTIFICATE_ISSUED: 'Certificat de scolarité établi', SCHOOL_CERTIFICATE_CANCELLED: 'Certificat de scolarité annulé',
+  SCHOOL_CERTIFICATE_ISSUED: 'Certificat de scolarité établi', SCHOOL_CERTIFICATE_CANCELLED: 'Certificat de scolarité annulé', SUBJECT_DELETED: 'Matière supprimée',
 };
 const ADMIN_LINKS: Record<string, string> = {
   FEATURE_ENABLED: '/features', FEATURE_DISABLED: '/features', FEE_GRID_SAVED: '/fee-settings', TUITION_AUTO_SETTINGS_SAVED: '/finances', STAFF_DOOR_CONFIGURED: '/staff-attendance',
   USER_SESSIONS_REVOKED: '/users', PRESCHOOL_PICKUP_UNLISTED: '/preschool', PRESCHOOL_HEALTH_PROFILE_UPDATED: '/preschool', CASHBOOK_CATEGORY_CREATED: '/cashbook', CASHBOOK_CATEGORY_UPDATED: '/cashbook',
-  APE_CONTRIBUTION_AMOUNT_SET: '/ape', APE_ENTRY_RECORDED: '/ape', APE_ENTRY_CANCELLED: '/ape', LEGACY_TUITION_MONTH_CONFIRMED: '/finances', TUITION_OPTIONS_ADJUSTED: '/finances', DIRECTOR_REPORT_SETTINGS_SAVED: '/reports', PARENT_APE_MEMBER_ADDED: '/parents', PARENT_APE_MEMBER_REMOVED: '/parents', SCHOOL_CERTIFICATE_ISSUED: '/certificates', SCHOOL_CERTIFICATE_CANCELLED: '/certificates',
+  APE_CONTRIBUTION_AMOUNT_SET: '/ape', APE_ENTRY_RECORDED: '/ape', APE_ENTRY_CANCELLED: '/ape', LEGACY_TUITION_MONTH_CONFIRMED: '/finances', TUITION_OPTIONS_ADJUSTED: '/finances', DIRECTOR_REPORT_SETTINGS_SAVED: '/reports', PARENT_APE_MEMBER_ADDED: '/parents', PARENT_APE_MEMBER_REMOVED: '/parents', SCHOOL_CERTIFICATE_ISSUED: '/certificates', SCHOOL_CERTIFICATE_CANCELLED: '/certificates', SUBJECT_DELETED: '/classes',
 };
 const ADMIN_CATEGORY: Record<string, InboxCategory> = {
   PRESCHOOL_PICKUP_UNLISTED: 'eleves', PRESCHOOL_HEALTH_PROFILE_UPDATED: 'eleves', APE_CONTRIBUTION_AMOUNT_SET: 'ape', APE_ENTRY_RECORDED: 'ape', APE_ENTRY_CANCELLED: 'ape',

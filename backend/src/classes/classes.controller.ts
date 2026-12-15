@@ -1,6 +1,7 @@
-import { Controller, Get, Post, Put, Body, Param, UseGuards } from '@nestjs/common';
+import { Controller, Get, Post, Put, Delete, Body, Param, Query, UseGuards } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { ClassesService } from './classes.service';
+import type { SubjectInput } from './classes.service';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
@@ -46,7 +47,7 @@ export class ClassesController {
   @Post('subjects')
   @Roles('ADMIN', 'DIRECTEUR', 'COMPTABLE')
   @ApiOperation({ summary: 'Ajouter une matière' })
-  async createSubject(@Body() body: { name: string; code: string; coefficient?: number; level?: string }, @CurrentUser() user: any) {
+  async createSubject(@Body() body: SubjectInput, @CurrentUser() user: any) {
     this.permissions.assert(user, 'subjects.manage');
     return this.classesService.createSubject(body);
   }
@@ -54,9 +55,17 @@ export class ClassesController {
   @Put('subjects/:id')
   @Roles('ADMIN', 'DIRECTEUR', 'COMPTABLE')
   @ApiOperation({ summary: 'Modifier une matière' })
-  async updateSubject(@Param('id') id: string, @Body() body: { name?: string; code?: string; coefficient?: number; level?: string | null }, @CurrentUser() user: any) {
+  async updateSubject(@Param('id') id: string, @Body() body: SubjectInput, @CurrentUser() user: any) {
     this.permissions.assert(user, 'subjects.manage');
     return this.classesService.updateSubject(id, body);
+  }
+
+  @Delete('subjects/:id')
+  @Roles('ADMIN', 'DIRECTEUR', 'COMPTABLE')
+  @ApiOperation({ summary: 'Supprimer une matière (avec ses notes seulement si withGrades=true)' })
+  async deleteSubject(@Param('id') id: string, @Query('withGrades') withGrades: string | undefined, @CurrentUser() user: any) {
+    this.permissions.assert(user, 'subjects.manage');
+    return this.classesService.deleteSubject(id, withGrades === 'true', user);
   }
 
   @Get('teachers')

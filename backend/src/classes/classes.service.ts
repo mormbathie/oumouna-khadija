@@ -1,8 +1,9 @@
 import { seesFamilies, taughtBy, teaches } from '../auth/teacher-scope';
 import { PROGRAMS, LEVELS, schoolFees, optionTariffs } from '../school/school-options';
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { UsersService } from '../users/users.service';
+import { ActingUser, actorStamp } from '../audit/actor';
 
 @Injectable()
 export class ClassesService {
@@ -272,43 +273,100 @@ export class ClassesService {
   }
 
   async getSubjects() {
-    return this.prisma.subject.findMany({
-      orderBy: { name: 'asc' },
-    });
+    const subjects = await this.prisma.subject.findMany({ orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }] });
+    // By level in school order (PS … CM2, other levels after, all-levels subjects last), then bulletin order, then name.
+    const rank = (level: string | null) => {
+      if (!level) return LEVELS.length + 1;
+      const index = LEVELS.indexOf(level.trim().toUpperCase());
+      return index < 0 ? LEVELS.length : index;
+    };
+    return subjects.sort((a, b) => rank(a.level) - rank(b.level)
+      || (a.level || '').localeCompare(b.level || '', 'fr', { numeric: true })
+      || a.sortOrder - b.sortOrder || a.name.localeCompare(b.name, 'fr'));
   }
 
-  async createSubject(data: { name: string; code: string; coefficient?: number; level?: string }) {
-    if (!data.name?.trim() || !data.code?.trim()) throw new BadRequestException('Le nom et le code de la matière sont obligatoires.');
-    const coefficient = Number(data.coefficient ?? 1);
-    if (!Number.isFinite(coefficient) || coefficient <= 0) throw new BadRequestException('Coefficient invalide.');
-    return this.prisma.subject.create({
-      data: {
-        name: data.name.trim(),
-        code: data.code.trim().toUpperCase(),
-        coefficient,
-        level: data.level,
-      },
-    });
+  private subjectFields(data: SubjectInput, creating: boolean) {
+    const out: any = {};
+    if (creating || data.name !== undefined) {
+      if (!String(data.name ?? '').trim()) throw new BadRequestException('Le nom de la matière est obligatoire.');
+      out.name = String(data.name).trim();
+    }
+    if (creating || data.code !== undefined) {
+      if (!String(data.code ?? '').trim()) throw new BadRequestException('Le code de la matière est obligatoire.');
+      out.code = String(data.code).trim().toUpperCase();
+    }
+    if (creating || data.coefficient !== undefined) {
+      const coefficient = Number(data.coefficient ?? 1);
+      if (!Number.isFinite(coefficient) || coefficient <= 0) throw new BadRequestException('Coefficient invalide : il doit être supérieur à 0.');
+      out.coefficient = coefficient;
+    }
+    if (creating || data.maxScore !== undefined) {
+      const maxScore = Number(data.maxScore ?? 20);
+      if (data.maxScore === null || data.maxScore === '' as any || !Number.isFinite(maxScore) || maxScore <= 0) throw new BadRequestException('Barème invalide : la matière doit être notée sur un nombre supérieur à 0 (ex. 20 ou 40).');
+      if (maxScore > 1000) throw new BadRequestException('Barème trop élevé (1000 au maximum).');
+      out.maxScore = maxScore;
+    }
+    if (creating || data.sortOrder !== undefined) {
+      const sortOrder = Number(data.sortOrder ?? 0);
+      if (!Number.isInteger(sortOrder) || Math.abs(sortOrder) > 10000) throw new BadRequestException('Ordre sur le bulletin invalide : nombre entier attendu.');
+      out.sortOrder = sortOrder;
+    }
+    if (creating || data.level !== undefined) out.level = String(data.level ?? '').trim() || null;
+    if (creating || data.domain !== undefined) out.domain = String(data.domain ?? '').trim() || null;
+    return out;
   }
 
-  async updateSubject(id: string, data: { name?: string; code?: string; coefficient?: number; level?: string | null }) {
+  private async assertCodeFree(code: string | undefined, exceptId?: string) {
+    if (!code) return;
+    const taken = await this.prisma.subject.findUnique({ where: { code }, select: { id: true, name: true } });
+    if (taken && taken.id !== exceptId) throw new ConflictException(`Le code « ${code} » est déjà utilisé par la matière « ${taken.name} ». Choisissez un autre code.`);
+  }
+
+  private async saveSubject(run: () => Promise<any>, code?: string) {
+    try { return await run(); } catch (error: any) {
+      if (error?.code === 'P2002') throw new ConflictException(`Le code « ${code} » est déjà utilisé par une autre matière. Choisissez un autre code.`);
+      throw error;
+    }
+  }
+
+  async createSubject(data: SubjectInput) {
+    const fields = this.subjectFields(data, true);
+    await this.assertCodeFree(fields.code);
+    return this.saveSubject(() => this.prisma.subject.create({ data: fields }), fields.code);
+  }
+
+  async updateSubject(id: string, data: SubjectInput) {
     const subject = await this.prisma.subject.findUnique({ where: { id }, select: { id: true } });
     if (!subject) throw new NotFoundException('Matière introuvable.');
-    const update: any = {};
-    if (data.name !== undefined) {
-      if (!data.name?.trim()) throw new BadRequestException('Le nom de la matière est obligatoire.');
-      update.name = data.name.trim();
-    }
-    if (data.code !== undefined) {
-      if (!data.code?.trim()) throw new BadRequestException('Le code de la matière est obligatoire.');
-      update.code = data.code.trim().toUpperCase();
-    }
-    if (data.coefficient !== undefined) {
-      const coefficient = Number(data.coefficient);
-      if (!Number.isFinite(coefficient) || coefficient <= 0) throw new BadRequestException('Coefficient invalide.');
-      update.coefficient = coefficient;
-    }
-    if (data.level !== undefined) update.level = data.level || null;
-    return this.prisma.subject.update({ where: { id }, data: update });
+    const fields = this.subjectFields(data, false);
+    await this.assertCodeFree(fields.code, id);
+    return this.saveSubject(() => this.prisma.subject.update({ where: { id }, data: fields }), fields.code);
   }
+
+  /**
+   * Deletes a subject. With grades, refused unless withGrades is confirmed (its grades are deleted with it).
+   * Recorded in the audit log.
+   */
+  async deleteSubject(id: string, withGrades: boolean, actor: ActingUser) {
+    const author = actorStamp(actor);
+    const subject = await this.prisma.subject.findUnique({ where: { id } });
+    if (!subject) throw new NotFoundException('Matière introuvable.');
+    const grades = await this.prisma.grade.count({ where: { subjectId: id } });
+    if (grades && !withGrades) {
+      throw new ConflictException({ message: `La matière ${subject.name} a déjà ${grades} note(s). La supprimer effacera aussi ces notes : confirmez la suppression des notes pour continuer.`, grades });
+    }
+    await this.prisma.$transaction(async (tx) => {
+      if (grades) await tx.grade.deleteMany({ where: { subjectId: id } });
+      await tx.subject.delete({ where: { id } });
+      await tx.businessAudit.create({ data: { action: 'SUBJECT_DELETED', entityId: id, actorId: author.id, actorName: author.name, actorRole: author.role,
+        details: JSON.stringify({ name: subject.name, code: subject.code, maxScore: subject.maxScore, level: subject.level, gradesDeleted: grades }) } });
+    });
+    return { deleted: true, gradesDeleted: grades,
+      message: `Matière ${subject.name} supprimée${grades ? ` avec ses ${grades} note(s) : pensez à recalculer les bulletins concernés` : ''}.` };
+  }
+}
+
+export interface SubjectInput {
+  name?: string; code?: string; coefficient?: number; level?: string | null;
+  maxScore?: number | null; domain?: string | null; sortOrder?: number;
 }

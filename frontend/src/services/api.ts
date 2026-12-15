@@ -395,6 +395,7 @@ export const classesApi = {
   getTeachers: () => api.get('/classes/teachers').then((r) => r.data),
   createSubject: (data: any) => api.post('/classes/subjects', data).then((r) => r.data),
   updateSubject: (id: string, data: any) => api.put(`/classes/subjects/${id}`, data).then((r) => r.data),
+  deleteSubject: (id: string, withGrades = false) => api.delete(`/classes/subjects/${id}`, { params: withGrades ? { withGrades: 'true' } : {} }).then((r) => r.data),
 };
 
 export const financesApi = {
@@ -425,6 +426,7 @@ export const gradesApi = {
   getGrades: (params?: any) => api.get('/grades', { params }).then((r) => r.data),
   recordGrade: (data: any) => api.post('/grades', data).then((r) => r.data),
   recordBatch: (data: any) => api.post('/grades/batch', data).then((r) => r.data),
+  evaluations: (params: { classroomId: string; subjectId: string; term: string }) => api.get('/grades/evaluations', { params }).then((r) => r.data),
   generateReportCard: (data: any) =>
     api.post('/grades/report-cards/generate', data).then((r) => r.data),
   generateClassReportCards: (data: any) =>
