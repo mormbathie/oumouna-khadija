@@ -127,7 +127,10 @@ export class StudentsService {
       include: {
         departure: true,
         parent: { include: { ...((isManager || isParent) ? { documents: { orderBy: { createdAt: 'desc' as const } } } : {}) } },
-        guardians: { include: { parent: true }, orderBy: [{ isPrimary: 'desc' as const }, { createdAt: 'asc' as const }] },
+        // The school office sees whether each parent or guardian already has a parents' space access.
+        guardians: { include: { parent: (isManager || roles.includes('COMPTABLE')) && !isTeacher
+          ? { include: { accounts: { select: { username: true, mustChangePassword: true }, orderBy: { createdAt: 'asc' as const }, take: 1 } } } : true },
+          orderBy: [{ isPrimary: 'desc' as const }, { createdAt: 'asc' as const }] },
         ...((isManager || isParent) ? { documents: { orderBy: { createdAt: 'desc' as const } } } : {}),
         enrollments: {
           include: { classroom: { include: teacherEmails }, academicYear: true },

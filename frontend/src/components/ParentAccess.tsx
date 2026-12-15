@@ -23,9 +23,14 @@ export function whatsappDigits(raw: unknown): string | null {
 
 type Credentials = { username: string; temporaryPassword: string; reset: boolean };
 
+/** WhatsApp message carrying the access of a parent or guardian. */
+export function accessMessage(parent: any, credentials: Credentials) {
+  return `Bonjour ${parent.firstName} ${parent.lastName},\n\n${credentials.reset ? 'Voici votre nouveau mot de passe provisoire pour l’espace parents' : 'Votre accès à l’espace parents est prêt'} de l’${school.name}.\n\nAdresse : ${window.location.origin}\nIdentifiant : votre numéro ${displayPhone(credentials.username)}\nMot de passe provisoire : ${credentials.temporaryPassword}\n\nÀ la première connexion, vous choisirez votre propre mot de passe. Vous y retrouverez les notes, absences, factures et reçus de vos enfants.\n\n${school.name}`;
+}
+
 function CredentialsModal({ parent, credentials, onClose }: { parent: any; credentials: Credentials; onClose: () => void }) {
   const phone = whatsappDigits(parent.whatsappPhone) || credentials.username;
-  const message = `Bonjour ${parent.firstName} ${parent.lastName},\n\n${credentials.reset ? 'Voici votre nouveau mot de passe provisoire pour l’espace parents' : 'Votre accès à l’espace parents est prêt'} de l’${school.name}.\n\nAdresse : ${window.location.origin}\nIdentifiant : votre numéro ${displayPhone(credentials.username)}\nMot de passe provisoire : ${credentials.temporaryPassword}\n\nÀ la première connexion, vous choisirez votre propre mot de passe. Vous y retrouverez les notes, absences, factures et reçus de vos enfants.\n\n${school.name}`;
+  const message = accessMessage(parent, credentials);
   return <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4" role="dialog" aria-modal="true">
     <div className="max-h-[90vh] w-full max-w-md space-y-4 overflow-auto rounded-2xl bg-white p-5 text-sm shadow-2xl">
       <div className="flex items-start justify-between gap-3">
@@ -100,4 +105,46 @@ export function ParentAccess({ parent, onChanged }: { parent: any; onChanged: ()
     {/* The parent list is refreshed only after closing: refreshing re-mounts the cards and would hide the password. */}
     {credentials && <CredentialsModal parent={parent} credentials={credentials} onClose={() => { setCredentials(null); onChanged(); }}/>}
   </div>;
+}
+
+type Created = { parent: any; credentials?: Credentials; error?: string };
+
+/**
+ * Accesses of all the parents and guardians of a pupil, from the pupil's file: one button per person
+ * (component above) and one to create every missing access at once.
+ */
+export function FamilyAccess({ parents, onChanged }: { parents: any[]; onChanged: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const [created, setCreated] = useState<Created[] | null>(null);
+  const missing = parents.filter(parent => parent.id && !(parent.account ?? parent.accounts?.[0]));
+  const createAll = async () => {
+    if (!window.confirm(`Créer l’accès à l’espace parents pour ${missing.length} parent(s) ou tuteur(s) : ${missing.map(parent => `${parent.firstName} ${parent.lastName}`).join(', ')} ? L’identifiant de chacun sera son numéro de portable.`)) return;
+    setBusy(true);
+    const results: Created[] = [];
+    for (const parent of missing) {
+      try { results.push({ parent, credentials: { ...(await parentsApi.createAccount(parent.id)), reset: false } }); }
+      catch (error: any) { results.push({ parent, error: error.response?.data?.message || 'Création impossible.' }); }
+    }
+    setBusy(false); setCreated(results);
+  };
+  return <>
+    {missing.length > 1 && <button type="button" disabled={busy} onClick={() => void createAll()} className="inline-flex items-center gap-1.5 rounded-lg bg-amber-600 px-3 py-2 text-xs font-semibold text-white hover:bg-amber-700 disabled:opacity-50"><KeyRound className="h-4 w-4"/>{busy ? 'Création des accès…' : `Créer les ${missing.length} accès manquants`}</button>}
+    {created && <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4" role="dialog" aria-modal="true">
+      <div className="max-h-[90vh] w-full max-w-lg space-y-3 overflow-auto rounded-2xl bg-white p-5 text-sm shadow-2xl">
+        <div className="flex items-start justify-between gap-3"><h3 className="flex items-center gap-2 font-bold text-slate-800"><ShieldCheck className="h-5 w-5 text-green-600"/>Accès créés</h3>
+          <button type="button" onClick={() => { setCreated(null); onChanged(); }} aria-label="Fermer" className="rounded p-1 text-slate-400 hover:bg-slate-100"><X className="h-5 w-5"/></button></div>
+        <p className="rounded-lg bg-amber-50 p-3 text-xs text-amber-900">Ces mots de passe ne seront plus affichés. Envoyez-les maintenant ; chacun devra choisir son propre mot de passe à sa première connexion.</p>
+        {created.map(({ parent, credentials, error }) => <div key={parent.id} className="rounded-xl border border-slate-200 p-3">
+          <p className="font-semibold text-slate-800">{parent.firstName} {parent.lastName} <span className="text-xs font-normal text-slate-500">({parent.relation || 'Parent'})</span></p>
+          {error ? <p className="mt-1 text-xs text-rose-700">{error}</p> : credentials && <>
+            <p className="mt-1 text-xs">Identifiant : <b className="font-mono">{displayPhone(credentials.username)}</b> · Mot de passe : <b className="select-all font-mono">{credentials.temporaryPassword}</b></p>
+            <div className="mt-2 flex flex-wrap gap-2">
+              <a href={`https://wa.me/${whatsappDigits(parent.whatsappPhone) || credentials.username}?text=${encodeURIComponent(accessMessage(parent, credentials))}`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 rounded-lg bg-green-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-green-700"><MessageCircle className="h-4 w-4"/>WhatsApp</a>
+              <CopyButton text={accessMessage(parent, credentials)}/>
+            </div>
+          </>}
+        </div>)}
+      </div>
+    </div>}
+  </>;
 }
