@@ -92,7 +92,7 @@ export const usersApi = {
   twoFactorStatus: () => api.get('/users/me/two-factor').then(r => r.data),
   enableTwoFactor: () => api.post('/users/me/two-factor').then(r => r.data),
   getAll: () => api.get('/users').then((r) => r.data),
-  create: (data: { username: string; email: string; firstName: string; lastName: string; password?: string; roles: string[]; phone?: string; parentId?: string | null; quranCircles?: string[] }) =>
+  create: (data: { username: string; email?: string; firstName: string; lastName: string; password?: string; roles: string[]; phone?: string; parentId?: string | null; quranCircles?: string[] }) =>
     api.post('/users', data).then((r) => r.data),
   setEnabled: (id: string, enabled: boolean) =>
     api.patch(`/users/${id}/status`, { enabled }).then((r) => r.data),
@@ -368,6 +368,7 @@ export const parentsApi = {
   createAccount: (id: string) => api.post(`/parents/${id}/account`).then((r) => r.data as { username: string; temporaryPassword: string }),
   resetAccountPassword: (id: string) => api.post(`/parents/${id}/account/reset-password`).then((r) => r.data as { username: string; temporaryPassword: string }),
   setAccountEnabled: (id: string, enabled: boolean) => api.patch(`/parents/${id}/account/status`, { enabled }).then((r) => r.data),
+  setApeMember: (id: string, member: boolean) => api.patch(`/parents/${id}/account/ape`, { member }).then((r) => r.data as { exists: boolean; username: string; apeMember: boolean; enabled: boolean | null }),
   uploadDocument: (id: string, category: string, file: File) => {
     const data = new FormData();
     data.append('file', file);

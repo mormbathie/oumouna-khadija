@@ -49,6 +49,7 @@ function CredentialsModal({ parent, credentials, onClose }: { parent: any; crede
 export function ParentAccess({ parent, onChanged }: { parent: any; onChanged: () => void }) {
   const { hasRole } = useAuth();
   const canDisable = hasRole(['ADMIN', 'DIRECTEUR']);
+  const isAdmin = hasRole(['ADMIN']);
   const [credentials, setCredentials] = useState<Credentials | null>(null);
   const [status, setStatus] = useState<any>(null);
   const [busy, setBusy] = useState(false);
@@ -71,6 +72,12 @@ export function ParentAccess({ parent, onChanged }: { parent: any; onChanged: ()
     if (!window.confirm(enabled ? 'Réactiver l’accès de ce parent ?' : 'Désactiver l’accès de ce parent ? Il ne pourra plus se connecter.')) return;
     void run(async () => { await parentsApi.setAccountEnabled(parent.id, enabled); setStatus({ ...status, enabled }); });
   };
+  const setApe = (member: boolean) => {
+    if (!window.confirm(member
+      ? `Donner à ${parent.firstName} ${parent.lastName} l’accès à l’espace de l’APE (cotisations, caisse, liste des familles) avec son accès parent ?`
+      : `Retirer l’accès à l’espace de l’APE à ${parent.firstName} ${parent.lastName} ? Son accès parent reste actif.`)) return;
+    void run(async () => setStatus(await parentsApi.setApeMember(parent.id, member)));
+  };
   const account = parent.account ?? parent.accounts?.[0];
   return <div className="space-y-2 rounded-lg border border-slate-100 bg-slate-50/60 p-2">
     <div className="flex items-center justify-between gap-2">
@@ -82,8 +89,12 @@ export function ParentAccess({ parent, onChanged }: { parent: any; onChanged: ()
       <div className="flex flex-wrap gap-2">
         <button type="button" disabled={busy} onClick={reset} className="rounded border px-2 py-1 text-[11px]">Nouveau mot de passe</button>
         {canDisable && (status ? <button type="button" disabled={busy} onClick={toggle} className={`rounded border px-2 py-1 text-[11px] ${status.enabled ? 'text-rose-700' : 'text-green-700'}`}>{status.enabled ? 'Désactiver' : 'Réactiver'}</button>
-          : <button type="button" disabled={busy} onClick={() => void run(async () => setStatus(await parentsApi.account(parent.id)))} className="rounded border px-2 py-1 text-[11px]">Activer / désactiver…</button>)}
+          : <button type="button" disabled={busy} onClick={() => void run(async () => setStatus(await parentsApi.account(parent.id)))} className="rounded border px-2 py-1 text-[11px]">{isAdmin ? 'Gérer l’accès…' : 'Activer / désactiver…'}</button>)}
       </div>
+      {isAdmin && status?.exists && <label className="flex items-start gap-2 text-[11px] text-slate-700">
+        <input type="checkbox" className="mt-0.5 h-4 w-4 accent-teal-600" checked={Boolean(status.apeMember)} disabled={busy} onChange={event => setApe(event.target.checked)}/>
+        <span><b>Membre du bureau de l’APE</b> (président, trésorier…) : avec ce même identifiant, il accède aussi à l’espace de l’association. Il doit se reconnecter pour le voir.</span>
+      </label>}
     </>}
     {error && <p className="text-[11px] text-rose-700">{error}</p>}
     {/* The parent list is refreshed only after closing: refreshing re-mounts the cards and would hide the password. */}

@@ -27,6 +27,12 @@ export class ParentAccountsController {
   @ApiOperation({ summary: 'Générer un nouveau mot de passe provisoire pour le parent' })
   resetPassword(@Param('id') id: string, @CurrentUser() actor: any) { return this.users.resetParentPassword(id, actor); }
 
+  @Patch(':id/account/ape') @Roles('ADMIN')
+  @ApiOperation({ summary: 'Membre du bureau de l’APE : le compte parent reçoit aussi l’accès à l’association' })
+  setApeMember(@Param('id') id: string, @Body() body: { member: boolean }, @CurrentUser() actor: any) {
+    return this.users.setParentApeMember(id, body?.member, actor);
+  }
+
   @Patch(':id/account/status') @Roles('ADMIN', 'DIRECTEUR')
   @ApiOperation({ summary: 'Activer ou désactiver l’accès parent' })
   setStatus(@Param('id') id: string, @Body() body: { enabled: boolean }, @CurrentUser() actor: any) {

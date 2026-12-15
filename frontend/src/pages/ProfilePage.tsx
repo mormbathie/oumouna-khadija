@@ -28,7 +28,7 @@ export const ProfilePage = () => {
   const [error, setError] = useState('');
 
   useEffect(() => {
-    void usersApi.getOwnProfile().then(setProfile).catch((err) => setError(err.response?.data?.message || t("Profile unavailable.")));
+    void usersApi.getOwnProfile().then((data: Profile) => setProfile(data.email.endsWith('@personnel.invalid') ? { ...data, email: '' } : data)).catch((err) => setError(err.response?.data?.message || t("Profile unavailable.")));
     if (isTeacher) {
       void staffAttendanceApi.myCard().then((card) => QRCode.toDataURL(card.code, { width: 240, margin: 2 })).then(setQr).catch(() => {});
       void staffAttendanceApi.myHistory().then(setHistory).catch(() => {});
@@ -41,7 +41,7 @@ export const ProfilePage = () => {
     setSaving(true); setError(''); setMessage('');
     try {
       const updated = await usersApi.updateOwnProfile(profile);
-      setProfile(updated);
+      setProfile(updated.email.endsWith('@personnel.invalid') ? { ...updated, email: '' } : updated);
       setMessage(t("Profile saved. Sign in again to update your name in the menu."));
     } catch (err: any) { setError(err.response?.data?.message || t("Unable to save changes.")); }
     finally { setSaving(false); }
@@ -59,9 +59,10 @@ export const ProfilePage = () => {
       {profile && <form onSubmit={save} className="mt-5 grid gap-4 sm:grid-cols-2">
         <label className="text-sm font-medium">{t("First name")}<input required value={profile.firstName} onChange={(e) => setProfile({ ...profile, firstName: e.target.value })} className="mt-1 w-full rounded-lg border p-3" /></label>
         <label className="text-sm font-medium">{t("Last name")}<input required value={profile.lastName} onChange={(e) => setProfile({ ...profile, lastName: e.target.value })} className="mt-1 w-full rounded-lg border p-3" /></label>
-        {profile.email.endsWith('@parents.invalid') ? <p className="text-sm text-slate-600 sm:self-end">Identifiant de connexion : <strong>votre numéro de téléphone</strong> ({profile.username})</p> : <label className="text-sm font-medium">{t("Email address")}<input required type="email" value={profile.email} onChange={(e) => setProfile({ ...profile, email: e.target.value })} className="mt-1 w-full rounded-lg border p-3" /></label>}
+        {profile.email.endsWith('@parents.invalid') ? <p className="text-sm text-slate-600 sm:self-end">Identifiant de connexion : <strong>votre numéro de téléphone</strong> ({profile.username})</p> : <label className="text-sm font-medium">{t("Email address")} <span className="font-normal text-slate-500">(facultative)</span><input type="email" value={profile.email} onChange={(e) => setProfile({ ...profile, email: e.target.value })} className="mt-1 w-full rounded-lg border p-3" /></label>}
         <label className="text-sm font-medium">{t("Phone")}<input value={profile.phone} onChange={(e) => setProfile({ ...profile, phone: e.target.value })} className="mt-1 w-full rounded-lg border p-3" /></label>
-        {!profile.email.endsWith('@parents.invalid') && <div className="sm:col-span-2 text-sm">{t("Email:")}<strong className={profile.emailVerified ? 'text-amber-700' : 'text-amber-700'}>{profile.emailVerified ? t("verified") : t("not verified")}</strong>{!profile.emailVerified && <button type="button" onClick={verify} className="ml-3 text-amber-700 underline">{t("Send verification link")}</button>}</div>}
+        {!profile.email && <p className="sm:col-span-2 rounded-lg bg-amber-50 p-3 text-sm text-amber-800">Sans adresse e-mail, vous vous connectez avec votre nom d’utilisateur ({profile.username}) ou votre numéro de téléphone. Ajoutez une adresse e-mail pour pouvoir réinitialiser vous-même votre mot de passe en cas d’oubli.</p>}
+        {profile.email && !profile.email.endsWith('@parents.invalid') && <div className="sm:col-span-2 text-sm">{t("Email:")}<strong className={profile.emailVerified ? 'text-amber-700' : 'text-amber-700'}>{profile.emailVerified ? t("verified") : t("not verified")}</strong>{!profile.emailVerified && <button type="button" onClick={verify} className="ml-3 text-amber-700 underline">{t("Send verification link")}</button>}</div>}
         <div className="sm:col-span-2 flex flex-wrap gap-3"><button disabled={saving} className="rounded-lg bg-amber-700 px-5 py-3 font-semibold text-white disabled:opacity-50">{saving ? t("Saving…") : t("Save profile")}</button><Link to="/password" className="rounded-lg border border-slate-300 px-5 py-3 font-semibold">{t("Change my password")}</Link></div>
       </form>}
       <section className="mt-6 border-t pt-5">

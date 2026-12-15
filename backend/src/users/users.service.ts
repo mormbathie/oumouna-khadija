@@ -12,7 +12,7 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../prisma/prisma.service';
 import { Role as LocalRole } from '@prisma/client';
-import { AuthService } from '../auth/auth.service';
+import { AuthService, loginIdentifier } from '../auth/auth.service';
 import { randomBytes, randomInt } from 'node:crypto';
 import { PARENT_EMAIL_DOMAIN, isTechnicalParentEmail } from '../auth/parent-scope';
 import { whatsappNumber } from '../notifications/whatsapp-templates';
@@ -21,6 +21,10 @@ import { announce } from '../inbox/inbox-events';
 import { SchoolMailService } from '../finances/school-mail.service';
 
 const ROLE_NAMES: Record<string, string> = { ADMIN: 'Administrateur', DIRECTEUR: 'Directeur', COMPTABLE: 'Comptable', ENSEIGNANT: 'Enseignant', PARENT: 'Parent', CONTROLEUR_PRESENCE: 'Contrôleur des présences', SURVEILLANT_INTERNAT: 'Surveillant de l’internat', OUSTAZ: 'Oustaz', ASSOCIATION_PARENTS: 'Association des parents' };
+
+/** Address given to an account created without e-mail: the person signs in with the username or phone. */
+export const STAFF_EMAIL_DOMAIN = 'personnel.invalid';
+const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 
 const APP_ROLES = ['ADMIN', 'DIRECTEUR', 'COMPTABLE', 'ENSEIGNANT', 'PARENT', 'CONTROLEUR_PRESENCE', 'SURVEILLANT_INTERNAT', 'OUSTAZ', 'ASSOCIATION_PARENTS'];
 
@@ -150,7 +154,7 @@ export class UsersService {
     const byId = new Map(locals.map(local => [local.keycloakId, local]));
     return managedUsers.map(user => {
       const local = byId.get(user.id);
-      return { ...user, phone: local?.phone || '', parentId: local?.parentId || null, quranCircles: (local?.quranCircles || []).map(row => row.circle),
+      return { ...user, email: UsersService.reachable(user.email) || '', phone: local?.phone || '', parentId: local?.parentId || null, quranCircles: (local?.quranCircles || []).map(row => row.circle),
         parentName: local?.parent ? `${local.parent.firstName} ${local.parent.lastName}`.trim() + (local.parent.phone ? ` · ${local.parent.phone}` : '') : null };
     });
   }
@@ -170,15 +174,23 @@ export class UsersService {
     invite?: boolean;
   }) {
     const username = input.username?.trim();
-    const email = input.email?.trim();
+    const given = input.email?.trim().toLowerCase() || '';
     const roleNames = requestedRoles(input);
     const phone = this.cleanPhone(input.phone);
     const parentId = await this.linkableParent(roleNames, input.parentId);
     const circles = this.circlesFor(roleNames, input.quranCircles);
-    if (!username || !email || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || !input.firstName?.trim() || !input.lastName?.trim()) {
-      throw new BadRequestException('Le nom d’utilisateur, l’adresse e-mail, le prénom et le nom sont obligatoires.');
+    if (!username || !input.firstName?.trim() || !input.lastName?.trim()) {
+      throw new BadRequestException('Le nom d’utilisateur, le prénom et le nom sont obligatoires.');
     }
-    const initialPassword = input.password && input.password.length >= 8 ? input.password : randomBytes(24).toString('base64url');
+    if (given && !EMAIL.test(given)) throw new BadRequestException('Adresse e-mail invalide. Laissez le champ vide si la personne n’en a pas.');
+    await this.assertPhoneFree(phone);
+    // Without a real mailbox: no invitation; a temporary password is shown to the administrator,
+    // and the person chooses their own at the first sign-in.
+    const withoutEmail = !UsersService.reachable(given);
+    const email = withoutEmail ? this.technicalEmail(username) : given;
+    if (withoutEmail && input.password && input.password.length < 8) throw new BadRequestException('Le mot de passe provisoire doit contenir au moins 8 caractères.');
+    const temporaryPassword = withoutEmail ? (input.password || this.temporaryPassword()) : null;
+    const initialPassword = temporaryPassword || (input.password && input.password.length >= 8 ? input.password : randomBytes(24).toString('base64url'));
 
     const created = await this.request('/users', {
       method: 'POST',
@@ -190,7 +202,7 @@ export class UsersService {
         enabled: true,
         emailVerified: false,
         attributes: { locale: ['fr'] },
-        requiredActions: input.invite === false ? ['UPDATE_PASSWORD'] : ['VERIFY_EMAIL', 'UPDATE_PASSWORD'],
+        requiredActions: withoutEmail ? [] : input.invite === false ? ['UPDATE_PASSWORD'] : ['VERIFY_EMAIL', 'UPDATE_PASSWORD'],
       }),
     });
     const user = created || (await this.request(`/users?username=${encodeURIComponent(username)}&exact=true`))?.[0];
@@ -201,7 +213,7 @@ export class UsersService {
     try {
       await this.request(`/users/${encodeURIComponent(user.id)}/reset-password`, {
         method: 'PUT',
-        body: JSON.stringify({ type: 'password', value: initialPassword, temporary: true }),
+        body: JSON.stringify({ type: 'password', value: initialPassword, temporary: !withoutEmail }),
       });
       const roles = await Promise.all(roleNames.map(name => this.ensureRealmRole(name)));
       await this.request(`/users/${encodeURIComponent(user.id)}/role-mappings/realm`, {
@@ -210,8 +222,9 @@ export class UsersService {
       });
       const safeUser = this.publicUser(user, roles);
       await this.syncLocalUser(safeUser);
-      await this.prisma.user.updateMany({ where: { keycloakId: user.id }, data: { mustChangePassword: false, phone, parentId } });
+      await this.prisma.user.updateMany({ where: { keycloakId: user.id }, data: { mustChangePassword: withoutEmail, phone, parentId } });
       await this.saveCircles(user.id, circles);
+      if (withoutEmail) return { ...safeUser, email: '', invitationSent: false, usernameSent: false, temporaryPassword };
       if (input.invite === false) return { ...safeUser, invitationSent: false, usernameSent: await this.sendUsernameQuietly(user.id, 'created') };
       await this.sendAccountActions(user.id, ['VERIFY_EMAIL', 'UPDATE_PASSWORD']);
       return { ...safeUser, invitationSent: true, usernameSent: await this.sendUsernameQuietly(user.id, 'invited') };
@@ -361,17 +374,21 @@ export class UsersService {
     if (!actor?.userId) throw new BadRequestException('Utilisateur invalide.');
     const firstName = input?.firstName?.trim();
     const lastName = input?.lastName?.trim();
-    const email = input?.email?.trim().toLowerCase();
+    const given = input?.email?.trim().toLowerCase() || '';
     const phone = input?.phone?.trim() || null;
-    if (!firstName || !lastName || !email || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
-      throw new BadRequestException('Prénom, nom et adresse e-mail valides sont obligatoires.');
-    }
+    if (!firstName || !lastName) throw new BadRequestException('Le prénom et le nom sont obligatoires.');
+    if (given && !EMAIL.test(given)) throw new BadRequestException('Adresse e-mail invalide.');
     if (phone && (phone.length > 30 || !/^[+\d\s().-]+$/.test(phone))) {
       throw new BadRequestException('Numéro de téléphone invalide.');
     }
+    const current = await this.request(`/users/${encodeURIComponent(actor.userId)}`);
+    const own = await this.prisma.user.findUnique({ where: { keycloakId: actor.userId }, select: { phone: true, parentId: true, role: true, roles: true } });
+    const parentAccount = Boolean(own?.parentId) && (own?.role === 'PARENT' || isTechnicalParentEmail(current.email));
+    // Without e-mail, the account keeps its technical address (parents: their number).
+    const email = given || (UsersService.reachable(current.email) ? this.technicalEmail(current.username, parentAccount) : String(current.email || this.technicalEmail(current.username, parentAccount)).toLowerCase());
     const duplicate = await this.prisma.user.findFirst({ where: { email, keycloakId: { not: actor.userId } }, select: { id: true } });
     if (duplicate) throw new ConflictException('Cette adresse e-mail est déjà utilisée.');
-    const current = await this.request(`/users/${encodeURIComponent(actor.userId)}`);
+    if (!own?.parentId && loginIdentifier(own?.phone || '') !== loginIdentifier(phone || '')) await this.assertPhoneFree(phone, actor.userId);
     const emailChanged = current.email?.toLowerCase() !== email;
     await this.request(`/users/${encodeURIComponent(actor.userId)}`, {
       method: 'PUT',
@@ -399,21 +416,23 @@ export class UsersService {
   }
 
   async update(id: string, input: { email: string; firstName: string; lastName: string; role?: string; roles?: string[]; phone?: string; parentId?: string | null; quranCircles?: string[] }, actorId: string) {
-    const email = input.email?.trim().toLowerCase();
+    const given = input.email?.trim().toLowerCase() || '';
     const firstName = input.firstName?.trim();
     const lastName = input.lastName?.trim();
     const roleNames = requestedRoles(input);
     const phone = this.cleanPhone(input.phone);
     const parentId = await this.linkableParent(roleNames, input.parentId, id);
     const circles = this.circlesFor(roleNames, input.quranCircles);
-    if (!email || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || !firstName || !lastName) {
-      throw new BadRequestException('Adresse e-mail, prénom et nom valides sont obligatoires.');
-    }
+    if (!firstName || !lastName) throw new BadRequestException('Le prénom et le nom sont obligatoires.');
+    if (given && !EMAIL.test(given)) throw new BadRequestException('Adresse e-mail invalide. Laissez le champ vide si la personne n’en a pas.');
+    await this.assertPhoneFree(phone, id);
     if (id === actorId && !roleNames.includes('ADMIN')) {
       throw new ConflictException('Vous ne pouvez pas retirer votre propre rôle administrateur.');
     }
 
     const user = await this.request(`/users/${encodeURIComponent(id)}`);
+    // An empty field keeps the account without e-mail (technical address kept or given).
+    const email = given || (UsersService.reachable(user.email) ? this.technicalEmail(user.username) : String(user.email || this.technicalEmail(user.username)).toLowerCase());
     await this.request(`/users/${encodeURIComponent(id)}`, {
       method: 'PUT',
       body: JSON.stringify({ id, email, firstName, lastName, emailVerified: user.email?.toLowerCase() === email ? Boolean(user.emailVerified) : false }),
@@ -442,7 +461,7 @@ export class UsersService {
       announce({ sourceKey: `roles:${id}:${Date.now()}`, category: 'compte', actorId, keycloakIds: [id], link: '/profile',
         title: 'Rôles du compte modifiés', body: `${firstName} ${lastName} : ${roleNames.map(name => ROLE_NAMES[name] || name).join(', ') || 'aucun rôle'}.` });
     }
-    return { ...safeUser, phone, parentId, quranCircles: circles };
+    return { ...safeUser, email: UsersService.reachable(email) || '', phone, parentId, quranCircles: circles };
   }
 
   // ── Parent accounts: sign-in with the mobile number, linked to one parent record ──
@@ -471,7 +490,31 @@ export class UsersService {
     let enabled: boolean | null = null;
     try { enabled = Boolean((await this.request(`/users/${encodeURIComponent(parent.account.keycloakId)}`))?.enabled); }
     catch (error) { if (!(error instanceof NotFoundException)) throw error; }
-    return { exists: true, username: parent.account.username, mustChangePassword: parent.account.mustChangePassword, enabled };
+    const local = await this.prisma.user.findUnique({ where: { id: parent.account.id }, select: { roles: true } });
+    return { exists: true, username: parent.account.username, mustChangePassword: parent.account.mustChangePassword, enabled, apeMember: Boolean(local?.roles.includes('ASSOCIATION_PARENTS')) };
+  }
+
+  /** A parent on the parents' association board: same account and number, plus the association's role. */
+  async setParentApeMember(parentId: string, member: unknown, actor: ActingUser) {
+    if (typeof member !== 'boolean') throw new BadRequestException('Indiquez si ce parent est membre du bureau de l’APE.');
+    actorStamp(actor);
+    const parent = await this.parentWithAccount(parentId);
+    if (!parent.account?.keycloakId) throw new BadRequestException('Créez d’abord l’accès parent (identifiant : son numéro de portable).');
+    const id = parent.account.keycloakId;
+    const mappings: any[] = await this.request(`/users/${encodeURIComponent(id)}/role-mappings/realm`);
+    const has = mappings.some(role => role.name === 'ASSOCIATION_PARENTS');
+    if (member && !has) await this.request(`/users/${encodeURIComponent(id)}/role-mappings/realm`, { method: 'POST', body: JSON.stringify([await this.ensureRealmRole('ASSOCIATION_PARENTS')]) });
+    if (!member && has) await this.request(`/users/${encodeURIComponent(id)}/role-mappings/realm`, { method: 'DELETE', body: JSON.stringify(mappings.filter(role => role.name === 'ASSOCIATION_PARENTS')) });
+    const local = await this.prisma.user.findUnique({ where: { id: parent.account.id }, select: { roles: true } });
+    const current = local?.roles.length ? local.roles : ['PARENT'];
+    const roles = APP_ROLES.filter(role => role === 'ASSOCIATION_PARENTS' ? member : current.includes(role));
+    // PARENT stays the main role: the account keeps the parents' space and gains the association's menu.
+    await this.prisma.user.update({ where: { id: parent.account.id }, data: { roles } });
+    await this.auditParentAccount(member ? 'PARENT_APE_MEMBER_ADDED' : 'PARENT_APE_MEMBER_REMOVED', parent.id, actor, { username: parent.account.username });
+    announce({ sourceKey: `ape-member:${id}:${Date.now()}`, category: 'compte', keycloakIds: [id], staff: false, link: member ? '/ape' : '/parent-portal',
+      title: member ? 'Accès à l’association des parents' : 'Accès à l’association des parents retiré',
+      body: member ? 'Votre compte donne maintenant accès à l’espace de l’APE (cotisations, caisse, liste des familles). Reconnectez-vous pour le voir.' : 'Votre compte n’a plus accès à l’espace de l’APE.' });
+    return this.parentAccount(parentId);
   }
 
   async createParentAccount(parentId: string, actor: ActingUser) {
@@ -594,6 +637,30 @@ export class UsersService {
       ]);
     }
     return { id, deleted: true };
+  }
+
+  /** Technical address of an account without e-mail (never a real mailbox). */
+  private technicalEmail(username: string, parent = false) {
+    const local = String(username || 'compte').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9._-]+/g, '-').replace(/^[-.]+|[-.]+$/g, '') || 'compte';
+    return `${local}@${parent ? PARENT_EMAIL_DOMAIN : STAFF_EMAIL_DOMAIN}`;
+  }
+
+  /**
+   * The phone number lets the person sign in: it must not already open another account
+   * (a parent account is named after its number; a staff account carries it).
+   */
+  private async assertPhoneFree(phone: string | null, keycloakId?: string) {
+    const number = loginIdentifier(phone || '');
+    if (!/^\d{6,15}$/.test(number)) return;
+    const others = await this.prisma.user.findMany({ where: { ...(keycloakId ? { keycloakId: { not: keycloakId } } : {}), OR: [{ username: number }, { phone: { not: null } }] },
+      select: { username: true, phone: true, firstName: true, lastName: true, role: true, parentId: true } });
+    const holder = others.find(user => user.username === number || loginIdentifier(user.phone || '') === number);
+    if (!holder) return;
+    const name = `${holder.firstName} ${holder.lastName}`.trim();
+    if (holder.role === 'PARENT' && holder.username === number) {
+      throw new ConflictException(`Le numéro ${phone} est déjà l’identifiant de l’accès parent de ${name}. Pour lui donner l’accès à l’APE avec ce même numéro, ouvrez sa fiche dans « Parents & tuteurs » et cochez « Membre du bureau de l’APE ». Sinon, indiquez un autre numéro.`);
+    }
+    throw new ConflictException(`Le numéro ${phone} sert déjà à se connecter au compte « ${holder.username} » (${name}). Chaque compte doit avoir son propre numéro.`);
   }
 
   private cleanPhone(value?: string | null) {
