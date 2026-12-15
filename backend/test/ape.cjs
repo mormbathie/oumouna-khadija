@@ -150,6 +150,19 @@ const { ApeService } = require('../dist/src/ape/ape.service');
     data = await service.summary(year.id, m1);
     assert.equal(of(diop.id).collector, null);
 
+    // Even split between the collectors, alphabetical blocks; preview saves nothing.
+    const pair = [collectorA.keycloakId, collectorB.keycloakId];
+    const preview = await service.distribute({ academicYearId: year.id, collectorIds: pair, preview: true }, actor);
+    assert.equal(preview.plan.reduce((sum, row) => sum + row.count, 0), preview.families);
+    assert.ok(Math.abs(preview.plan[0].count - preview.plan[1].count) <= 1, 'even split');
+    assert.equal(await db.apeAssignment.count({ where: { parentId: diop.id } }), 0, 'preview saves nothing');
+    const split = await service.distribute({ academicYearId: year.id, collectorIds: pair }, actor);
+    assert.equal(await db.apeAssignment.count({ where: { collectorId: { in: pair } } }), split.families);
+    const [diopList, fallList] = await Promise.all([diop.id, fall.id].map(id => db.apeAssignment.findUnique({ where: { parentId: id } })));
+    assert.ok(diopList && fallList && pair.indexOf(diopList.collectorId) <= pair.indexOf(fallList.collectorId), 'alphabetical blocks (Diop before Fall)');
+    await assert.rejects(service.distribute({ academicYearId: year.id, collectorIds: pair, onlyUnassigned: true }, actor), /Aucune famille à répartir/);
+    await assert.rejects(service.distribute({ academicYearId: year.id, collectorIds: ['nobody'] }, actor), /Aucun membre du bureau/);
+
     // Batch: everything still due by the chosen families for the month, one receipt per family.
     const batch = await service.createBatch({ parentIds: [diop.id, fall.id], months: [m1], academicYearId: year.id, paidOn: '2026-11-08', paymentMethod: 'CASH' }, actor);
     assert.deepEqual(batch.receipts.map(r => [r.parentName, r.amount]), [[`Fall ${tag}`, 1000]], 'Fall still owed the fund; Diop was up to date');

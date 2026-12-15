@@ -53,6 +53,9 @@ export class ApeController {
   @Put('assignments') @Roles(...WRITERS) @ApiOperation({ summary: 'Mettre des familles sur la liste d’un membre du bureau (collectorId vide : retirer de toute liste)' })
   assign(@Body() body: any, @CurrentUser() actor: any) { return this.service.assign(body, actor); }
 
+  @Post('assignments/distribute') @Roles(...WRITERS) @ApiOperation({ summary: 'Répartir les familles à parts égales entre les membres du bureau (ordre alphabétique) ; preview=true : aperçu' })
+  distribute(@Body() body: any, @CurrentUser() actor: any) { return this.service.distribute(body, actor); }
+
   @Post('contributions/:id/cancel') @Roles(...WRITERS)
   cancelContribution(@Param('id') id: string, @Body() body: { reason?: string }, @CurrentUser() actor: any) { return this.service.cancelContribution(id, body.reason, actor); }
 

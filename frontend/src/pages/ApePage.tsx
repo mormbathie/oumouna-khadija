@@ -84,6 +84,7 @@ export function ApePage() {
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [batchOpen, setBatchOpen] = useState(false);
   const [assigning, setAssigning] = useState(false);
+  const [distributing, setDistributing] = useState(false);
 
   const yearRef = useRef('');
   const monthRef = useRef('');
@@ -202,6 +203,10 @@ export function ApePage() {
         </select>
         <select aria-label="Statut" value={filter} onChange={e => setFilter(e.target.value)} className={`${input} sm:w-auto`}><option value="">Toutes les familles</option><option value="UNPAID">Non payé ({data.monthLabel})</option><option value="PARTIAL">Partiel ({data.monthLabel})</option><option value="PAID">À jour ({data.monthLabel})</option></select>
       </div>
+      {canWrite && <div className="flex flex-wrap items-center justify-between gap-2 border-b border-stone-100 px-3 py-2 text-xs text-stone-600 sm:px-4">
+        <span>{data.families.filter((f: any) => !f.collector).length} famille(s) sans liste · {(data.collectors || []).length} membre(s) du bureau</span>
+        <button type="button" onClick={() => setDistributing(true)} className={`${button} border border-violet-200 bg-violet-50 text-violet-900`}><Users className="h-4 w-4"/>Répartir les familles</button>
+      </div>}
       {canWrite && families.length > 0 && <label className="flex cursor-pointer items-center gap-2 border-b border-stone-100 px-3 py-2.5 text-sm font-medium text-stone-700 sm:px-4">
         <input type="checkbox" className="h-5 w-5 accent-[#3b2f55]" checked={allShown} onChange={toggleAll}/>Tout cocher ({families.length} famille{families.length > 1 ? 's' : ''} affichée{families.length > 1 ? 's' : ''})</label>}
       {!families.length ? <p className="p-8 text-center text-sm text-stone-500">{list === 'mine' ? 'Aucune famille sur votre liste.' : 'Aucune famille.'}</p> : <ul className="divide-y divide-stone-100">{families.map((family: any) => {
@@ -263,6 +268,7 @@ export function ApePage() {
     </section>}
 
     {paying && <PayModal family={familyById.get(paying.parentId) || paying} data={data} yearId={yearId} yearName={data.year.name} onClose={() => setPaying(null)} onDone={() => { setPaying(null); void load(); }}/>}
+    {distributing && <DistributeModal data={data} yearId={yearId} onClose={() => setDistributing(false)} onDone={() => { setDistributing(false); setList(''); void load(); }}/>}
     {batchOpen && <BatchModal families={chosen} data={data} yearId={yearId} onClose={() => setBatchOpen(false)} onDone={() => { setBatchOpen(false); setSelected(new Set()); void load(); }}/>}
     {entryFor && <EntryModal direction={entryFor} onClose={() => setEntryFor(null)} onDone={() => { setEntryFor(null); void load(); }}/>}
   </div>;
@@ -341,6 +347,50 @@ function PayModal({ family, data, yearId, yearName, onClose, onDone }: { family:
       {error && <p role="alert" className="rounded-lg bg-rose-50 p-2 text-rose-800">{error}</p>}
       <div className="flex justify-end gap-2 border-t border-stone-100 pt-3"><button type="button" onClick={onClose} className={`${button} border border-stone-200`}>Annuler</button><button type="submit" disabled={busy || total <= 0} className={`${button} bg-[#3b2f55] text-white`}>{busy ? 'Enregistrement…' : `Encaisser ${money(total)}`}</button></div>
     </form>
+  </Dialog>;
+}
+
+/** Shares the families evenly between the board members who collect, in alphabetical order. */
+function DistributeModal({ data, yearId, onClose, onDone }: { data: any; yearId: string; onClose: () => void; onDone: () => void }) {
+  const collectors: any[] = data.collectors || [];
+  const [chosen, setChosen] = useState<Set<string>>(() => new Set(collectors.map(c => c.id)));
+  const [onlyUnassigned, setOnlyUnassigned] = useState(false);
+  const [plan, setPlan] = useState<any>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const payload = (preview: boolean) => ({ academicYearId: yearId, collectorIds: [...chosen], onlyUnassigned, preview });
+  useEffect(() => {
+    if (!chosen.size) { setPlan(null); return; }
+    let live = true;
+    apeApi.distribute(payload(true)).then(result => { if (live) { setPlan(result); setError(''); } }).catch(e => { if (live) { setPlan(null); setError(e.response?.data?.message || 'Aperçu impossible.'); } });
+    return () => { live = false; };
+  }, [chosen, onlyUnassigned]);
+  const flip = (id: string) => setChosen(current => { const next = new Set(current); if (next.has(id)) next.delete(id); else next.add(id); return next; });
+  const submit = async () => {
+    setBusy(true); setError('');
+    try { await apeApi.distribute(payload(false)); onDone(); }
+    catch (e: any) { setError(e.response?.data?.message || 'Répartition impossible.'); }
+    finally { setBusy(false); }
+  };
+  return <Dialog title="Répartir les familles" onClose={onClose}>
+    <div className="space-y-3 text-sm">
+      {!collectors.length ? <p className="rounded-lg bg-amber-50 p-3 text-amber-900">Aucun membre du bureau de l’APE n’a de compte. Donnez d’abord un compte « bureau de l’APE » aux personnes qui encaissent.</p> : <>
+        <fieldset><legend className="mb-1 font-medium text-stone-700">Entre qui ?</legend>
+          <div className="space-y-1.5">{collectors.map(c => <label key={c.id} className={`flex cursor-pointer items-center gap-2 rounded-lg border p-2.5 ${chosen.has(c.id) ? 'border-[#3b2f55] bg-violet-50' : 'border-stone-200'}`}>
+            <input type="checkbox" className="h-5 w-5 accent-[#3b2f55]" checked={chosen.has(c.id)} onChange={() => flip(c.id)}/>{c.name}</label>)}</div>
+        </fieldset>
+        <fieldset className="space-y-1.5"><legend className="mb-1 font-medium text-stone-700">Quelles familles ?</legend>
+          <label className="flex items-start gap-2"><input type="radio" className="mt-1" checked={!onlyUnassigned} onChange={() => setOnlyUnassigned(false)}/><span>Toutes les familles <span className="block text-xs text-stone-500">Les listes sont refaites entièrement.</span></span></label>
+          <label className="flex items-start gap-2"><input type="radio" className="mt-1" checked={onlyUnassigned} onChange={() => setOnlyUnassigned(true)}/><span>Seulement les familles sans liste <span className="block text-xs text-stone-500">Les listes déjà faites sont gardées.</span></span></label>
+        </fieldset>
+        {plan && <div className="rounded-lg border border-stone-200"><p className="border-b border-stone-100 bg-stone-50 px-3 py-2 text-xs font-semibold text-stone-600">{plan.families} familles, par ordre alphabétique</p>
+          <ul className="divide-y divide-stone-100">{plan.plan.map((row: any) => <li key={row.collectorId} className="px-3 py-2"><p className="flex justify-between gap-2 font-semibold"><span className="[overflow-wrap:anywhere]">{row.collectorName}</span><span className="shrink-0">{row.count} familles</span></p>
+            {row.count > 0 && <p className="text-xs text-stone-500 [overflow-wrap:anywhere]">de {row.from} à {row.to}</p>}</li>)}</ul></div>}
+      </>}
+      {error && <p role="alert" className="rounded-lg bg-rose-50 p-2 text-rose-800">{error}</p>}
+      <div className="flex justify-end gap-2 border-t border-stone-100 pt-3"><button type="button" onClick={onClose} className={`${button} border border-stone-200`}>Annuler</button>
+        <button type="button" disabled={busy || !plan || !chosen.size} onClick={() => void submit()} className={`${button} bg-[#3b2f55] text-white`}>{busy ? 'Répartition…' : 'Répartir'}</button></div>
+    </div>
   </Dialog>;
 }
 

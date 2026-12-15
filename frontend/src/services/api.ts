@@ -283,6 +283,7 @@ export const apeApi = {
   mine: () => api.get('/ape/mine').then((r) => r.data),
   batch: (data: { parentIds: string[]; months: string[]; academicYearId: string; paidOn: string; paymentMethod: string; note?: string }) => api.post('/ape/contributions/batch', data).then((r) => r.data),
   assign: (parentIds: string[], collectorId: string | null) => api.put('/ape/assignments', { parentIds, collectorId }).then((r) => r.data),
+  distribute: (data: { academicYearId: string; collectorIds: string[]; onlyUnassigned: boolean; preview: boolean }) => api.post('/ape/assignments/distribute', data).then((r) => r.data),
   cancelContribution: (id: string, reason: string) => api.post(`/ape/contributions/${id}/cancel`, { reason }).then((r) => r.data),
   createEntry: (data: { direction: 'IN' | 'OUT'; label: string; amount: number; date: string; paymentMethod: string; note?: string }) => api.post('/ape/entries', data).then((r) => r.data),
   cancelEntry: (id: string, reason: string) => api.post(`/ape/entries/${id}/cancel`, { reason }).then((r) => r.data),

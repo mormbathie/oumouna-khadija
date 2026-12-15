@@ -376,6 +376,46 @@ export class ApeService implements OnModuleInit {
   }
 
   /**
+   * Splits the families of the year evenly between the collectors, in alphabetical order (each one
+   * gets a block: A–F, G–N…). onlyUnassigned keeps the lists already made and shares out the others.
+   * preview: nothing saved, the plan is returned.
+   */
+  async distribute(body: { academicYearId?: string; collectorIds?: unknown; onlyUnassigned?: unknown; preview?: unknown }, actor: ActingUser) {
+    const author = actorStamp(actor);
+    const year = await this.year(body.academicYearId);
+    const all = await this.collectors();
+    const wanted = Array.isArray(body.collectorIds) ? body.collectorIds.map(String) : all.map(row => row.id);
+    const collectors = all.filter(row => wanted.includes(row.id));
+    if (!collectors.length) throw new BadRequestException('Aucun membre du bureau de l’APE : donnez d’abord un compte « bureau de l’APE » aux personnes qui encaissent.');
+    const parents = await this.prisma.parent.findMany({
+      where: { students: { some: { status: 'ACTIVE', departure: { is: null }, enrollments: { some: { academicYearId: year.id, status: 'REGISTERED' } } } } },
+      orderBy: [{ lastName: 'asc' }, { firstName: 'asc' }], select: { id: true, firstName: true, lastName: true },
+    });
+    const assigned = new Set((await this.prisma.apeAssignment.findMany({ select: { parentId: true } })).map(row => row.parentId));
+    const families = (body.onlyUnassigned === true ? parents.filter(parent => !assigned.has(parent.id)) : parents)
+      .map(parent => ({ id: parent.id, name: `${parent.lastName} ${parent.firstName}`.trim() }))
+      .sort((a, b) => a.name.localeCompare(b.name, 'fr', { sensitivity: 'base' }));
+    if (!families.length) throw new BadRequestException('Aucune famille à répartir.');
+    const size = Math.floor(families.length / collectors.length), extra = families.length % collectors.length;
+    let start = 0;
+    const plan = collectors.map((collector, index) => {
+      const block = families.slice(start, start + size + (index < extra ? 1 : 0));
+      start += block.length;
+      return { collectorId: collector.id, collectorName: collector.name, count: block.length,
+        from: block[0]?.name || '', to: block.at(-1)?.name || '', parentIds: block.map(family => family.id) };
+    });
+    if (body.preview === true) return { preview: true, families: families.length, plan: plan.map(({ parentIds, ...row }) => row) };
+    await this.prisma.$transaction(async tx => {
+      for (const block of plan) for (const parentId of block.parentIds) {
+        await tx.apeAssignment.upsert({ where: { parentId }, create: { parentId, collectorId: block.collectorId, collectorName: block.collectorName, assignedByName: author.name },
+          update: { collectorId: block.collectorId, collectorName: block.collectorName, assignedByName: author.name } });
+      }
+    }, { timeout: 60_000, maxWait: 10_000 });
+    await this.audit('APE_ASSIGNMENT_SET', 'distribution', author, { distribution: plan.map(block => `${block.collectorName} : ${block.count} (${block.from} → ${block.to})`), families: families.length });
+    return { preview: false, families: families.length, plan: plan.map(({ parentIds, ...row }) => row) };
+  }
+
+  /**
    * One-off correction (December 2026): the contributions recorded before monthly contributions, and
    * those recorded for November 2026, were in fact December's — November had not been collected yet.
    * Runs once (marked in the settings), recorded in the audit log.
