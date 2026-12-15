@@ -2,6 +2,7 @@ const assert = require('node:assert/strict');
 const { randomUUID } = require('node:crypto');
 const { PrismaClient } = require('@prisma/client');
 const { StudentsService } = require('../dist/src/students/students.service');
+const { ParentsService } = require('../dist/src/parents/parents.service');
 
 // Every parent and guardian listed on a pupil: the school office sees who has an access; a guardian
 // with an access sees the pupil's file; another family's account does not.
@@ -39,6 +40,13 @@ const { StudentsService } = require('../dist/src/students/students.service');
     assert.ok(seen.guardians.every(row => row.parent.accounts === undefined), 'no account details for parents');
     assert.deepEqual((await service.findAll({ search: tag }, uncleAccount)).map(row => row.id), [pupil.id]);
     await assert.rejects(service.findOne(pupil.id, strangerAccount), /non trouvé/);
+    // Parents & guardians list: the child appears on the father's card AND the mother's / uncle's.
+    const parents = new ParentsService(db, {});
+    const cards = Object.fromEntries((await parents.findAll(tag)).map(row => [row.firstName, row.students.map(child => [child.firstName, child.link, child.mainParent])]));
+    assert.deepEqual(cards['Mère'], [['Awa', 'Mère', true]]);
+    assert.deepEqual(cards['Oncle'], [['Awa', 'Oncle', false]]);
+    assert.deepEqual(cards['Autre'], []);
+    assert.deepEqual((await parents.findOne(uncle.id)).students.map(child => child.id), [pupil.id]);
     console.log('family access: OK');
   } finally {
     await db.user.deleteMany({ where: { keycloakId: { in: ids.users } } });

@@ -228,6 +228,7 @@ export const ParentsPage: React.FC = () => {
                           >
                             <span className="font-semibold text-slate-700">
                               {s.firstName} {s.lastName}
+                              {s.link && <span className="ml-1 font-normal text-slate-400">({t(s.link)}{s.mainParent ? ' · responsable principal' : ''})</span>}
                             </span>
                             <span className="text-[10px] bg-slate-200 text-slate-800 px-1.5 py-0.5 rounded font-medium">
                               {className}

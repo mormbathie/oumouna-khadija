@@ -5,6 +5,27 @@ import { PrismaService } from '../prisma/prisma.service';
 import { DocumentsService } from '../documents/documents.service';
 import { normalizeEmail } from '../common/email';
 
+const LIST_CHILD = {
+  enrollments: { include: { classroom: true } },
+  invoices: { select: { amount: true, paidAmount: true, balance: true, status: true } },
+} as const;
+const DETAIL_CHILD = {
+  enrollments: { include: { classroom: true, academicYear: true } },
+  invoices: { include: { payments: true }, orderBy: { createdAt: 'desc' as const } },
+} as const;
+
+/**
+ * Children of a parent record: those it is the main parent of, and those it is listed on as father,
+ * mother or guardian. Both parents of a pupil see it, each with their own link.
+ */
+function withAllChildren<T extends { id: string; relation?: string | null; students: any[]; guardianships: { relation: string; student: any }[] }>(parent: T) {
+  const { guardianships, ...rest } = parent;
+  const children = new Map<string, any>();
+  for (const student of parent.students) children.set(student.id, { ...student, link: guardianships.find(row => row.student.id === student.id)?.relation || parent.relation || 'Parent', mainParent: true });
+  for (const row of guardianships) if (!children.has(row.student.id)) children.set(row.student.id, { ...row.student, link: row.relation, mainParent: false });
+  return { ...rest, students: [...children.values()] };
+}
+
 @Injectable()
 export class ParentsService {
   constructor(private prisma: PrismaService, private readonly documents: DocumentsService) {}
@@ -25,36 +46,19 @@ export class ParentsService {
       where,
       include: {
         accounts: { select: { username: true, mustChangePassword: true }, take: 1 },
-        students: {
-          include: {
-            enrollments: {
-              include: { classroom: true },
-            },
-            invoices: {
-              select: { amount: true, paidAmount: true, balance: true, status: true },
-            },
-          },
-        },
+        students: { include: LIST_CHILD },
+        guardianships: { select: { relation: true, student: { include: LIST_CHILD } } },
       },
       orderBy: { lastName: 'asc' },
-    });
+    }).then(parents => parents.map(withAllChildren));
   }
 
   async findOne(id: string) {
     const parent = await this.prisma.parent.findUnique({
       where: { id },
       include: {
-        students: {
-          include: {
-            enrollments: {
-              include: { classroom: true, academicYear: true },
-            },
-            invoices: {
-              include: { payments: true },
-              orderBy: { createdAt: 'desc' },
-            },
-          },
-        },
+        students: { include: DETAIL_CHILD },
+        guardianships: { select: { relation: true, student: { include: DETAIL_CHILD } } },
       },
     });
 
@@ -62,7 +66,7 @@ export class ParentsService {
       throw new NotFoundException(`Parent avec l'ID ${id} non trouvé`);
     }
 
-    return parent;
+    return withAllChildren(parent);
   }
 
   async create(data: {
