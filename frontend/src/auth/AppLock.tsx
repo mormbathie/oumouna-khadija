@@ -96,10 +96,51 @@ const PinSetupStep: React.FC<{ renewing: boolean; onDone: () => void; onLogout: 
   );
 };
 
+/** Forgotten code: the account password (and the authenticator code when the account has one) allows a new code. */
+const ForgotPinForm: React.FC<{ onDone: () => void; onCancel?: () => void; compact?: boolean }> = ({ onDone, onCancel, compact }) => {
+  const [password, setPassword] = useState('');
+  const [totp, setTotp] = useState('');
+  const [askTotp, setAskTotp] = useState(false);
+  const [pin, setPin] = useState('');
+  const [confirm, setConfirm] = useState('');
+  const [error, setError] = useState('');
+  const [saving, setSaving] = useState(false);
+  const submit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (pin !== confirm) { setError('Les deux codes ne sont pas identiques.'); return; }
+    setSaving(true); setError('');
+    try { await lockApi.resetPin(password, pin, askTotp ? totp : undefined); onDone(); }
+    catch (err) {
+      if (errorCode(err) === 'TOTP_REQUIRED') setAskTotp(true);
+      setError(errorMessage(err, 'Code non enregistré.'));
+    } finally { setSaving(false); }
+  };
+  return (
+    <form onSubmit={submit} className={compact ? 'grid gap-3 sm:grid-cols-2' : 'space-y-3'}>
+      <label className={`block text-sm font-medium text-stone-700 ${compact ? 'sm:col-span-2' : ''}`}>Mot de passe de votre compte
+        <input type="password" autoComplete="current-password" required autoFocus={!compact} value={password} onChange={event => setPassword(event.target.value)}
+          className="mt-1 w-full rounded-xl border border-stone-300 p-3 text-base focus:border-emerald-600 focus:outline-none" />
+      </label>
+      {askTotp && <label className={`block text-sm font-medium text-stone-700 ${compact ? 'sm:col-span-2' : ''}`}>Code de l’application d’authentification
+        <input inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={totp} onChange={event => setTotp(event.target.value.replace(/\D/g, '').slice(0, 6))}
+          className="mt-1 w-full rounded-xl border border-stone-300 p-3 text-center text-lg tracking-[0.3em] focus:border-emerald-600 focus:outline-none" />
+      </label>}
+      <PinInput label="Nouveau code" value={pin} onChange={setPin} />
+      <PinInput label="Confirmez le code" value={confirm} onChange={setConfirm} />
+      <div className={compact ? 'sm:col-span-2' : ''}>
+        {error && <p className="mb-2 rounded-lg bg-red-50 p-3 text-sm text-red-700">{error}</p>}
+        <button disabled={saving || !password || pin.length < 4 || confirm.length < 4} className={`${compact ? 'rounded-lg px-4 py-2' : 'w-full rounded-xl p-3'} bg-emerald-700 font-semibold text-white disabled:opacity-50`}>{saving ? 'Enregistrement…' : 'Enregistrer le nouveau code'}</button>
+        {onCancel && <button type="button" onClick={onCancel} className={`${compact ? 'ml-3' : 'mt-3 w-full'} text-sm text-stone-500 underline`}>Annuler</button>}
+      </div>
+    </form>
+  );
+};
+
 const LockScreen: React.FC<{ name: string; onUnlock: () => void; onForgot: () => void; onLogout: () => void }> = ({ name, onUnlock, onForgot, onLogout }) => {
   const [pin, setPin] = useState('');
   const [error, setError] = useState('');
   const [checking, setChecking] = useState(false);
+  const [forgotten, setForgotten] = useState(false);
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
     setChecking(true); setError('');
@@ -110,6 +151,12 @@ const LockScreen: React.FC<{ name: string; onUnlock: () => void; onForgot: () =>
       setError(errorMessage(err, 'Code incorrect.'));
     } finally { setChecking(false); }
   };
+  if (forgotten) return (
+    <Screen icon={<KeyRound className="h-7 w-7" />} title="Code oublié" text="Saisissez le mot de passe de votre compte, puis choisissez un nouveau code de déverrouillage.">
+      <ForgotPinForm onDone={onUnlock} onCancel={() => setForgotten(false)} />
+      <SignOutLink label="Mot de passe oublié aussi ? Se déconnecter" onClick={onForgot} />
+    </Screen>
+  );
   return (
     <Screen icon={<Lock className="h-7 w-7" />} title="Application verrouillée" text={`${name ? `${name}, saisissez` : 'Saisissez'} votre code pour continuer.`}>
       <form onSubmit={submit} className="space-y-3">
@@ -117,7 +164,7 @@ const LockScreen: React.FC<{ name: string; onUnlock: () => void; onForgot: () =>
         {error && <p className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{error}</p>}
         <button disabled={checking || pin.length < 4} className="w-full rounded-xl bg-emerald-700 p-3 font-semibold text-white disabled:opacity-50">{checking ? 'Vérification…' : 'Déverrouiller'}</button>
       </form>
-      <SignOutLink label="Code oublié ? Se reconnecter avec le mot de passe" onClick={onForgot} />
+      <SignOutLink label="Code oublié ? Choisir un nouveau code" onClick={() => { setError(''); setForgotten(true); }} />
       <SignOutLink onClick={onLogout} />
     </Screen>
   );
@@ -202,6 +249,7 @@ export const LockSettings: React.FC = () => {
   const [delay, setDelay] = useState(lockDelayMinutes);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
+  const [forgotten, setForgotten] = useState(false);
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
     setMessage(''); setError('');
@@ -222,7 +270,10 @@ export const LockSettings: React.FC = () => {
         </select>
       </label>
       <p className="mt-1 text-xs text-stone-500">Réglage propre à cet appareil. Sans utilisation pendant 30 jours, la session se ferme et le mot de passe est redemandé.</p>
-      <form onSubmit={submit} className="mt-4 grid gap-3 sm:grid-cols-3">
+      {forgotten ? <div className="mt-4">
+        <p className="mb-3 text-sm text-stone-600">Code actuel oublié : confirmez avec le mot de passe de votre compte.</p>
+        <ForgotPinForm compact onDone={() => { setForgotten(false); setMessage('Nouveau code enregistré.'); }} onCancel={() => setForgotten(false)} />
+      </div> : <form onSubmit={submit} className="mt-4 grid gap-3 sm:grid-cols-3">
         <PinInput label="Code actuel" value={currentPin} onChange={setCurrentPin} />
         <PinInput label="Nouveau code" value={pin} onChange={setPin} />
         <PinInput label="Confirmation" value={confirm} onChange={setConfirm} />
@@ -230,8 +281,9 @@ export const LockSettings: React.FC = () => {
           {error && <p className="mb-2 rounded-lg bg-red-50 p-3 text-sm text-red-700">{error}</p>}
           {message && <p className="mb-2 rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800">{message}</p>}
           <button disabled={pin.length < 4 || confirm.length < 4} className="rounded-lg bg-emerald-700 px-4 py-2 font-semibold text-white disabled:opacity-50">Changer le code</button>
+          <button type="button" onClick={() => { setError(''); setMessage(''); setForgotten(true); }} className="ml-3 text-sm text-stone-500 underline">Code actuel oublié ?</button>
         </div>
-      </form>
+      </form>}
     </section>
   );
 };

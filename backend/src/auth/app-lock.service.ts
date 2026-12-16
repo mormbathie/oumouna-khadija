@@ -81,6 +81,23 @@ export class AppLockService {
     return { hasPin: true };
   }
 
+  /** Username of the signed-in account, to check its password (forgotten code). */
+  async username(actor: Actor) {
+    const user = await this.account(actor);
+    if (!user.username) throw new BadRequestException('Compte sans identifiant : contactez l’administration.');
+    return user.username;
+  }
+
+  /** Administrator: removes an account's code; it chooses a new one the next time it opens the app. */
+  async adminReset(keycloakId: string, admin: Actor) {
+    const user = await this.prisma.user.findUnique({ where: { keycloakId }, select: { keycloakId: true, username: true } });
+    if (!user) throw new BadRequestException('Compte introuvable.');
+    const { count } = await this.prisma.accountPin.deleteMany({ where: { keycloakId } });
+    announce({ sourceKey: `pin-reset:${keycloakId}:${Date.now()}`, category: 'securite', audience: 'admin', actorId: admin?.userId, link: '/users',
+      title: 'Code de verrouillage réinitialisé', body: `${admin?.username || 'Un administrateur'} a réinitialisé le code de déverrouillage de ${user.username || 'ce compte'}.` });
+    return { reset: count > 0 };
+  }
+
   /** Called after a successful password sign-in. */
   async passwordSignIn(keycloakId?: string | null) {
     if (keycloakId) await this.prisma.accountPin.updateMany({ where: { keycloakId }, data: { signedInAt: new Date(), failures: 0 } });

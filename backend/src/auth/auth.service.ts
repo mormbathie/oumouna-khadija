@@ -76,6 +76,22 @@ export class AuthService {
     }
   }
 
+  /** Checks the password of an account (forgotten unlock code); the session opened for the check is closed at once. */
+  async checkPassword(username: string, password: string, totp?: string) {
+    if (!username || !password) throw new ForbiddenException({ code: 'PASSWORD_INVALID', message: 'Saisissez votre mot de passe.' });
+    let tokens: any;
+    try {
+      tokens = await this.exchangeToken({ grant_type: 'password', username, password, ...(totp ? { totp } : {}) });
+    } catch (err: any) {
+      if (err instanceof ForbiddenException) throw err;
+      // 403, not 401: a wrong password here must not look like an expired session to the app.
+      if (err instanceof UnauthorizedException) throw new ForbiddenException({ code: 'PASSWORD_INVALID', message: totp ? 'Mot de passe ou code de vérification incorrect.' : 'Mot de passe incorrect.' });
+      throw new ForbiddenException('Le service de connexion est indisponible. Réessayez plus tard.');
+    }
+    if (tokens?.refresh_token) await this.logout(tokens.refresh_token).catch(() => undefined);
+    return true;
+  }
+
   async refresh(refreshToken: string) {
     if (!refreshToken) throw new UnauthorizedException('Session expirée. Reconnectez-vous.');
     try {

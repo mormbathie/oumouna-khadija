@@ -72,7 +72,8 @@ export function ApePage() {
   const [yearId, setYearId] = useState('');
   const [data, setData] = useState<any>(null);
   const [tab, setTab] = useState<'families' | 'cash'>('families');
-  const [filter, setFilter] = useState('');
+  // 'TODO': not paid yet or partly paid (default); 'PAID': fully paid; '': every family.
+  const [filter, setFilter] = useState<'TODO' | 'PAID' | ''>('TODO');
   const [search, setSearch] = useState('');
   const [error, setError] = useState('');
   const [paying, setPaying] = useState<any>(null);
@@ -114,8 +115,9 @@ export function ApePage() {
     if (!data || list !== null) return;
     setList(data.me && data.families.some((family: any) => family.collector?.id === data.me) ? 'mine' : '');
   }, [data, list]);
+  const toCollect = (family: any) => family.status !== 'PAID' || Number(family.arrears || 0) > 0;
   const inList = (family: any) => !list ? true : list === 'mine' ? family.collector?.id === data?.me : list === 'none' ? !family.collector : family.collector?.id === list;
-  const families = useMemo(() => (data?.families || []).filter((family: any) => inList(family) && (!filter || family.status === filter)
+  const families = useMemo(() => (data?.families || []).filter((family: any) => inList(family) && (!filter || (filter === 'PAID') === !toCollect(family))
     && (!search.trim() || `${family.name} ${family.phone} ${family.children.map((c: any) => c.name).join(' ')}`.toLowerCase().includes(search.trim().toLowerCase()))), [data, filter, search, list]);
   const chosen = useMemo(() => (data?.families || []).filter((family: any) => selected.has(family.parentId)), [data, selected]);
   const toggleFamily = (id: string) => setSelected(current => { const next = new Set(current); if (next.has(id)) next.delete(id); else next.add(id); return next; });
@@ -218,15 +220,28 @@ export function ApePage() {
           {(data.collectors || []).filter((c: any) => c.id !== data.me).map((c: any) => <option key={c.id} value={c.id}>Liste de {c.name} ({data.families.filter((f: any) => f.collector?.id === c.id).length})</option>)}
           <option value="none">Sans liste ({data.families.filter((f: any) => !f.collector).length})</option>
         </select>
-        <select aria-label="Statut" value={filter} onChange={e => setFilter(e.target.value)} className={`${input} sm:w-auto`}><option value="">Toutes les familles</option><option value="UNPAID">Non payé ({data.monthLabel})</option><option value="PARTIAL">Partiel ({data.monthLabel})</option><option value="PAID">À jour ({data.monthLabel})</option></select>
       </div>
+      {(() => {
+        const listed = data.families.filter(inList);
+        const todo = listed.filter(toCollect).length;
+        const tabs: { value: 'TODO' | 'PAID' | ''; label: string; count: number; tone: string }[] = [
+          { value: 'TODO', label: 'À encaisser', count: todo, tone: 'bg-rose-600 text-white' },
+          { value: 'PAID', label: 'Déjà payé', count: listed.length - todo, tone: 'bg-emerald-600 text-white' },
+          { value: '', label: 'Toutes', count: listed.length, tone: 'bg-stone-800 text-white' },
+        ];
+        return <div role="tablist" aria-label="Statut des familles" className="grid grid-cols-3 gap-1.5 border-b border-stone-100 p-3">
+          {tabs.map(item => <button key={item.value || 'all'} type="button" role="tab" aria-selected={filter === item.value} onClick={() => { setFilter(item.value); setSelected(new Set()); }}
+            className={`min-h-11 rounded-xl px-2 text-sm font-semibold transition ${filter === item.value ? item.tone : 'bg-stone-100 text-stone-600'}`}>
+            {item.label} <span className="opacity-80">({item.count})</span></button>)}
+        </div>;
+      })()}
       {canWrite && <div className="flex flex-wrap items-center justify-between gap-2 border-b border-stone-100 px-3 py-2 text-xs text-stone-600 sm:px-4">
         <span>{data.families.filter((f: any) => !f.collector).length} famille(s) sans liste · {(data.collectors || []).length} membre(s) du bureau</span>
         <button type="button" onClick={() => setDistributing(true)} className={`${button} border border-violet-200 bg-violet-50 text-violet-900`}><Users className="h-4 w-4"/>Répartir les familles</button>
       </div>}
       {canWrite && families.length > 0 && <label className="flex cursor-pointer items-center gap-2 border-b border-stone-100 px-3 py-2.5 text-sm font-medium text-stone-700 sm:px-4">
         <input type="checkbox" className="h-5 w-5 accent-[#3b2f55]" checked={allShown} onChange={toggleAll}/>Tout cocher ({families.length} famille{families.length > 1 ? 's' : ''} affichée{families.length > 1 ? 's' : ''})</label>}
-      {!families.length ? <p className="p-8 text-center text-sm text-stone-500">{list === 'mine' ? 'Aucune famille sur votre liste.' : 'Aucune famille.'}</p> : <ul className="divide-y divide-stone-100">{families.map((family: any) => {
+      {!families.length ? <p className="p-8 text-center text-sm text-stone-500">{filter === 'TODO' ? 'Toutes les familles affichées ont payé.' : filter === 'PAID' ? 'Aucune famille n’a encore tout payé.' : list === 'mine' ? 'Aucune famille sur votre liste.' : 'Aucune famille.'}</p> : <ul className="divide-y divide-stone-100">{families.map((family: any) => {
         const status = STATUS[family.status];
         const late = (row: any) => row.unpaidMonths.length ? ` (${row.unpaidMonths.map(monthName).join(', ')})` : '';
         const reminder = canWrite && family.arrears > 0 ? whatsapp(family.phone, `Bonjour ${family.name}, l’association des parents d’élèves de l’Institut Oumouna Khadija vous rappelle les cotisations mensuelles : ${[family.fund.arrears ? `caisse de l’APE ${money(family.fund.arrears)}${late(family.fund)}` : '', ...family.children.filter((c: any) => c.arrears).map((c: any) => `lait de corps et gel douche de ${c.name} ${money(c.arrears)}${late(c)}`)].filter(Boolean).join(', ')}. Total restant à ce jour : ${money(family.arrears)}. Merci pour votre soutien.`) : '';

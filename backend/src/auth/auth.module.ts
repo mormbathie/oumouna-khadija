@@ -12,6 +12,6 @@ import { RolesGuard } from './guards/roles.guard';
   imports: [PassportModule.register({ defaultStrategy: 'jwt' })],
   controllers: [AuthController],
   providers: [AccountSecurityService, AppLockService, AuthService, JwtStrategy, JwtAuthGuard, RolesGuard],
-  exports: [AccountSecurityService, AuthService, JwtAuthGuard, RolesGuard],
+  exports: [AccountSecurityService, AppLockService, AuthService, JwtAuthGuard, RolesGuard],
 })
 export class AuthModule {}

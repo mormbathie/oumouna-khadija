@@ -1,3 +1,4 @@
+import { reportOfflineCopy } from '../utils/offlineData';
 import axios, { AxiosError } from 'axios';
 import { translateMessage } from '../i18n';
 import { refreshAccessToken } from '../auth/session';
@@ -19,7 +20,11 @@ api.interceptors.request.use((config) => {
 });
 
 api.interceptors.response.use(
-  (response) => response,
+  (response) => {
+    const copy = response.headers?.['x-offline-copy'];
+    if (copy) reportOfflineCopy(String(copy));
+    return response;
+  },
   async (error) => {
     if (error.response?.data?.message) {
       const message = error.response.data.message;
@@ -45,6 +50,7 @@ export type OustazAssignment = { id: string; name: string; username: string | nu
 export const lockApi = {
   status: () => api.get('/auth/lock').then(r => r.data as { hasPin: boolean; needsPhone: boolean }),
   setPin: (pin: string, currentPin?: string) => api.put('/auth/pin', { pin, currentPin }).then(r => r.data),
+  resetPin: (password: string, pin: string, totp?: string) => api.post('/auth/pin/reset', { password, pin, totp: totp || undefined }).then(r => r.data),
   verifyPin: (pin: string) => api.post('/auth/pin/verify', { pin }).then(r => r.data as { unlocked: boolean }),
   savePhone: (phone: string) => api.put('/auth/phone', { phone }).then(r => r.data as { phone: string }),
 };
@@ -100,6 +106,7 @@ export const usersApi = {
   logout: (id: string) => api.post(`/users/${id}/logout`).then((r) => r.data as { username: string; sessions: number }),
   resetPassword: (id: string, password: string) => api.post(`/users/${id}/reset-password`, { password }).then((r) => r.data),
   sendActivation: (id: string) => api.post(`/users/${id}/send-activation`).then((r) => r.data),
+  resetPin: (id: string) => api.post(`/users/${id}/reset-pin`).then((r) => r.data as { reset: boolean }),
   sendPasswordReset: (id: string) => api.post(`/users/${id}/send-password-reset`).then((r) => r.data),
   usernameRecipients: () => api.get('/users/username-recipients').then(r => r.data as Array<{ id: string; username: string; name: string; email: string | null; parent: boolean }>),
   sendUsername: (id: string) => api.post(`/users/${id}/send-username`).then(r => r.data as { sent: boolean; email: string; username: string }),

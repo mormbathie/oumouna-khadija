@@ -1,7 +1,7 @@
 import { t, roleLabel } from "../i18n/index";
 import { useLiveReload } from '../live/LiveContext';
 import React, { useCallback, useEffect, useState } from 'react';
-import { AtSign, KeyRound, LogOut, Mail, Pencil, Plus, RefreshCw, ShieldCheck, ShieldOff, Trash2, UserCog, X } from 'lucide-react';
+import { AtSign, KeyRound, LockKeyholeOpen, LogOut, Mail, Pencil, Plus, RefreshCw, ShieldCheck, ShieldOff, Trash2, UserCog, X } from 'lucide-react';
 import { UsernameMailing } from '../components/UsernameMailing';
 import { parentsApi, usersApi } from '../services/api';
 import { quranCircles as allCircles } from '../config/quranCircles';
@@ -202,6 +202,15 @@ export const UsersPage: React.FC = () => {
     catch (err) { setError(errorMessage(err)); }
   };
 
+  const resetPin = async (managedUser: ManagedUser) => {
+    if (!window.confirm(`Réinitialiser le code de déverrouillage de ${managedUser.username} ? Il choisira un nouveau code à sa prochaine ouverture de l’application.`)) return;
+    setError(''); setSuccess('');
+    try {
+      const result = await usersApi.resetPin(managedUser.id);
+      setSuccess(result.reset ? `Code de ${managedUser.username} réinitialisé : il en choisira un nouveau à sa prochaine ouverture de l’application.` : `${managedUser.username} n’avait pas encore de code.`);
+    } catch (err) { setError(errorMessage(err)); }
+  };
+
   const logoutUser = async (managedUser: ManagedUser) => {
     if (!window.confirm(`Déconnecter ${managedUser.username} de tous ses appareils ?`)) return;
     setError(''); setSuccess('');
@@ -299,6 +308,7 @@ export const UsersPage: React.FC = () => {
                         <button onClick={() => openEdit(managedUser)} title={t("Edit account")} aria-label={t("Edit {0}", [managedUser.username])} className="rounded-lg border border-slate-200 p-2 text-slate-600 hover:bg-slate-100"><Pencil className="h-4 w-4" /></button>
                         <button onClick={() => void sendUsername(managedUser)} disabled={!managedUser.email} title="Envoyer son nom d’utilisateur par e-mail" aria-label={`Envoyer son nom d’utilisateur à ${managedUser.username}`} className="rounded-lg border border-slate-200 p-2 text-slate-600 hover:bg-slate-100 disabled:opacity-40"><AtSign className="h-4 w-4" /></button>
                         <button onClick={() => void sendPasswordLink(managedUser)} disabled={!managedUser.email} title={managedUser.email ? 'Envoyer un lien de changement de mot de passe' : 'Sans e-mail : utilisez « Nouveau mot de passe »'} aria-label={t("Reset password for {0}", [managedUser.username])} className="rounded-lg border border-slate-200 p-2 text-slate-600 hover:bg-slate-100 disabled:opacity-40"><KeyRound className="h-4 w-4" /></button>
+                        <button onClick={() => void resetPin(managedUser)} title="Réinitialiser le code de déverrouillage (code PIN oublié)" aria-label={`Réinitialiser le code de ${managedUser.username}`} className="rounded-lg border border-slate-200 p-2 text-slate-600 hover:bg-slate-100"><LockKeyholeOpen className="h-4 w-4" /></button>
                         <button onClick={() => void logoutUser(managedUser)} disabled={isCurrentUser} title="Déconnecter de tous les appareils" aria-label={`Déconnecter ${managedUser.username}`} className="rounded-lg border border-slate-200 p-2 text-slate-600 hover:bg-slate-100 disabled:opacity-40"><LogOut className="h-4 w-4" /></button>
                         <button onClick={() => void toggleUser(managedUser)} disabled={isCurrentUser && managedUser.enabled}
                           title={managedUser.enabled ? t("Disable") : t("Enable")}

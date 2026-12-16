@@ -6,6 +6,7 @@ import { Roles } from '../auth/decorators/roles.decorator';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { UsersService } from './users.service';
+import { AppLockService } from '../auth/app-lock.service';
 
 @ApiTags('Gestion des utilisateurs Keycloak')
 @ApiBearerAuth()
@@ -13,7 +14,7 @@ import { UsersService } from './users.service';
 @Roles('ADMIN')
 @Controller('users')
 export class UsersController {
-  constructor(private readonly usersService: UsersService, private readonly security: AccountSecurityService) {}
+  constructor(private readonly usersService: UsersService, private readonly security: AccountSecurityService, private readonly appLock: AppLockService) {}
 
   @Get()
   findAll() {
@@ -67,6 +68,10 @@ export class UsersController {
   resetPassword(@Param('id') id: string, @Body() body: { password: string }, @CurrentUser() actor: any) {
     return this.usersService.resetPassword(id, body?.password, actor?.userId);
   }
+
+  /** Forgotten unlock code: the account chooses a new one the next time it opens the app. */
+  @Post(':id/reset-pin')
+  resetPin(@Param('id') id: string, @CurrentUser() actor: any) { return this.appLock.adminReset(id, actor); }
 
   @Post(':id/send-activation')
   sendActivation(@Param('id') id: string) { return this.usersService.sendActivation(id); }

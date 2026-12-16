@@ -1,7 +1,7 @@
 import { AccountSecurityService } from './account-security.service';
 import { announce, deviceOf, rolesText } from '../inbox/inbox-events';
-import { AppLockService } from './app-lock.service';
-import { Controller, Get, Post, Put, Body, UseGuards, Req, Res, UnauthorizedException } from '@nestjs/common';
+import { AppLockService, validPin } from './app-lock.service';
+import { Controller, Get, Post, Put, Body, UseGuards, Req, Res, UnauthorizedException, ForbiddenException } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import { ApiTags, ApiOperation, ApiBearerAuth, ApiBody } from '@nestjs/swagger';
 import { AuthService } from './auth.service';
@@ -107,6 +107,20 @@ export class AuthController {
   @UseGuards(JwtAuthGuard)
   setPin(@CurrentUser() user: any, @Body() body: { pin?: string; currentPin?: string }) {
     return this.appLock.setPin(user, body);
+  }
+
+  /** Forgotten code: the account's password allows a new code without signing out. */
+  @Post('pin/reset')
+  @UseGuards(JwtAuthGuard)
+  async resetPin(@CurrentUser() user: any, @Body() body: { password?: string; totp?: string; pin?: string }, @Req() request: Request) {
+    validPin(body?.pin);
+    const username = await this.appLock.username(user);
+    if (!body?.totp && await this.security.requiresOtp(username, request.ip || 'unknown')) {
+      throw new ForbiddenException({ code: 'TOTP_REQUIRED', message: 'Saisissez aussi le code à 6 chiffres de votre application d’authentification.' });
+    }
+    await this.authService.checkPassword(username, String(body?.password || ''), body?.totp ? String(body.totp) : undefined);
+    await this.appLock.passwordSignIn(user?.userId);
+    return this.appLock.setPin(user, { pin: body?.pin });
   }
 
   @Post('pin/verify')

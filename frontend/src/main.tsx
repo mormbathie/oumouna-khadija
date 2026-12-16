@@ -19,6 +19,13 @@ function openOnHomePage() {
     const standalone = window.matchMedia('(display-mode: standalone)').matches || (navigator as { standalone?: boolean }).standalone === true;
     if (!standalone && !window.matchMedia(PHONE_QUERY).matches) return;
     const path = window.location.pathname;
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('from') === 'notification') {
+      params.delete('from');
+      const query = params.toString();
+      window.history.replaceState(null, '', path + (query ? `?${query}` : '') + window.location.hash);
+      return;
+    }
     const keep = path === '/' || ['/login', '/password', '/teacher-badge'].includes(path) || path.startsWith('/verifier');
     if (!keep) window.history.replaceState(null, '', '/');
   } catch { /* private mode without storage: keep the address */ }
