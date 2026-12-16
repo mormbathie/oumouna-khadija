@@ -107,6 +107,7 @@ input[data-latin-digits="true"] {
   .mobile-bottom-nav { padding-bottom: env(safe-area-inset-bottom); }
   .mobile-modules { top: calc(4rem + env(safe-area-inset-top)); bottom: calc(4rem + env(safe-area-inset-bottom)); }
   .mobile-content { overscroll-behavior-y: contain; padding-bottom: 1.5rem; }
+  .mobile-menu-open .pwa-install { display: none; }
   .mobile-content input:not([type="checkbox"]):not([type="radio"]),
   .mobile-content select, .mobile-content textarea { font-size: 16px; min-height: 44px; max-width: 100%; }
   .mobile-content button { min-height: 44px; }

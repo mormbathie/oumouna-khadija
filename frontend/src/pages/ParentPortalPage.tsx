@@ -11,6 +11,7 @@ import { printSchoolDocument, escapeHtml } from '../utils/schoolDocuments';
 import { downloadParentReceipt } from '../utils/parentReceipt';
 import { money } from '../config/school';
 import { useAuth } from '../auth/AuthContext';
+import { useSearchParams } from 'react-router-dom';
 
 type Tab = 'invoices' | 'attendance' | 'grades' | 'quran' | 'documents' | 'diary';
 const tabs: { id: Tab; label: string; icon: typeof Receipt }[] = [
@@ -77,9 +78,12 @@ export function ParentPortalPage() {
     try { setStudent(await studentsApi.getOne(id)); }
     catch (e: any) { setError(e.response?.data?.message || 'Dossier indisponible.'); }
   };
+  // "?child=<id>" (phone home page): that child's file opens directly.
+  const [searchParams] = useSearchParams();
   useEffect(() => {
+    const wanted = searchParams.get('child');
     studentsApi.getAll()
-      .then(rows => { setChildren(rows); if (rows.length === 1) void select(rows[0].id); })
+      .then(rows => { setChildren(rows); const chosen = rows.find((row: any) => row.id === wanted) || (rows.length === 1 ? rows[0] : null); if (chosen) void select(chosen.id); })
       .catch(e => setError(e.response?.data?.message || 'Chargement impossible.'))
       .finally(() => setLoading(false));
     if (isEnabled('preschool') && isEnabled('preschool.diary')) preschoolApi.forParent().then((rows: any[]) => setPreschool(Object.fromEntries(rows.map(row => [row.id, row])))).catch(() => undefined);
@@ -121,7 +125,7 @@ export function ParentPortalPage() {
       : <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{children.map(child => {
         const selected = student?.id === child.id; const balance = balanceOf(child);
         return <button key={child.id} type="button" onClick={() => void select(child.id)}
-          className={`flex items-center gap-3 rounded-2xl border bg-white p-4 text-left shadow-sm transition ${selected ? 'border-[#b3973f] ring-2 ring-[#b3973f]/30' : 'border-stone-200 hover:border-[#b3973f]/60'}`}>
+          className={`flex min-w-0 items-center gap-3 rounded-2xl border bg-white p-4 text-left shadow-sm transition ${selected ? 'border-[#b3973f] ring-2 ring-[#b3973f]/30' : 'border-stone-200 hover:border-[#b3973f]/60'}`}>
           <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-amber-50 font-bold text-amber-800">{child.firstName?.[0]}{child.lastName?.[0]}</span>
           <span className="min-w-0 flex-1"><b className="block truncate text-stone-900">{child.firstName} {child.lastName}</b><span className="block text-xs text-stone-500">{child.enrollments?.[0]?.classroom?.name || '—'} · {child.matricule}</span>
             <span className={`mt-1 inline-block rounded-full px-2 py-0.5 text-[11px] font-semibold ${balance > 0 ? 'bg-amber-50 text-amber-800' : 'bg-emerald-50 text-emerald-700'}`}>{balance > 0 ? `Reste à payer : ${money(balance)}` : 'À jour'}</span></span>

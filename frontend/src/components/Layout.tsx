@@ -16,6 +16,7 @@ import { NotificationBell } from './NotificationBell';
 import { ChatWidget } from './ChatWidget';
 import { LiveProvider, useLive } from '../live/LiveContext';
 import { installBackButton, registerBackCloser } from '../live/backButton';
+import { useNavItems, roleNames, MANAGER_ROLES, shortName } from './navItems';
 
 /** Number of conversations with unread messages, next to "Messagerie". */
 function MessagesBadge({ to, className = '' }: { to: string; className?: string }) {
@@ -24,13 +25,11 @@ function MessagesBadge({ to, className = '' }: { to: string; className?: string 
   return <span aria-label={`${messages} conversation(s) non lue(s)`} className={`flex h-5 min-w-5 items-center justify-center rounded-full bg-rose-600 px-1 text-[10px] font-bold text-white ${className}`}>{messages > 99 ? '99+' : messages}</span>;
 }
 
-const roleNames = ['ADMIN', 'DIRECTEUR', 'COMPTABLE', 'ENSEIGNANT', 'PARENT', 'CONTROLEUR_PRESENCE', 'SURVEILLANT_INTERNAT', 'OUSTAZ', 'ASSOCIATION_PARENTS'];
-
 export const Layout: React.FC = () => {
   const { user, logout, hasRole } = useAuth();
   const { isEnabled } = useFeatures();
   const navigate = useNavigate();
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
   const content = useRef<HTMLElement>(null);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
     try { return localStorage.getItem('school_sidebar_collapsed') === 'true'; } catch { return false; }
@@ -43,6 +42,10 @@ export const Layout: React.FC = () => {
   // Phone back button: close the open window or menu first, then go to the previous page.
   useEffect(() => installBackButton(), []);
   useEffect(() => registerBackCloser('mobile-menu', () => setMobileMenuOpen(false)), []);
+  // The "Plus" shortcut of the phone home page opens the list of all the modules.
+  // While the menu is open, the install invitation (outside the router) stays hidden: see index.css.
+  useEffect(() => { document.documentElement.classList.toggle('mobile-menu-open', mobileMenuOpen); return () => document.documentElement.classList.remove('mobile-menu-open'); }, [mobileMenuOpen]);
+  useEffect(() => { const open = () => setMobileMenuOpen(true); window.addEventListener('open-mobile-menu', open); return () => window.removeEventListener('open-mobile-menu', open); }, []);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [yearName, setYearName] = useState(school.year.replace('/', ' - '));
   useEffect(() => { let active = true; const loadYear = () => { api.get('/classes/current-year').then(r => { if (active && r.data?.name) setYearName(r.data.name); }).catch(() => {}); }; loadYear(); window.addEventListener('academic-year-changed', loadYear); return () => { active = false; window.removeEventListener('academic-year-changed', loadYear); }; }, []);
@@ -50,62 +53,28 @@ export const Layout: React.FC = () => {
   const heldRoles = roleNames.filter((role) => userRoles.includes(role));
   const activeRole = heldRoles[0];
   const visibleRole = heldRoles.length ? heldRoles.map((role) => roleLabel(role)).join(' · ') : roleLabel('User');
-  const navItems = [
-    { to: '/', label: t("Dashboard"), icon: navigationVisuals['/'].icon, roles: ['ADMIN', 'DIRECTEUR', 'COMPTABLE'] },
-    { to: '/messages', label: 'Messagerie', icon: navigationVisuals['/messages'].icon, roles: ['ADMIN', 'DIRECTEUR', 'COMPTABLE', 'ENSEIGNANT', 'CONTROLEUR_PRESENCE', 'SURVEILLANT_INTERNAT', 'OUSTAZ', 'ASSOCIATION_PARENTS', 'PARENT'] },
-    { to: '/requests', label: 'Demandes', icon: navigationVisuals['/requests'].icon, roles: ['ADMIN', 'DIRECTEUR', 'COMPTABLE', 'ENSEIGNANT', 'CONTROLEUR_PRESENCE', 'SURVEILLANT_INTERNAT', 'OUSTAZ', 'ASSOCIATION_PARENTS', 'PARENT'] },
-    { to: '/students', label: t("Enrollment & Students"), icon: navigationVisuals['/students'].icon, roles: ['ADMIN', 'DIRECTEUR', 'COMPTABLE', 'ENSEIGNANT', 'PARENT'] },
-    { to: '/class-lists', feature: 'classLists', label: 'Listes nominatives', icon: navigationVisuals['/class-lists'].icon, roles: ['ADMIN', 'DIRECTEUR', 'COMPTABLE', 'ENSEIGNANT'] },
-    { to: '/quran-memorization', feature: 'quranMemorization', label: 'Mémorisation du Coran', icon: navigationVisuals['/quran-memorization'].icon, roles: ['ADMIN', 'DIRECTEUR', 'ENSEIGNANT', 'OUSTAZ'] },
-    { to: '/quran', feature: 'quranReader', label: 'Le Saint Coran', icon: navigationVisuals['/quran'].icon, roles: ['ADMIN', 'DIRECTEUR', 'COMPTABLE', 'ENSEIGNANT', 'CONTROLEUR_PRESENCE', 'SURVEILLANT_INTERNAT', 'OUSTAZ', 'ASSOCIATION_PARENTS', 'PARENT'] },
-    { to: '/islamic-life', feature: 'islamicLife', label: 'Vie islamique', icon: navigationVisuals['/islamic-life'].icon, roles: ['ADMIN', 'DIRECTEUR', 'COMPTABLE', 'ENSEIGNANT', 'CONTROLEUR_PRESENCE', 'SURVEILLANT_INTERNAT', 'OUSTAZ', 'ASSOCIATION_PARENTS', 'PARENT'] },
-    { to: '/quran-circles', feature: 'quranCircles', label: t("Quran circles"), icon: navigationVisuals['/quran-circles'].icon, roles: ['ADMIN', 'DIRECTEUR', 'OUSTAZ'] },
-    { to: '/boarding', feature: 'boarding', label: t("Boarding"), icon: navigationVisuals['/boarding'].icon, roles: ['ADMIN', 'DIRECTEUR', 'SURVEILLANT_INTERNAT'] },
-    { to: '/preschool', feature: 'preschool', label: 'Préscolaire', icon: navigationVisuals['/preschool'].icon, roles: ['ADMIN', 'DIRECTEUR', 'ENSEIGNANT', 'CONTROLEUR_PRESENCE'] },
-    { to: '/ape', feature: 'ape', label: 'Association des parents', icon: navigationVisuals['/ape'].icon, roles: ['ADMIN', 'DIRECTEUR', 'ASSOCIATION_PARENTS'] },
-    { to: '/ape/parents', feature: 'ape', label: 'Parents d’élèves (APE)', icon: navigationVisuals['/ape/parents'].icon, roles: ['ASSOCIATION_PARENTS'] },
-    { to: '/notifications', feature: 'whatsapp', label: t("WhatsApp messages"), icon: navigationVisuals['/notifications'].icon, roles: ['ADMIN', 'DIRECTEUR', 'COMPTABLE'] },
-    { to: '/parent-portal', feature: 'parentPortal', label: 'Espace parents', icon: navigationVisuals['/parent-portal'].icon, roles: ['PARENT'] },
-    { to: '/academic-transition', label: 'Passage d’année', icon: navigationVisuals['/academic-transition'].icon, roles: ['ADMIN', 'DIRECTEUR'] },
-    { to: '/parents', label: t("Parents & Guardians"), icon: navigationVisuals['/parents'].icon, roles: ['ADMIN', 'DIRECTEUR', 'COMPTABLE'] },
-    { to: '/kimono', feature: 'activities', label: t('Kimono sales'), icon: navigationVisuals['/kimono'].icon, roles: ['ADMIN','DIRECTEUR','COMPTABLE'] },
-    { to: '/karate', feature: 'activities', label: t('Monthly karate payments'), icon: navigationVisuals['/karate'].icon, roles: ['ADMIN','DIRECTEUR','COMPTABLE'] },
-    { to: '/refunds', label: t('Départs et remboursements'), icon: navigationVisuals['/refunds'].icon, roles: ['ADMIN', 'DIRECTEUR', 'COMPTABLE'] },
-    { to: '/finance-control', label: 'Contrôle financier', icon: navigationVisuals['/finance-control'].icon, roles: ['ADMIN', 'DIRECTEUR', 'COMPTABLE'] },
-    { to: '/certificates', label: 'Certificats de scolarité', icon: navigationVisuals['/certificates'].icon, roles: ['ADMIN', 'DIRECTEUR', 'COMPTABLE'] },
-    { to: '/reports', label: 'Rapports de la direction', icon: navigationVisuals['/reports'].icon, roles: ['ADMIN', 'DIRECTEUR'] },
-    { to: '/registration-report', label: t('Synthèse des inscriptions'), icon: navigationVisuals['/registration-report'].icon, roles: ['ADMIN','DIRECTEUR','COMPTABLE'] },
-    { to: '/teacher-badge', feature: 'staffAttendance', label: t('Mon pointage'), icon: navigationVisuals['/teacher-badge'].icon, roles: ['ENSEIGNANT'] },
-    { to: '/finances', label: t("Invoices & Payments"), icon: navigationVisuals['/finances'].icon, roles: ['ADMIN', 'DIRECTEUR', 'COMPTABLE'] },
-    { to: '/cashbook', feature: 'cashbook', label: 'Dépenses et mouvements', icon: navigationVisuals['/cashbook'].icon, roles: ['ADMIN', 'DIRECTEUR', 'COMPTABLE'] },
-    { to: '/grades', feature: 'grades', label: t("Grades & Report Cards"), icon: navigationVisuals['/grades'].icon, roles: ['ADMIN', 'DIRECTEUR', 'ENSEIGNANT'] },
-    { to: '/attendance', feature: 'attendance', label: t("Attendance & Absences"), icon: navigationVisuals['/attendance'].icon, roles: ['ADMIN', 'DIRECTEUR', 'ENSEIGNANT'] },
-    { to: '/attendance/scan', feature: 'attendance', label: t("Scan Student QR Codes"), icon: navigationVisuals['/attendance/scan'].icon, roles: ['ADMIN', 'DIRECTEUR', 'CONTROLEUR_PRESENCE'] },
-    { to: '/classes', label: t("Classes & Subjects"), icon: navigationVisuals['/classes'].icon, roles: ['ADMIN', 'DIRECTEUR', 'COMPTABLE', 'ENSEIGNANT'] },
-    { to: '/users', label: t("User Management"), icon: navigationVisuals['/users'].icon, roles: ['ADMIN'] },
-    { to: '/features', label: 'Modules et fonctionnalités', icon: navigationVisuals['/features'].icon, roles: ['ADMIN'] },
-    { to: '/fee-settings', label: 'Grille tarifaire', icon: navigationVisuals['/fee-settings'].icon, roles: ['ADMIN'] },
-    { to: '/staff-attendance', feature: 'staffAttendance', label: t("Teacher Attendance"), icon: navigationVisuals['/staff-attendance'].icon, roles: ['ADMIN', 'DIRECTEUR', 'CONTROLEUR_PRESENCE'] },
-    { to: '/data-transfer', feature: 'dataTransfer', label: t("Import / Export"), icon: navigationVisuals['/data-transfer'].icon, roles: ['ADMIN'] },
-    { to: '/backups', label: 'Sauvegardes', icon: navigationVisuals['/backups'].icon, roles: ['ADMIN'] },
-    { to: '/school-information', label: t('School information and fees'), icon: navigationVisuals['/school-information'].icon, roles: roleNames },
-    { to: '/profile', label: t("My Profile"), icon: navigationVisuals['/profile'].icon, roles: roleNames },
-  ].filter((item) => hasRole(item.roles) && (!(item as { feature?: string }).feature || isEnabled((item as { feature?: string }).feature!)));
+  const allItems = useNavItems();
+  const isManager = hasRole(MANAGER_ROLES);
+  // The home page link stays in the sidebar for the administration only (other roles keep their former landing page on a computer).
+  const navItems = allItems.filter(item => item.to !== '/' || isManager);
 
   const groups = navigationCategories.map(category => ({ ...category, items: category.routes.map(route => navItems.find(item => item.to === route)).filter((item): item is typeof navItems[number] => Boolean(item)) })).filter(category => category.items.length);
 
-  const mobileShortNames: Record<string, string> = { '/': 'Accueil', '/parent-portal': 'Mes enfants', '/students': 'Élèves', '/finances': 'Paiements', '/attendance/scan': 'Scanner', '/attendance': 'Présences', '/grades': 'Notes', '/profile': 'Profil', '/teacher-badge': 'Pointage', '/quran': 'Coran', '/staff-attendance': 'Pointage', '/quran-memorization': 'Hifz', '/quran-circles': 'Halkhas', '/boarding': 'Internat', '/ape': 'APE', '/requests': 'Demandes', '/messages': 'Messages' };
-  // Phone tab bar: the Quran and clocking in come first, right after each role's main page.
-  const mobilePriority = activeRole === 'PARENT' ? ['/parent-portal', '/messages', '/quran', '/students', '/profile']
-    : activeRole === 'ENSEIGNANT' ? ['/teacher-badge', '/quran', '/students', '/grades']
-    : activeRole === 'CONTROLEUR_PRESENCE' ? ['/attendance/scan', '/staff-attendance', '/quran', '/attendance']
-    : activeRole === 'SURVEILLANT_INTERNAT' ? ['/boarding', '/quran', '/profile']
-    : activeRole === 'OUSTAZ' ? ['/quran-memorization', '/quran', '/quran-circles', '/profile']
-    : activeRole === 'ASSOCIATION_PARENTS' ? ['/ape', '/ape/parents', '/quran', '/profile']
-    : ['/', '/messages', '/requests', '/quran', '/staff-attendance', '/students', '/finances', '/attendance/scan', '/profile'];
-  const mobileTabs = mobilePriority
-    .map(to => navItems.find(item => item.to === to)).filter((item): item is typeof navItems[number] => Boolean(item)).slice(0, 4);
-  const currentPage = navItems.find(item => item.to === pathname);
+  // Phone tab bar: "Accueil" first, then 2 or 3 tabs of the role, then "Menu".
+  const roleTabs = activeRole === 'PARENT' ? ['/parent-portal', '/messages', '/requests']
+    : activeRole === 'ENSEIGNANT' ? ['/teacher-badge', '/students', '/grades', '/attendance']
+    : activeRole === 'CONTROLEUR_PRESENCE' ? ['/attendance/scan', '/staff-attendance', '/messages']
+    : activeRole === 'SURVEILLANT_INTERNAT' ? ['/boarding', '/messages', '/quran']
+    : activeRole === 'OUSTAZ' ? ['/quran-memorization', '/quran-circles', '/messages']
+    : activeRole === 'ASSOCIATION_PARENTS' ? ['/ape', '/ape/parents', '/messages']
+    : ['/finances', '/students', '/messages', '/attendance/scan'];
+  const mobileTabs = [allItems.find(item => item.to === '/'), ...roleTabs.map(to => allItems.find(item => item.to === to)).filter(Boolean).slice(0, 3)]
+    .filter((item): item is typeof allItems[number] => Boolean(item));
+  // Every module on the phone menu, in round icons, by category ("Accueil" is already the first tab).
+  const mobileGroups = navigationCategories.map(category => ({ ...category, items: category.routes.filter(route => route !== '/').map(route => allItems.find(item => item.to === route)).filter((item): item is typeof allItems[number] => Boolean(item)) })).filter(category => category.items.length);
+  // On the phone home page the top bar takes the colour of the band below it: one single block.
+  const homeBar = pathname === '/' && !new URLSearchParams(search).has('dashboard') && !mobileMenuOpen;
+  const currentPage = allItems.find(item => item.to === pathname);
   const currentGroup = groups.find(group => group.items.some(item => item.to === pathname));
   const paletteItems = groups.flatMap(group => group.items.map(item => ({ to: item.to, label: item.label, group: t(group.label), icon: item.icon })));
   useEffect(() => {
@@ -164,20 +133,20 @@ export const Layout: React.FC = () => {
             <span className="rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-800">{visibleRole}</span>
           </div>
         </header>
-        <header className="mobile-topbar z-20 flex shrink-0 items-center justify-between gap-2 border-b border-slate-200 bg-white px-4 lg:hidden">
-          <div className="flex min-w-0 items-center gap-2.5"><img src={school.logo} alt="" className="h-10 w-10 shrink-0 rounded-xl border border-amber-100 object-contain" /><div className="min-w-0"><p className="truncate text-sm font-bold text-slate-900">{school.shortName}</p><p className="truncate text-xs text-slate-500">{mobileMenuOpen ? t('Tous les modules') : currentPage?.label || school.shortName}</p></div></div>
-          <div className="flex shrink-0 items-center gap-2"><NotificationBell tone="plain" /><LanguageSelector /><button onClick={() => navigate('/profile')} aria-label={t('My Profile')} className="flex h-11 w-11 items-center justify-center rounded-full bg-amber-100 font-bold uppercase text-amber-800"><ProfileAvatar fallback={user?.firstName?.[0] || user?.username?.[0] || 'U'} /></button></div>
+        <header className={`mobile-topbar z-20 flex shrink-0 items-center justify-between gap-2 border-b border-slate-200 bg-white px-4 lg:hidden ${homeBar ? 'max-md:border-transparent max-md:bg-[#30331f]' : ''}`}>
+          <div className="flex min-w-0 items-center gap-2.5"><img src={school.logo} alt="" className="h-10 w-10 shrink-0 rounded-xl border border-amber-100 bg-white object-contain" /><div className="min-w-0"><p className={`truncate text-sm font-bold text-slate-900 ${homeBar ? 'max-md:text-white' : ''}`}>{school.shortName}</p><p className={`truncate text-xs text-slate-500 ${homeBar ? 'max-md:text-amber-200' : ''}`}>{mobileMenuOpen ? t('Tous les modules') : pathname === '/' ? t('School year {0}', [yearName]) : currentPage?.label || (pathname === '/payments-history' ? 'Historique des paiements' : pathname === '/ape/history' ? 'Historique de la caisse APE' : school.shortName)}</p></div></div>
+          <div className="flex shrink-0 items-center gap-2"><NotificationBell tone="plain" /><span className="max-md:hidden"><LanguageSelector /></span><button onClick={() => navigate('/profile')} aria-label={t('My Profile')} className="flex h-11 w-11 items-center justify-center rounded-full bg-amber-100 font-bold uppercase text-amber-800"><ProfileAvatar fallback={user?.firstName?.[0] || user?.username?.[0] || 'U'} /></button></div>
         </header>
-        <main ref={content} className="mobile-content oumouna-canvas min-h-0 min-w-0 flex-1 overflow-y-auto p-4 sm:p-7"><div key={pathname} className="page-enter"><Outlet /></div></main><AdhanScheduler enabled={isEnabled('islamicLife')} /><ChatWidget />
+        <main ref={content} className="mobile-content oumouna-canvas min-h-0 min-w-0 flex-1 overflow-y-auto p-4 sm:p-7"><div key={pathname} className="page-enter"><Outlet /></div></main><AdhanScheduler enabled={isEnabled('islamicLife')} /><ChatWidget menuOpen={mobileMenuOpen} />
         <CommandPalette items={paletteItems} open={paletteOpen} onClose={() => setPaletteOpen(false)} />
         {mobileMenuOpen && <section data-back-layer="mobile-menu" aria-label={t('Tous les modules')} className="mobile-modules absolute inset-x-0 z-40 overflow-y-auto bg-slate-50 p-4 lg:hidden">
-          <div className="mb-5 flex items-center justify-between"><div><h2 className="text-xl font-bold text-slate-900">{t('Tous les modules')}</h2><p className="text-sm text-slate-500">{visibleRole} · {yearName}</p></div><button onClick={() => setMobileMenuOpen(false)} aria-label={t('Close menu')} className="rounded-xl border bg-white p-3"><X className="h-5 w-5" /></button></div>
-          <nav aria-label={t('Tous les modules')} className="space-y-6">{groups.map(group=><section key={group.id} aria-labelledby={`mobile-category-${group.id}`}><h3 id={`mobile-category-${group.id}`} className="mb-3 text-xs font-bold uppercase tracking-wider text-slate-500">{t(group.label)}</h3><div className="grid grid-cols-2 gap-3">{group.items.map(item=>{const Icon=item.icon; const visual=navigationVisuals[item.to as keyof typeof navigationVisuals]; return <NavLink key={item.to} to={item.to} end={item.to==='/'} onClick={()=>setMobileMenuOpen(false)} className={({isActive})=>`flex min-h-28 flex-col items-start justify-center gap-3 rounded-2xl border p-4 text-sm font-semibold ${isActive?'border-amber-600 bg-amber-50 text-amber-900':'border-slate-200 bg-white text-slate-700'}`}><span className={`flex h-11 w-11 items-center justify-center rounded-xl border ${visual.light}`}><Icon className="h-6 w-6" strokeWidth={1.8}/></span><span className="flex items-center gap-2">{item.label}<MessagesBadge to={item.to} /></span></NavLink>;})}</div></section>)}</nav>
+          <div className="mb-5 flex items-center justify-between gap-2"><div className="min-w-0"><h2 className="text-xl font-bold text-slate-900">{t('Tous les modules')}</h2><p className="truncate text-sm text-slate-500">{visibleRole} · {yearName}</p></div><div className="flex shrink-0 items-center gap-2"><LanguageSelector /><button onClick={() => setMobileMenuOpen(false)} aria-label={t('Close menu')} className="rounded-xl border bg-white p-3"><X className="h-5 w-5" /></button></div></div>
+          <nav aria-label={t('Tous les modules')} className="space-y-4">{mobileGroups.map(group=><section key={group.id} aria-labelledby={`mobile-category-${group.id}`} className="rounded-3xl bg-white p-4 shadow-sm"><h3 id={`mobile-category-${group.id}`} className="mb-3 text-xs font-bold uppercase tracking-wider text-slate-500">{t(group.label)}</h3><div className="grid grid-cols-4 gap-x-2 gap-y-4">{group.items.map(item=>{const Icon=item.icon; const visual=navigationVisuals[item.to as keyof typeof navigationVisuals]; return <NavLink key={item.to} to={item.to} onClick={()=>setMobileMenuOpen(false)} title={item.label} className="group flex min-w-0 flex-col items-center gap-1.5 text-center">{({isActive})=><><span className={`relative flex h-14 w-14 items-center justify-center rounded-full ${visual.light} ${isActive ? 'ring-2 ring-amber-600 ring-offset-2' : ''}`}><Icon className="h-6 w-6" strokeWidth={1.8}/><MessagesBadge to={item.to} className="absolute -right-1 -top-1" /></span><span className={`line-clamp-2 w-full break-words text-[11px] font-semibold leading-tight ${isActive ? 'text-amber-800' : 'text-slate-700'}`}>{t(shortName(item.to, item.label, heldRoles.includes('PARENT')))}</span></>}</NavLink>;})}</div></section>)}</nav>
           <button onClick={handleLogout} className="mt-5 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-rose-200 bg-white text-sm font-semibold text-rose-700"><LogOut className="h-5 w-5" />{t('Sign out')}</button>
         </section>}
         <nav aria-label={t('Navigation mobile')} className="mobile-bottom-nav z-30 flex shrink-0 border-t border-slate-200 bg-white px-1 lg:hidden">
-          {mobileTabs.map(item => { const Icon = item.icon; return <NavLink key={item.to} to={item.to} end={item.to === '/'} onClick={() => setMobileMenuOpen(false)} className={({ isActive }) => `relative flex min-h-16 min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-xl px-1 text-[10px] font-semibold ${isActive && !mobileMenuOpen ? 'text-amber-700' : 'text-slate-500'}`}><MessagesBadge to={item.to} className="absolute right-2 top-1.5" /><Icon className="h-5 w-5" /><span>{t(mobileShortNames[item.to] || item.label)}</span></NavLink>; })}
-          <button onClick={() => setMobileMenuOpen(value => !value)} aria-expanded={mobileMenuOpen} className={`flex min-h-16 min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-xl px-1 text-[10px] font-semibold ${mobileMenuOpen ? 'text-amber-700' : 'text-slate-500'}`}><Menu className="h-5 w-5" /><span>{t('Menu')}</span></button>
+          {mobileTabs.map(item => { const Icon = item.icon; return <NavLink key={item.to} to={item.to} end={item.to === '/'} onClick={() => setMobileMenuOpen(false)} className={({ isActive }) => `relative flex min-h-16 min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-xl px-1 text-[10px] font-semibold ${isActive && !mobileMenuOpen ? 'text-amber-800' : 'text-slate-500'}`}>{({ isActive }) => <><MessagesBadge to={item.to} className="absolute right-2 top-1" /><span className={`flex h-8 w-14 items-center justify-center rounded-full transition-colors ${isActive && !mobileMenuOpen ? 'bg-amber-100' : ''}`}><Icon className="h-5 w-5" /></span><span className="max-w-full truncate">{t(shortName(item.to, item.label, heldRoles.includes('PARENT')))}</span></>}</NavLink>; })}
+          <button onClick={() => setMobileMenuOpen(value => !value)} aria-expanded={mobileMenuOpen} className={`flex min-h-16 min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-xl px-1 text-[10px] font-semibold ${mobileMenuOpen ? 'text-amber-800' : 'text-slate-500'}`}><span className={`flex h-8 w-14 items-center justify-center rounded-full transition-colors ${mobileMenuOpen ? 'bg-amber-100' : ''}`}><Menu className="h-5 w-5" /></span><span>{t('Menu')}</span></button>
         </nav>
       </div>
     </div>

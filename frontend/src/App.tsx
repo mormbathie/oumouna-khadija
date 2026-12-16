@@ -24,7 +24,8 @@ import { RequestsPage } from './pages/RequestsPage';
 import { MessagesPage } from './pages/MessagesPage';
 import { PreschoolPage } from './pages/PreschoolPage';
 import { Layout } from './components/Layout';
-import { DashboardPage } from './pages/DashboardPage';
+import { HomeRoute } from './pages/HomePage';
+import { ApeHistoryPage, PaymentHistoryPage } from './pages/PaymentHistoryPage';
 import { StudentsPage } from './pages/StudentsPage';
 import { ParentsPage } from './pages/ParentsPage';
 import { FinancesPage } from './pages/FinancesPage';
@@ -73,11 +74,8 @@ const RequireFeature: React.FC<{ feature: string; children: React.ReactNode }> =
   return <div className="mx-auto mt-16 max-w-md rounded-2xl border border-stone-200 bg-white p-8 text-center shadow-sm"><h2 className="text-lg font-bold text-stone-900">Module désactivé</h2><p className="mt-2 text-sm text-stone-500">Cette fonctionnalité a été désactivée par l’administrateur. Les données sont conservées et réapparaîtront dès sa réactivation.</p></div>;
 };
 
-const HomeByRole: React.FC = () => {
-  const { hasRole } = useAuth();
-  const destination = hasRole(['SURVEILLANT_INTERNAT']) ? '/boarding' : hasRole(['ASSOCIATION_PARENTS']) && !hasRole(['ADMIN', 'DIRECTEUR', 'COMPTABLE']) ? '/ape' : hasRole(['CONTROLEUR_PRESENCE']) ? '/attendance/scan' : hasRole(['OUSTAZ']) && !hasRole(['ADMIN', 'DIRECTEUR', 'COMPTABLE', 'ENSEIGNANT']) ? '/quran-memorization' : hasRole(['PARENT']) ? '/parent-portal' : hasRole(['ENSEIGNANT']) ? '/students' : '/';
-  return <Navigate to={destination} replace />;
-};
+// Unknown address: back to "/", which sends each role to its home (phone) or former landing page (computer).
+const HomeByRole: React.FC = () => <Navigate to="/" replace />;
 
 export const App: React.FC = () => (
   <AuthProvider>
@@ -88,7 +86,7 @@ export const App: React.FC = () => (
         <Route path="/verifier/:code" element={<ReceiptVerificationPage />} />
         <Route path="/verifier-certificat/:code" element={<CertificateVerificationPage />} />
         <Route path="/" element={<RequireAuth><Layout /></RequireAuth>}>
-          <Route index element={<RequireRoles roles={['ADMIN', 'DIRECTEUR', 'COMPTABLE']}><DashboardPage /></RequireRoles>} />
+          <Route index element={<HomeRoute />} />
           <Route path="students" element={<RequireRoles roles={['ADMIN', 'DIRECTEUR', 'COMPTABLE', 'ENSEIGNANT', 'PARENT']}><StudentsPage /></RequireRoles>} />
           <Route path="class-lists" element={<RequireFeature feature="classLists"><RequireRoles roles={['ADMIN', 'DIRECTEUR', 'COMPTABLE', 'ENSEIGNANT']}><ClassListsPage /></RequireRoles></RequireFeature>} />
           <Route path="quran-memorization" element={<RequireFeature feature="quranMemorization"><RequireRoles roles={['ADMIN', 'DIRECTEUR', 'ENSEIGNANT', 'OUSTAZ']}><QuranMemorizationPage /></RequireRoles></RequireFeature>} />
@@ -106,6 +104,7 @@ export const App: React.FC = () => (
           <Route path="messages" element={<RequireRoles roles={['ADMIN', 'DIRECTEUR', 'COMPTABLE', 'ENSEIGNANT', 'CONTROLEUR_PRESENCE', 'SURVEILLANT_INTERNAT', 'OUSTAZ', 'ASSOCIATION_PARENTS', 'PARENT']}><MessagesPage /></RequireRoles>} />
           <Route path="requests" element={<RequireRoles roles={['ADMIN', 'DIRECTEUR', 'COMPTABLE', 'ENSEIGNANT', 'CONTROLEUR_PRESENCE', 'SURVEILLANT_INTERNAT', 'OUSTAZ', 'ASSOCIATION_PARENTS', 'PARENT']}><RequestsPage /></RequireRoles>} />
           <Route path="ape" element={<RequireFeature feature="ape"><RequireRoles roles={['ADMIN', 'DIRECTEUR', 'ASSOCIATION_PARENTS']}><ApePage /></RequireRoles></RequireFeature>} />
+          <Route path="ape/history" element={<RequireFeature feature="ape"><RequireRoles roles={['ADMIN', 'DIRECTEUR', 'ASSOCIATION_PARENTS']}><ApeHistoryPage /></RequireRoles></RequireFeature>} />
           <Route path="ape/parents" element={<RequireFeature feature="ape"><RequireRoles roles={['ADMIN', 'DIRECTEUR', 'ASSOCIATION_PARENTS']}><ApeParentsPage /></RequireRoles></RequireFeature>} />
           <Route path="cashbook" element={<RequireFeature feature="cashbook"><RequireRoles roles={['ADMIN', 'DIRECTEUR', 'COMPTABLE']}><CashbookPage /></RequireRoles></RequireFeature>} />
           <Route path="refunds" element={<RequireRoles roles={['ADMIN', 'DIRECTEUR', 'COMPTABLE']}><RefundsPage /></RequireRoles>} />
@@ -114,6 +113,7 @@ export const App: React.FC = () => (
           <Route path="reports" element={<RequireRoles roles={['ADMIN','DIRECTEUR','COMPTABLE']}><DirectorReportsPage /></RequireRoles>} />
           <Route path="registration-report" element={<RequireRoles roles={['ADMIN','DIRECTEUR','COMPTABLE']}><RegistrationReportPage /></RequireRoles>} />
           <Route path="teacher-badge" element={<RequireFeature feature="staffAttendance"><RequireRoles roles={['ENSEIGNANT']}><TeacherBadgePage /></RequireRoles></RequireFeature>} />
+          <Route path="payments-history" element={<RequireRoles roles={['ADMIN', 'DIRECTEUR', 'COMPTABLE']}><PaymentHistoryPage /></RequireRoles>} />
           <Route path="finances" element={<RequireRoles roles={['ADMIN', 'DIRECTEUR', 'COMPTABLE']}><FinancesPage /></RequireRoles>} />
           <Route path="grades" element={<RequireFeature feature="grades"><RequireRoles roles={['ADMIN', 'DIRECTEUR', 'ENSEIGNANT']}><GradesPage /></RequireRoles></RequireFeature>} />
           <Route path="attendance" element={<RequireFeature feature="attendance"><RequireRoles roles={['ADMIN', 'DIRECTEUR', 'ENSEIGNANT']}><AttendancePage /></RequireRoles></RequireFeature>} />

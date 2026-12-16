@@ -40,6 +40,15 @@ export class FinancesController {
     return this.financesService.getFinancialStats(academicYearId);
   }
 
+  @Get('payments')
+  @Roles('ADMIN', 'DIRECTEUR', 'COMPTABLE')
+  @ApiOperation({ summary: 'Historique des paiements, du plus récent au plus ancien, page par page' })
+  @ApiQuery({ name: 'skip', required: false })
+  @ApiQuery({ name: 'take', required: false })
+  paymentHistory(@Query('skip') skip?: string, @Query('take') take?: string) {
+    return this.financesService.paymentHistory(Number(skip) || 0, Number(take) || 30);
+  }
+
   @Get('invoices')
   @Roles('ADMIN', 'DIRECTEUR', 'COMPTABLE')
   @ApiOperation({ summary: 'Liste des factures avec filtres' })

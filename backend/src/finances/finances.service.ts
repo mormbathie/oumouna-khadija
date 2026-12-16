@@ -45,6 +45,20 @@ export class FinancesService {
     return this.emailDocument(payment.invoice, payment);
   }
 
+  /** Every payment, newest first, a page at a time (phone history, like a payment app's statement). */
+  async paymentHistory(skip = 0, take = 30) {
+    const size = Math.min(Math.max(Math.trunc(take) || 30, 1), 100);
+    const offset = Math.max(Math.trunc(skip) || 0, 0);
+    const rows = await this.prisma.payment.findMany({
+      orderBy: [{ paymentDate: 'desc' }, { createdAt: 'desc' }, { id: 'desc' }], skip: offset, take: size + 1,
+      select: { id: true, paymentNumber: true, amount: true, paymentDate: true, paymentMethod: true, reference: true, receivedBy: true, notes: true, cancelledAt: true, cancellationReason: true, cancelledByName: true,
+        refunds: { select: { amount: true } },
+        invoice: { select: { invoiceNumber: true, title: true, type: true, student: { select: { id: true, firstName: true, lastName: true, matricule: true } } } } },
+    });
+    const items = rows.slice(0, size).map(({ refunds, ...row }) => ({ ...row, refunded: refunds.reduce((sum, refund) => sum + refund.amount, 0) }));
+    return { items, nextSkip: rows.length > size ? offset + size : null };
+  }
+
   async getInvoices(params: {
     studentId?: string;
     classroomId?: string;

@@ -405,6 +405,7 @@ export const financesApi = {
   activityInvoice: (data: any) => api.post('/finances/activities/invoices', data).then(r=>r.data),
   getStats: (academicYearId?: string) =>
     api.get('/finances/stats', { params: { academicYearId } }).then((r) => r.data),
+  paymentHistory: (skip = 0, take = 30) => api.get('/finances/payments', { params: { skip, take } }).then((r) => r.data as { items: any[]; nextSkip: number | null }),
   getInvoices: (params?: any) => api.get('/finances/invoices', { params }).then((r) => r.data),
   getInvoice: (id: string) => api.get(`/finances/invoices/${id}`).then((r) => r.data),
   createInvoice: (data: any) => api.post('/finances/invoices', data).then((r) => r.data),

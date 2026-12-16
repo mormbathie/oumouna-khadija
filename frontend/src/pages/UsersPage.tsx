@@ -239,7 +239,7 @@ export const UsersPage: React.FC = () => {
           <h2 className="text-xl font-bold text-slate-800">{t("User Management")}</h2>
           <p className="text-xs text-slate-500">{t("Manage user accounts and roles")}</p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <button onClick={() => void loadUsers()} disabled={loading} className="inline-flex items-center gap-2 bg-white border border-slate-200 text-slate-700 px-3 py-2.5 rounded-xl text-sm hover:bg-slate-50 disabled:opacity-50">
             <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} /> {t("Refresh")}</button>
           <button onClick={() => setMailingOpen(true)} className="inline-flex items-center gap-2 bg-white border border-slate-200 text-slate-700 px-3 py-2.5 rounded-xl text-sm hover:bg-slate-50">

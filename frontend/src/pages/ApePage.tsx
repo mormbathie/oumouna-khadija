@@ -1,7 +1,9 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowDownCircle, ArrowUpCircle, Ban, Download, Eye, HandHeart, MessageCircle, Pencil, Printer, Receipt, Search, Users, Wallet, X } from 'lucide-react';
 import { apeApi } from '../services/api';
+import { TransactionSheet, apeMovements } from '../components/home/TransactionSheet';
+import type { TransactionDetail } from '../components/home/TransactionSheet';
 import { useAuth } from '../auth/AuthContext';
 import { escapeHtml, printSchoolDocument } from '../utils/schoolDocuments';
 import { latinDigits } from '../utils/latinNumericInputs';
@@ -138,6 +140,11 @@ export function ApePage() {
     ...data.contributions.map((row: any) => ({ id: row.id, kind: 'contribution', date: row.paidOn, number: row.number, label: `${row.studentName ? `Lait de corps et gel douche — ${row.studentName} (${row.parentName})` : `Caisse de l’APE — ${row.parentName}`} · ${monthName(row.month)}`, direction: 'IN', amount: row.amount, method: row.paymentMethod, actor: row.actorName, cancelledAt: row.cancelledAt, cancellationReason: row.cancellationReason, raw: row })),
     ...data.entries.map((row: any) => ({ id: row.id, kind: 'entry', date: row.date, number: row.number, label: row.label + (row.note ? ` — ${row.note}` : ''), direction: row.direction, amount: row.amount, method: row.paymentMethod, actor: row.actorName, cancelledAt: row.cancelledAt, cancellationReason: row.cancellationReason, raw: row })),
   ].sort((a, b) => b.date.localeCompare(a.date)), [data]);
+  // Touching a line shows its details (the whole receipt for a contribution), like a payment app.
+  const details = useMemo(() => new Map(apeMovements(data).map(movement => [movement.key, movement.detail])), [data]);
+  const [detail, setDetail] = useState<TransactionDetail | null>(null);
+  const closeDetail = useCallback(() => setDetail(null), []);
+  const detailOf = (row: any) => details.get(row.kind === 'contribution' ? `c-${String(row.number).replace(/^(APE-\d{4}-[0-9A-F]+)-\d+$/i, '$1')}` : `e-${row.id}`) || null;
 
   const saveAmount = async () => {
     try { await apeApi.setAmount(yearId, { amount: digits(amountText), fundAmount: digits(fundText), startMonth: startText || undefined }); setEditingAmount(false); await load(); }
@@ -162,6 +169,7 @@ export function ApePage() {
   if (!data) return <p className="p-8 text-center text-sm text-stone-500">{error || 'Chargement…'}</p>;
   const t = data.totals;
   return <div className="mx-auto w-full min-w-0 max-w-6xl space-y-4 sm:space-y-5">
+    <TransactionSheet detail={detail} onClose={closeDetail} />
     <section className="rounded-2xl bg-gradient-to-br from-[#3b2f55] via-[#4a3b6b] to-[#6b5b26] p-4 text-white shadow-lg sm:p-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0 flex-1"><p className="text-xs font-semibold uppercase tracking-wider text-violet-200">Association des parents d’élèves</p>
@@ -265,9 +273,9 @@ export function ApePage() {
       <div className="rounded-2xl border border-stone-200 bg-white shadow-sm">{!movements.length ? <p className="p-8 text-center text-sm text-stone-500">Aucun mouvement cette année.</p>
         : <ul className="divide-y divide-stone-100">{movements.map(row => <li key={row.id} className={`flex items-start gap-3 p-3 sm:items-center sm:p-4 ${row.cancelledAt ? 'bg-stone-50 opacity-70' : ''}`}>
           <span className={`shrink-0 rounded-full p-1.5 ${row.direction === 'IN' ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700'}`}>{row.direction === 'IN' ? <ArrowDownCircle className="h-4 w-4"/> : <ArrowUpCircle className="h-4 w-4"/>}</span>
-          <div className="min-w-0 flex-1"><p className={`text-sm font-semibold text-stone-900 [overflow-wrap:anywhere] ${row.cancelledAt ? 'line-through' : ''}`}>{row.label}</p>
+          <button type="button" onClick={() => setDetail(detailOf(row))} title="Voir le détail" className="min-w-0 flex-1 rounded-lg text-left hover:bg-stone-50 focus-visible:outline-2 focus-visible:outline-amber-500"><p className={`text-sm font-semibold text-stone-900 [overflow-wrap:anywhere] ${row.cancelledAt ? 'line-through' : ''}`}>{row.label}</p>
             <p className="text-xs text-stone-500 [overflow-wrap:anywhere]">{frDate(row.date)} · {METHODS[row.method] || row.method} · {row.number} · {row.actor}</p>
-            {row.cancelledAt && <p className="text-xs font-semibold text-rose-700">Annulé — {row.cancellationReason}</p>}</div>
+            {row.cancelledAt && <p className="text-xs font-semibold text-rose-700">Annulé — {row.cancellationReason}</p>}</button>
           <div className="flex shrink-0 flex-col items-end gap-1 sm:flex-row sm:items-center">
           <span className={`whitespace-nowrap font-bold tabular-nums ${row.direction === 'IN' ? 'text-emerald-700' : 'text-rose-700'} ${row.cancelledAt ? 'line-through' : ''}`}>{row.direction === 'IN' ? '+' : '−'}{money(row.amount)}</span>
           <span className="flex">{row.kind === 'contribution' && !row.cancelledAt && <button type="button" title="Réimprimer le reçu" onClick={() => printReceipt(row.raw, data.year.name)} className="rounded-lg p-1.5 text-stone-400 hover:bg-stone-100"><Printer className="h-4 w-4"/></button>}

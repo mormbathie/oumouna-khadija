@@ -7,7 +7,7 @@ import { programFor, effectiveFees, money, supportsFullDay, transportTrips } fro
 import { printStudentInformation } from '../utils/schoolDocuments';
 import { t, locale, roleLabel } from "../i18n/index";
 import React, { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import QRCode from 'qrcode';
 import {
   AlertTriangle, CheckCircle2, Download, Eye, FilePlus2, FileText, Pencil, Phone,
@@ -71,9 +71,15 @@ export const StudentsPage: React.FC = () => {
   const [parents, setParents] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
-  const [selectedClass, setSelectedClass] = useState('');
+  // Opened from the phone home page: "?classId=…" filters on a class, "?new=1" opens the enrollment form.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [selectedClass, setSelectedClass] = useState(() => searchParams.get('classId') || '');
   const [selectedQuranCircle, setSelectedQuranCircle] = useState('');
-  const [showAddModal, setShowAddModal] = useState(false);
+  const [showAddModal, setShowAddModal] = useState(() => canRegister && searchParams.get('new') === '1');
+  useEffect(() => {
+    if (!searchParams.has('new')) return;
+    const next = new URLSearchParams(searchParams); next.delete('new'); setSearchParams(next, { replace: true });
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const [selectedStudent, setSelectedStudent] = useState<any>(null);
   const attendanceSummary = selectedStudent?.attendanceSummary || { total: 0, present: 0, absent: 0, late: 0, excused: 0 };
   const [showDetailsModal, setShowDetailsModal] = useState(false);

@@ -4,16 +4,20 @@ import { MessageCircleMore, X } from 'lucide-react';
 import { useLive } from '../live/LiveContext';
 import { registerBackCloser } from '../live/backButton';
 import { ChatPanel } from '../pages/MessagesPage';
+import { useIsPhone } from '../utils/useIsPhone';
 
 /** The chat bubble at the bottom right of every page: write and answer without leaving the page. */
-export function ChatWidget() {
+export function ChatWidget({ menuOpen = false }: { menuOpen?: boolean }) {
   const { messages } = useLive();
   const { pathname } = useLocation();
   const [open, setOpen] = useState(false);
+  const phone = useIsPhone();
+  // On a phone the bubble only appears on the home page, never over the list of modules.
+  const hiddenOnPhone = phone && (pathname !== '/' || menuOpen);
   useEffect(() => (open ? registerBackCloser('chat-widget', () => setOpen(false)) : undefined), [open]);
-  useEffect(() => { if (pathname === '/messages') setOpen(false); }, [pathname]);
+  useEffect(() => { if (pathname === '/messages' || hiddenOnPhone) setOpen(false); }, [pathname, hiddenOnPhone]);
   // The full messaging page is already open.
-  if (pathname === '/messages') return null;
+  if (pathname === '/messages' || hiddenOnPhone) return null;
   const label = messages ? `Messagerie : ${messages} conversation(s) non lue(s)` : 'Messagerie';
   return <>
     {open && <div data-back-layer="chat-widget" role="region" aria-label="Messagerie" className="fixed inset-x-2 bottom-[5.5rem] top-16 z-40 overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-2xl shadow-black/25 sm:inset-x-auto sm:right-5 sm:top-auto sm:h-[min(600px,calc(100dvh-8rem))] sm:w-[380px] lg:bottom-24">
