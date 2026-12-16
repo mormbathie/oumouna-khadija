@@ -101,7 +101,7 @@ self.addEventListener('fetch', event => {
   if (request.method === 'GET' && MUSHAF_PAGE.test(request.url)) { event.respondWith(mushafPage(request)); return; }
   if (request.method !== 'GET' || url.origin !== self.location.origin) return;
   if (url.pathname.startsWith('/api/')) {
-    if (request.headers.get('authorization') && !DATA_EXCLUDED.test(url.pathname + url.search)) event.respondWith(data(request));
+    if (request.headers?.get?.('authorization') && !DATA_EXCLUDED.test(url.pathname + url.search)) event.respondWith(data(request));
     return;
   }
   if (/^\/(auth|realms|admin|resources)(\/|$)/.test(url.pathname)) return;
