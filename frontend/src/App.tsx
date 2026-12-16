@@ -64,7 +64,8 @@ const RequireAuth: React.FC<{ children: React.ReactNode }> = ({ children }) => {
 const RequireRoles: React.FC<{ roles: string[]; children: React.ReactNode }> = ({ roles, children }) => {
   const { hasRole } = useAuth();
   if (hasRole(roles)) return <>{children}</>;
-  return <Navigate to={hasRole(['PARENT']) ? '/parent-portal' : hasRole(['SURVEILLANT_INTERNAT']) ? '/boarding' : hasRole(['ASSOCIATION_PARENTS']) ? '/ape' : hasRole(['ENSEIGNANT']) ? '/students' : hasRole(['OUSTAZ']) ? '/quran-memorization' : '/'} replace />;
+  // Not allowed here: back to the home page ("/" sends a computer to the role's former landing page).
+  return <Navigate to="/" replace />;
 };
 
 // Shown when the administrator switched the module off (direct link, bookmark).
@@ -112,7 +113,7 @@ export const App: React.FC = () => (
           <Route path="certificates" element={<RequireRoles roles={['ADMIN','DIRECTEUR','COMPTABLE']}><CertificatesPage /></RequireRoles>} />
           <Route path="reports" element={<RequireRoles roles={['ADMIN','DIRECTEUR','COMPTABLE']}><DirectorReportsPage /></RequireRoles>} />
           <Route path="registration-report" element={<RequireRoles roles={['ADMIN','DIRECTEUR','COMPTABLE']}><RegistrationReportPage /></RequireRoles>} />
-          <Route path="teacher-badge" element={<RequireFeature feature="staffAttendance"><RequireRoles roles={['ENSEIGNANT']}><TeacherBadgePage /></RequireRoles></RequireFeature>} />
+          <Route path="teacher-badge" element={<RequireFeature feature="staffAttendance"><RequireRoles roles={['ENSEIGNANT', 'OUSTAZ']}><TeacherBadgePage /></RequireRoles></RequireFeature>} />
           <Route path="payments-history" element={<RequireRoles roles={['ADMIN', 'DIRECTEUR', 'COMPTABLE']}><PaymentHistoryPage /></RequireRoles>} />
           <Route path="finances" element={<RequireRoles roles={['ADMIN', 'DIRECTEUR', 'COMPTABLE']}><FinancesPage /></RequireRoles>} />
           <Route path="grades" element={<RequireFeature feature="grades"><RequireRoles roles={['ADMIN', 'DIRECTEUR', 'ENSEIGNANT']}><GradesPage /></RequireRoles></RequireFeature>} />

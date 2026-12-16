@@ -1,3 +1,4 @@
+import { clockingStaffWhere } from '../auth/teacher-scope';
 import { PrismaService } from '../prisma/prisma.service';
 
 // Figures of the director's reports. Dakar is UTC all year: a day is [D 00:00Z, D+1 00:00Z).
@@ -57,7 +58,8 @@ async function money(prisma: PrismaService, range: { gte: Date; lt: Date }) {
   };
 }
 
-const teachersWhere = { OR: [{ role: 'ENSEIGNANT' as const }, { roles: { has: 'ENSEIGNANT' } }] };
+// Staff who clock in: teachers and the oustaz of the Quran circles.
+const teachersWhere = clockingStaffWhere;
 
 export async function buildDailyReport(prisma: PrismaService, day: string) {
   const range = dayRange(day);

@@ -22,6 +22,11 @@ export function teaches(classroom: { teacher?: { email: string } | null; coTeach
 export const holdsRole = (user: { role?: string | null; roles?: string[] | null } | null | undefined, role: string) =>
   Boolean(user && (user.role === role || user.roles?.includes(role)));
 
+/** Staff who clock in and out with a personal QR card: teachers and the oustaz of the Quran circles. */
+export const CLOCKING_ROLES = ['ENSEIGNANT', 'OUSTAZ'] as const;
+export const clocksIn = (user: { role?: string | null; roles?: string[] | null } | null | undefined) => CLOCKING_ROLES.some(role => holdsRole(user, role));
+export const clockingStaffWhere = { OR: [{ role: { in: ['ENSEIGNANT', 'OUSTAZ'] as ('ENSEIGNANT' | 'OUSTAZ')[] } }, { roles: { hasSome: ['ENSEIGNANT', 'OUSTAZ'] } }] };
+
 /** Parents, guardians and their phone numbers are for the administration only (admin, director, accountant), not for teachers. */
 export const seesFamilies = (roles: string[] | null | undefined) => Boolean(roles?.some(role => ['ADMIN', 'DIRECTEUR', 'COMPTABLE'].includes(role)));
 

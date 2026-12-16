@@ -61,11 +61,11 @@ export const Layout: React.FC = () => {
   const groups = navigationCategories.map(category => ({ ...category, items: category.routes.map(route => navItems.find(item => item.to === route)).filter((item): item is typeof navItems[number] => Boolean(item)) })).filter(category => category.items.length);
 
   // Phone tab bar: "Accueil" first, then 2 or 3 tabs of the role, then "Menu".
-  const roleTabs = activeRole === 'PARENT' ? ['/parent-portal', '/messages', '/requests']
+  const roleTabs = activeRole === 'PARENT' ? (heldRoles.includes('ASSOCIATION_PARENTS') && isEnabled('ape') ? ['/parent-portal', '/ape', '/messages'] : ['/parent-portal', '/messages', '/requests'])
     : activeRole === 'ENSEIGNANT' ? ['/teacher-badge', '/students', '/grades', '/attendance']
     : activeRole === 'CONTROLEUR_PRESENCE' ? ['/attendance/scan', '/staff-attendance', '/messages']
     : activeRole === 'SURVEILLANT_INTERNAT' ? ['/boarding', '/messages', '/quran']
-    : activeRole === 'OUSTAZ' ? ['/quran-memorization', '/quran-circles', '/messages']
+    : activeRole === 'OUSTAZ' ? ['/teacher-badge', '/quran-memorization', '/quran-circles', '/messages']
     : activeRole === 'ASSOCIATION_PARENTS' ? ['/ape', '/ape/parents', '/messages']
     : ['/finances', '/students', '/messages', '/attendance/scan'];
   const mobileTabs = [allItems.find(item => item.to === '/'), ...roleTabs.map(to => allItems.find(item => item.to === to)).filter(Boolean).slice(0, 3)]

@@ -41,9 +41,13 @@ try{
  const departures=await Promise.all([badge.punch({...body,action:'departure'},self),badge.punch({...body,action:'departure'},self)]);assert.deepEqual(departures.map(x=>x.event).sort(),['already-complete','departure']);
  const last=await db.staffAttendance.findFirstOrThrow({where:{teacherId:teacher.id}});assert.equal(last.checkInAt.toISOString(),first.checkInAt.toISOString());assert.ok(last.checkOutAt);assert.equal(await db.staffAttendance.count({where:{teacherId:teacher.id}}),1);
  assert.equal(await db.staffAttendance.count({where:{teacherId:other.id}}),1,'Controller remains available for a different teacher');
+ const oustaz=await db.user.create({data:{email:'qa-'+tag+'o@example.invalid',firstName:'QA',lastName:tag+'O',keycloakId:'qa-'+tag+'o',role:'OUSTAZ'}});teacherIds.push(oustaz.id);
+ const oustazCard=await staff.myCard({userId:oustaz.keycloakId});await staff.scan(oustazCard.code,actor,'arrival');
+ const oustazOut=await badge.punch({...body,action:'departure'},{userId:oustaz.keycloakId,username:'QA oustaz',roles:['OUSTAZ']});assert.equal(oustazOut.event,'departure','Oustaz clocks in like a teacher');
+ const roster=await staff.list();const row=JSON.stringify(roster).includes(oustaz.id);assert.ok(row,'Oustaz appears in the staff roster');
  const rotated=await badge.configure({enabled:true,latitude:14.7,longitude:-17.4,radiusMeters:100,rotate:true},actor);await assert.rejects(badge.punch(body,self));
  await badge.configure({enabled:false,radiusMeters:100},actor);await assert.rejects(badge.punch({...body,code:'ASDOOR1:'+rotated.token},self));
- console.log('PASS: own-account arrival/departure, server time, concurrent duplicate idempotency, controller scan retained, remote/inaccurate/rotated QR refusal');
+ console.log('PASS: own-account arrival/departure, server time, concurrent duplicate idempotency, controller scan retained, oustaz card/scan/badge/roster, remote/inaccurate/rotated QR refusal');
 }finally{
  await db.businessAudit.deleteMany({where:{actorId:actor.userId}});
  if(settings!==undefined){if(settings)await db.schoolCalendarSettings.upsert({where:{id:1},create:settings,update:settings});else await db.schoolCalendarSettings.deleteMany({where:{id:1}});}

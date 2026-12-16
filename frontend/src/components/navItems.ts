@@ -13,7 +13,7 @@ export type NavItem = { to: string; label: string; icon: ComponentType<{ classNa
 /** Short names under the round icons and in the phone tab bar. */
 export const mobileShortNames: Record<string, string> = {
   '/': 'Accueil', '/parent-portal': 'Espace parents', '/students': 'Élèves', '/finances': 'Paiements', '/attendance/scan': 'Scanner', '/attendance': 'Présences',
-  '/grades': 'Notes', '/profile': 'Profil', '/teacher-badge': 'Badger', '/quran': 'Coran', '/staff-attendance': 'Pointage profs', '/quran-memorization': 'Hifz',
+  '/grades': 'Notes', '/profile': 'Profil', '/teacher-badge': 'Badger', '/quran': 'Coran', '/staff-attendance': 'Pointage', '/quran-memorization': 'Hifz',
   '/quran-circles': 'Halkhas', '/boarding': 'Internat', '/ape': 'APE', '/ape/parents': 'Parents APE', '/requests': 'Demandes', '/messages': 'Messagerie',
   '/class-lists': 'Listes', '/islamic-life': 'Prières', '/preschool': 'Préscolaire', '/notifications': 'WhatsApp', '/academic-transition': 'Passage',
   '/parents': 'Parents', '/kimono': 'Kimonos', '/karate': 'Karaté', '/refunds': 'Départs', '/finance-control': 'Contrôle', '/certificates': 'Certificats',
@@ -53,7 +53,7 @@ export function useNavItems(): NavItem[] {
     { to: '/certificates', label: 'Certificats de scolarité', icon: navigationVisuals['/certificates'].icon, roles: ['ADMIN', 'DIRECTEUR', 'COMPTABLE'] },
     { to: '/reports', label: 'Rapports de la direction', icon: navigationVisuals['/reports'].icon, roles: ['ADMIN', 'DIRECTEUR'] },
     { to: '/registration-report', label: t('Synthèse des inscriptions'), icon: navigationVisuals['/registration-report'].icon, roles: ['ADMIN','DIRECTEUR','COMPTABLE'] },
-    { to: '/teacher-badge', feature: 'staffAttendance', label: t('Mon pointage'), icon: navigationVisuals['/teacher-badge'].icon, roles: ['ENSEIGNANT'] },
+    { to: '/teacher-badge', feature: 'staffAttendance', label: t('Mon pointage'), icon: navigationVisuals['/teacher-badge'].icon, roles: ['ENSEIGNANT', 'OUSTAZ'] },
     { to: '/finances', label: t("Invoices & Payments"), icon: navigationVisuals['/finances'].icon, roles: ['ADMIN', 'DIRECTEUR', 'COMPTABLE'] },
     { to: '/cashbook', feature: 'cashbook', label: 'Dépenses et mouvements', icon: navigationVisuals['/cashbook'].icon, roles: ['ADMIN', 'DIRECTEUR', 'COMPTABLE'] },
     { to: '/grades', feature: 'grades', label: t("Grades & Report Cards"), icon: navigationVisuals['/grades'].icon, roles: ['ADMIN', 'DIRECTEUR', 'ENSEIGNANT'] },

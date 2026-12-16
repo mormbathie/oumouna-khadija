@@ -89,17 +89,20 @@ function FullScreenQr({ src, name, onClose }: { src: string; name: string; onClo
   </div>;
 }
 
-function TeacherHome() {
+/** Teacher, or oustaz of the Quran circles (no classes): both clock in with their personal QR card. */
+function TeacherHome({ oustaz = false }: { oustaz?: boolean }) {
   const { user } = useAuth();
   const { isEnabled } = useFeatures();
   const clocking = isEnabled('staffAttendance');
+  const islamicOn = oustaz && isEnabled('islamicLife');
+  const { data: islamic } = useIslamicToday(islamicOn);
   const [qr, setQr] = useState('');
   const [full, setFull] = useState(false);
   const [history, setHistory] = useState<any>(null);
   const [classes, setClasses] = useState<any[] | null>(null);
   const loadHistory = () => staffAttendanceApi.myHistory().then(setHistory).catch(() => undefined);
   useEffect(() => {
-    classesApi.getAll().then(setClasses).catch(() => setClasses([]));
+    if (!oustaz) classesApi.getAll().then(setClasses).catch(() => setClasses([]));
     if (!clocking) return;
     void loadHistory();
     staffAttendanceApi.myCard().then(card => QRCode.toDataURL(card.code, { width: 560, margin: 1 })).then(setQr).catch(() => undefined);
@@ -110,7 +113,7 @@ function TeacherHome() {
   const today = records.find(record => String(record.date).slice(0, 10) === todayKey());
   const pupils = (classes || []).reduce((sum, c) => sum + (c._count?.enrollments || 0), 0);
   return <Page>
-    <HomeBand pill={classes ? plural(classes.length, 'classe') : undefined} label={clocking ? 'Ma carte de pointage' : 'Mon espace enseignant'}
+    <HomeBand pill={oustaz ? roleLabel('OUSTAZ') : classes ? plural(classes.length, 'classe') : undefined} label={clocking ? 'Ma carte de pointage' : 'Mon espace enseignant'}
       value={<span className="block text-2xl font-black leading-tight">{name}</span>}
       hint={clocking ? (history ? clockingText(today) : 'Chargement…') : `${roleLabel('ENSEIGNANT')}`} />
     <HomeCard>
@@ -120,24 +123,68 @@ function TeacherHome() {
         <span className="flex items-center gap-1.5 text-sm font-semibold text-[#30331f]"><ScanQrCode className="h-4 w-4" />Toucher pour agrandir</span>
       </button>
         : <HomeFigures items={[{ label: 'Classes', value: classes ? classes.length : '…' }, { label: 'Élèves', value: classes ? pupils.toLocaleString('fr-FR') : '…' }]} />}
-      <Shortcuts items={[
+      <Shortcuts items={oustaz ? [
+        { to: '/teacher-badge', label: 'Badger' }, { to: '/quran-memorization' }, { to: '/quran-circles' }, { to: '/quran' },
+        { to: '/islamic-life' }, { to: '/messages' }, { to: '/requests' },
+      ] : [
         { to: '/teacher-badge', label: 'Badger' }, { to: '/attendance', label: 'Appel' }, { to: '/grades' }, { to: '/students' },
         { to: '/class-lists' }, { to: '/quran-memorization' }, { to: '/messages' },
       ]} />
     </HomeCard>
-    <StatementList title="Mes classes" loading={!classes} empty="Aucune classe ne vous est attribuée."
-      rows={(classes || []).map(c => ({ key: c.id, title: c.name, sub: c.level && c.level !== c.name ? c.level : undefined, value: plural(c._count?.enrollments || 0, 'élève'), valueTone: 'text-stone-700', to: `/students?classId=${encodeURIComponent(c.id)}` }))} />
+    {!oustaz && <StatementList title="Mes classes" loading={!classes} empty="Aucune classe ne vous est attribuée."
+      rows={(classes || []).map(c => ({ key: c.id, title: c.name, sub: c.level && c.level !== c.name ? c.level : undefined, value: plural(c._count?.enrollments || 0, 'élève'), valueTone: 'text-stone-700', to: `/students?classId=${encodeURIComponent(c.id)}` }))} />}
     {clocking && <StatementList title="Mes derniers pointages" moreTo="/teacher-badge" loading={!history} empty="Aucun pointage pour le moment."
       rows={records.slice(0, 5).map(record => ({
         key: record.id, title: dayLabel(String(record.date).slice(0, 10)), sub: record.checkInAt ? `Arrivée ${hm(record.checkInAt)}${record.checkOutAt ? ` · Départ ${hm(record.checkOutAt)}` : ''}` : '—',
         value: record.minutesLate > 0 ? `${record.minutesLate} min` : statusLabel(record.status), valueTone: statusTone(record.status),
       }))} />}
+    {islamicOn && islamic && <div className="mt-6"><PrayerBand data={islamic} compact /></div>}
     {full && qr && <FullScreenQr src={qr} name={name} onClose={() => setFull(false)} />}
   </Page>;
 }
 
+/** Parent who also sits on the parents' association board: the APE cash under their children. */
+function ApeBoardSection() {
+  const amounts = useHiddenAmounts();
+  const [data, setData] = useState<any>(null);
+  const [error, setError] = useState('');
+  const load = () => apeApi.summary().then(value => { setData(value); setError(''); }).catch(e => setError(e.response?.data?.message || 'Caisse indisponible.'));
+  useEffect(() => { void load(); }, []);
+  useLiveReload(() => load());
+  const [detail, setDetail] = useState<TransactionDetail | null>(null);
+  const closeDetail = useCallback(() => setDetail(null), []);
+  const totals = data?.totals;
+  const shown = apeMovements(data).slice(0, 5);
+  return <>
+    <section className="mt-6 rounded-3xl bg-[#30331f] p-5 text-white shadow-md">
+      <div className="flex items-center justify-between gap-3">
+        <p className="text-xs font-bold uppercase tracking-[.18em] text-amber-200">Bureau de l’APE{data?.monthLabel ? ` · ${data.monthLabel}` : ''}</p>
+        <EyeToggle hidden={amounts.hidden} onToggle={amounts.toggle} />
+      </div>
+      <p className="mt-1 text-sm text-stone-300">Solde en caisse</p>
+      <p className="text-3xl font-black">{data ? amounts.show(totals?.balance || 0) : error || '…'}</p>
+      {data && <div className="mt-3 grid grid-cols-3 gap-2 text-center text-xs">
+        <div className="rounded-xl bg-white/10 p-2"><p className="text-stone-300">Ce mois</p><p className="mt-0.5 text-sm font-bold">{amounts.compact(totals.monthCollected)}</p></div>
+        <div className="rounded-xl bg-white/10 p-2"><p className="text-stone-300">Familles à jour</p><p className="mt-0.5 text-sm font-bold">{totals.paid} / {totals.families}</p></div>
+        <div className="rounded-xl bg-white/10 p-2"><p className="text-stone-300">Impayés</p><p className="mt-0.5 text-sm font-bold text-amber-200">{amounts.compact(totals.arrears)}</p></div>
+      </div>}
+      <Link to="/ape" className="mt-4 flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-white px-4 text-base font-bold text-[#30331f] active:scale-[.98]"><HandHeart className="h-5 w-5" />Encaisser une cotisation</Link>
+    </section>
+    <StatementList title="Derniers encaissements APE" moreTo="/ape/history" loading={!data && !error} empty="Aucun encaissement pour le moment."
+      rows={shown.map(m => {
+        const sub = `${dayLabel(m.date, { day: 'numeric', month: 'short' })} · ${m.kindLabel ? `${m.kindLabel} · ` : ''}${methodLabel[m.method] || m.method || ''}${m.months.length ? ` · ${m.months.map(monthShort).join(', ')}` : ''}`;
+        return { key: m.key, onClick: () => setDetail(m.detail), title: m.cancelled ? <s className="text-stone-400">{m.title}</s> : m.title, sub: m.cancelled ? `Annulé · ${sub}` : sub,
+          value: amounts.hidden ? '•••••' : `${m.sign < 0 ? '−' : '+'}${fcfaShort(m.amount)}`, valueTone: m.cancelled ? 'text-stone-400 line-through' : m.sign < 0 ? 'text-rose-700' : 'text-emerald-700' };
+      })} />
+    <TransactionSheet detail={detail} onClose={closeDetail} />
+  </>;
+}
+
 function ParentHome() {
   const amounts = useHiddenAmounts();
+  const { hasRole } = useAuth();
+  const { isEnabled } = useFeatures();
+  const board = isEnabled('ape') && hasRole(['ASSOCIATION_PARENTS']);
   const [children, setChildren] = useState<any[] | null>(null);
   const load = () => studentsApi.getAll().then(setChildren).catch(() => setChildren(current => current || []));
   useEffect(() => { void load(); }, []);
@@ -153,7 +200,7 @@ function ParentHome() {
     <HomeCard>
       <HomeFigures items={[{ label: 'Enfants inscrits', value: children ? list.length : '…' }, { label: 'Avec un reste à payer', value: children ? owing : '…', tone: owing ? 'text-amber-800' : 'text-emerald-700' }]} />
       <Shortcuts items={[
-        { to: '/parent-portal' }, { to: '/requests' }, { to: '/school-information' }, { to: '/messages' }, { to: '/quran' }, { to: '/islamic-life' },
+        { to: '/parent-portal' }, ...(board ? [{ to: '/ape' }, { to: '/ape/parents' }] : []), { to: '/requests' }, { to: '/school-information' }, { to: '/messages' }, { to: '/quran' }, { to: '/islamic-life' },
       ]} />
     </HomeCard>
     <StatementList title="Mes enfants" moreTo="/parent-portal" loading={!children} empty="Aucun enfant rattaché à votre compte. Contactez le secrétariat."
@@ -162,6 +209,7 @@ function ParentHome() {
         return { key: child.id, title: `${child.firstName} ${child.lastName}`, sub: `${child.enrollments?.[0]?.classroom?.name || '—'} · ${child.matricule || ''}`,
           value: balance > 0 ? amounts.show(balance) : 'À jour', valueTone: balance > 0 ? 'text-amber-800' : 'text-emerald-700', to: `/parent-portal?child=${encodeURIComponent(child.id)}` };
       })} />
+    {board && <ApeBoardSection />}
   </Page>;
 }
 
@@ -178,7 +226,7 @@ function ControllerHome() {
   return <Page>
     <HomeBand pill="Contrôle" label={dayLabel(new Date())}
       value={clocking ? (roster ? `${arrived} / ${teachers.length}` : '…') : undefined}
-      hint={clocking ? (roster?.holiday ? `Jour férié : ${roster.holiday.name}` : roster?.isRestDay ? 'Jour de repos' : 'enseignants arrivés') : 'Contrôle des présences'} />
+      hint={clocking ? (roster?.holiday ? `Jour férié : ${roster.holiday.name}` : roster?.isRestDay ? 'Jour de repos' : 'enseignants et oustaz arrivés') : 'Contrôle des présences'} />
     <HomeCard>
       <Link to={scanTo} className="flex min-h-16 items-center justify-center gap-3 rounded-2xl bg-emerald-600 px-4 text-lg font-bold text-white shadow-md shadow-emerald-900/20 active:scale-[.98]">
         <ScanQrCode className="h-7 w-7" />Scanner une carte
@@ -187,9 +235,9 @@ function ControllerHome() {
         { to: '/attendance/scan' }, { to: '/attendance' }, { to: '/staff-attendance' }, { to: '/preschool' }, { to: '/messages' }, { to: '/requests' }, { to: '/quran' },
       ]} />
     </HomeCard>
-    {clocking && <StatementList title="Enseignants aujourd’hui" moreTo="/staff-attendance" loading={!roster} empty="Aucun enseignant enregistré."
+    {clocking && <StatementList title="Personnel aujourd’hui" moreTo="/staff-attendance" loading={!roster} empty="Aucun membre du personnel enregistré."
       rows={teachers.map(teacher => ({
-        key: teacher.id, title: `${teacher.firstName || ''} ${teacher.lastName || ''}`.trim() || teacher.username,
+        key: teacher.id, title: <>{`${teacher.firstName || ''} ${teacher.lastName || ''}`.trim() || teacher.username}{teacher.staffRole === 'OUSTAZ' && <span className="ml-1.5 rounded-full bg-amber-100 px-1.5 py-0.5 align-middle text-[10px] font-bold text-amber-800">Oustaz</span>}</>,
         sub: clockingText(teacher.attendance).replace('Pas encore pointé aujourd’hui', 'Pas encore arrivé'),
         value: teacher.attendance ? statusLabel(teacher.attendance.status) : '—', valueTone: teacher.attendance ? statusTone(teacher.attendance.status) : 'text-stone-400',
       }))} />}
@@ -287,6 +335,7 @@ export function HomeRoute() {
   if (role === 'ENSEIGNANT') return <TeacherHome />;
   if (role === 'PARENT') return <ParentHome />;
   if (role === 'CONTROLEUR_PRESENCE') return <ControllerHome />;
+  if (role === 'OUSTAZ' && isEnabled('staffAttendance')) return <TeacherHome oustaz />;
   if (role === 'ASSOCIATION_PARENTS' && apeOn) return <ApeHome />;
   return <OtherHome role={role} />;
 }

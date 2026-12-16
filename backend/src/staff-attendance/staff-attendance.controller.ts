@@ -17,11 +17,11 @@ export class StaffAttendanceController {
   constructor(private readonly service: StaffAttendanceService, private readonly door: DoorBadgeService) {}
 
   @Get('me/card')
-  @Roles('ENSEIGNANT')
+  @Roles('ENSEIGNANT', 'OUSTAZ')
   myCard(@CurrentUser() actor: any) { return this.service.myCard(actor); }
 
   @Get('me')
-  @Roles('ENSEIGNANT')
+  @Roles('ENSEIGNANT', 'OUSTAZ')
   myHistory(@CurrentUser() actor: any, @Query('start') start?: string, @Query('end') end?: string) { return this.service.myHistory(actor, start, end); }
 
   @Post('scan')
@@ -32,11 +32,11 @@ export class StaffAttendanceController {
   doorSettings(@CurrentUser() actor: any) { return this.door.settings(actor); }
   @Patch('door') @Roles('ADMIN','DIRECTEUR')
   doorConfigure(@Body() body: { enabled: boolean; latitude?: number; longitude?: number; radiusMeters: number; rotate?: boolean }, @CurrentUser() actor: any) { return this.door.configure(body, actor); }
-  @Post('door/punch') @Roles('ENSEIGNANT')
+  @Post('door/punch') @Roles('ENSEIGNANT', 'OUSTAZ')
   doorPunch(@Body() body: { code: string; action: 'arrival'|'departure'; latitude: number; longitude: number; accuracy: number }, @CurrentUser() actor: any) { return this.door.punch(body, actor); }
 
   @Get('calendar')
-  @Roles('ADMIN', 'DIRECTEUR', 'CONTROLEUR_PRESENCE', 'ENSEIGNANT')
+  @Roles('ADMIN', 'DIRECTEUR', 'CONTROLEUR_PRESENCE', 'ENSEIGNANT', 'OUSTAZ')
   getCalendar() { return this.service.getCalendar(); }
 
   @Patch('calendar')

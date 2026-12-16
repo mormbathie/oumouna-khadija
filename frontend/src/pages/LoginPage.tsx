@@ -58,7 +58,7 @@ export const LoginPage: React.FC = () => {
   const busy = stage === 'checking' || stage === 'authenticating' || stage === 'done';
 
   useEffect(() => {
-    if (authenticated && !initializing) navigate(returnTo || (user?.roles?.includes('PARENT') ? '/students' : '/'), { replace: true });
+    if (authenticated && !initializing) navigate(returnTo || '/', { replace: true });
   }, [authenticated, initializing, navigate, user, returnTo]);
 
   // Step 1 sends the credentials; an account with an authenticator app answers TOTP_REQUIRED (step 2).

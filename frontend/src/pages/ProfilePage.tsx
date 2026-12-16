@@ -13,6 +13,8 @@ type Profile = { username: string; firstName: string; lastName: string; email: s
 export const ProfilePage = () => {
   const { user } = useAuth();
   const isTeacher = Boolean(user?.roles?.includes('ENSEIGNANT'));
+  // Teachers and oustaz clock in with their personal QR card.
+  const clocksIn = Boolean(user?.roles?.some(role => role === 'ENSEIGNANT' || role === 'OUSTAZ'));
   const [profile, setProfile] = useState<Profile | null>(null);
   const [twoFactor, setTwoFactor] = useState<boolean | null>(null);
   useEffect(() => { void usersApi.twoFactorStatus().then(value => setTwoFactor(value.enabled)).catch(() => setTwoFactor(null)); }, []);
@@ -29,11 +31,11 @@ export const ProfilePage = () => {
 
   useEffect(() => {
     void usersApi.getOwnProfile().then((data: Profile) => setProfile(data.email.endsWith('@personnel.invalid') ? { ...data, email: '' } : data)).catch((err) => setError(err.response?.data?.message || t("Profile unavailable.")));
-    if (isTeacher) {
+    if (clocksIn) {
       void staffAttendanceApi.myCard().then((card) => QRCode.toDataURL(card.code, { width: 240, margin: 2 })).then(setQr).catch(() => {});
       void staffAttendanceApi.myHistory().then(setHistory).catch(() => {});
     }
-  }, [isTeacher]);
+  }, [clocksIn]);
 
   const save = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -78,7 +80,7 @@ export const ProfilePage = () => {
     <NotificationSettings />
     <LockSettings />
     <AccountDossier isTeacher={isTeacher} />
-    {isTeacher && <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-8">
+    {clocksIn && <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-8">
       <h3 className="text-lg font-bold">{t("My attendance")}</h3>
       <p className="mt-1 text-sm text-slate-600">{t("Show this QR code to the attendance officer when you arrive and leave.")}</p>
       {qr && <img src={qr} alt={t("My attendance QR code")} className="mt-4 h-60 w-60 max-w-full" />}
