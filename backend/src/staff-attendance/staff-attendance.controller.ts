@@ -33,7 +33,7 @@ export class StaffAttendanceController {
   @Patch('door') @Roles('ADMIN','DIRECTEUR')
   doorConfigure(@Body() body: { enabled: boolean; latitude?: number; longitude?: number; radiusMeters: number; rotate?: boolean }, @CurrentUser() actor: any) { return this.door.configure(body, actor); }
   @Post('door/punch') @Roles('ENSEIGNANT', 'OUSTAZ')
-  doorPunch(@Body() body: { code: string; action: 'arrival'|'departure'; latitude: number; longitude: number; accuracy: number }, @CurrentUser() actor: any) { return this.door.punch(body, actor); }
+  doorPunch(@Body() body: { code: string; action: 'arrival'|'departure'; latitude?: number; longitude?: number; accuracy?: number }, @CurrentUser() actor: any) { return this.door.punch(body, actor); }
 
   @Get('calendar')
   @Roles('ADMIN', 'DIRECTEUR', 'CONTROLEUR_PRESENCE', 'ENSEIGNANT', 'OUSTAZ')

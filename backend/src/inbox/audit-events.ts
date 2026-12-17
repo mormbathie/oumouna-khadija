@@ -37,7 +37,7 @@ async function oustaz(db: Db, circles: (string | null | undefined)[]) {
 const ADMIN_LABELS: Record<string, string> = {
   FEATURE_ENABLED: 'Module activé', FEATURE_DISABLED: 'Module désactivé', FEE_GRID_SAVED: 'Grille tarifaire modifiée',
   ACADEMIC_YEAR_PREPARED: 'Nouvelle année scolaire préparée', ACADEMIC_YEAR_REENROLLED: 'Réinscriptions de l’année enregistrées', ACADEMIC_YEAR_ACTIVATED: 'Année scolaire activée',
-  TUITION_AUTO_SETTINGS_SAVED: 'Réglage des mensualités automatiques modifié', STAFF_DOOR_CONFIGURED: 'Badge de la porte du personnel modifié',
+  TUITION_AUTO_SETTINGS_SAVED: 'Réglage des mensualités automatiques modifié', STAFF_DOOR_CONFIGURED: 'Badge de la porte du personnel modifié', STAFF_DOOR_PUNCH_AWAY: 'Pointage à la porte loin de l’école ou sans position',
   USER_SESSIONS_REVOKED: 'Sessions d’un utilisateur fermées', PRESCHOOL_PICKUP_UNLISTED: 'Enfant récupéré par une personne non autorisée',
   PRESCHOOL_HEALTH_PROFILE_UPDATED: 'Fiche santé préscolaire modifiée', CASHBOOK_CATEGORY_CREATED: 'Catégorie de dépenses créée', CASHBOOK_CATEGORY_UPDATED: 'Catégorie de dépenses modifiée',
   APE_CONTRIBUTION_AMOUNT_SET: 'Montant des cotisations APE modifié', APE_ENTRY_RECORDED: 'Mouvement de la caisse APE', APE_ENTRY_CANCELLED: 'Mouvement de la caisse APE annulé',
@@ -47,7 +47,7 @@ const ADMIN_LABELS: Record<string, string> = {
   SCHOOL_CERTIFICATE_ISSUED: 'Certificat de scolarité établi', SCHOOL_CERTIFICATE_CANCELLED: 'Certificat de scolarité annulé', SUBJECT_DELETED: 'Matière supprimée', APE_ASSIGNMENT_SET: 'Familles attribuées à un membre du bureau de l’APE', APE_CONTRIBUTIONS_MOVED_TO_DECEMBER: 'Cotisations APE rattachées à décembre 2026',
 };
 const ADMIN_LINKS: Record<string, string> = {
-  FEATURE_ENABLED: '/features', FEATURE_DISABLED: '/features', FEE_GRID_SAVED: '/fee-settings', TUITION_AUTO_SETTINGS_SAVED: '/finances', STAFF_DOOR_CONFIGURED: '/staff-attendance',
+  FEATURE_ENABLED: '/features', FEATURE_DISABLED: '/features', FEE_GRID_SAVED: '/fee-settings', TUITION_AUTO_SETTINGS_SAVED: '/finances', STAFF_DOOR_CONFIGURED: '/staff-attendance', STAFF_DOOR_PUNCH_AWAY: '/staff-attendance',
   USER_SESSIONS_REVOKED: '/users', PRESCHOOL_PICKUP_UNLISTED: '/preschool', PRESCHOOL_HEALTH_PROFILE_UPDATED: '/preschool', CASHBOOK_CATEGORY_CREATED: '/cashbook', CASHBOOK_CATEGORY_UPDATED: '/cashbook',
   APE_CONTRIBUTION_AMOUNT_SET: '/ape', APE_ENTRY_RECORDED: '/ape', APE_ENTRY_CANCELLED: '/ape', LEGACY_TUITION_MONTH_CONFIRMED: '/finances', TUITION_OPTIONS_ADJUSTED: '/finances', DIRECTOR_REPORT_SETTINGS_SAVED: '/reports', PARENT_APE_MEMBER_ADDED: '/parents', PARENT_APE_MEMBER_REMOVED: '/parents', SCHOOL_CERTIFICATE_ISSUED: '/certificates', SCHOOL_CERTIFICATE_CANCELLED: '/certificates', SUBJECT_DELETED: '/classes', APE_ASSIGNMENT_SET: '/ape', APE_CONTRIBUTIONS_MOVED_TO_DECEMBER: '/ape',
 };
