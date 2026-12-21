@@ -5553,5 +5553,30 @@
     "fr": "Entré à l’école le {0}",
     "en": "Entered school on {0}",
     "ar": "التحق بالمدرسة في {0}"
+  },
+  "Reçu groupé (PDF)": {
+    "fr": "Reçu groupé (PDF)",
+    "en": "Grouped receipt (PDF)",
+    "ar": "إيصال مجمّع (PDF)"
+  },
+  "Imprimer le reçu groupé": {
+    "fr": "Imprimer le reçu groupé",
+    "en": "Print the grouped receipt",
+    "ar": "طباعة الإيصال المجمّع"
+  },
+  "Ce paiement fait partie d’un règlement groupé :": {
+    "fr": "Ce paiement fait partie d’un règlement groupé :",
+    "en": "This payment is part of a grouped settlement:",
+    "ar": "هذه الدفعة جزء من تسوية مجمّعة:"
+  },
+  "Règlement enregistré": {
+    "fr": "Règlement enregistré",
+    "en": "Settlement recorded",
+    "ar": "تم تسجيل التسوية"
+  },
+  "Un seul reçu regroupe tous les mois réglés. Vous pourrez le retrouver plus tard depuis le reçu de chaque paiement.": {
+    "fr": "Un seul reçu regroupe tous les mois réglés. Vous pourrez le retrouver plus tard depuis le reçu de chaque paiement.",
+    "en": "A single receipt groups all the months settled. You can find it later from the receipt of each payment.",
+    "ar": "إيصال واحد يجمع كل الأشهر المسددة. يمكنكم العثور عليه لاحقًا من إيصال كل دفعة."
   }
 }

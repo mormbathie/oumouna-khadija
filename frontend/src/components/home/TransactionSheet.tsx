@@ -4,6 +4,9 @@ import { ChevronLeft, FileCheck2, HandHeart, ReceiptText, Share2, Wallet } from 
 import { registerBackCloser } from '../../live/backButton';
 import { receiptsApi } from '../../services/api';
 import { fcfaShort } from './HomeKit';
+import { useAuth } from '../../auth/AuthContext';
+import { GroupedReceiptButtons } from '../GroupedReceiptButtons';
+import { t } from '../../i18n';
 
 // Full-screen detail of one payment, APE receipt or cash movement, opened by touching a line of a
 // statement-like list: big amount, who and what, actions, then every detail.
@@ -25,6 +28,8 @@ export type TransactionDetail = {
   rows: [string, string][];
   /** School payment: its receipt can be opened (verification page). */
   paymentId?: string;
+  /** School payment settled with others (selection, family, several months, year): its grouped receipt. */
+  batchId?: string | null;
 };
 
 /** School payment (dashboard "recent payments" or payment history line). */
@@ -47,7 +52,7 @@ export function paymentDetail(payment: any): TransactionDetail {
   if (payment.receivedBy) rows.push(['Encaissé par', payment.receivedBy]);
   if (payment.cancelledAt && payment.cancelledByName) rows.push(['Annulé par', payment.cancelledByName]);
   if (payment.notes) rows.push(['Note', payment.notes]);
-  return { kind: 'payment', amount: payment.amount, sign: 1, headline: name ? `Reçu pour ${name}` : 'Paiement reçu', cancelled: Boolean(payment.cancelledAt), rows, paymentId: payment.id };
+  return { kind: 'payment', amount: payment.amount, sign: 1, headline: name ? `Reçu pour ${name}` : 'Paiement reçu', cancelled: Boolean(payment.cancelledAt), rows, paymentId: payment.id, batchId: payment.batchId || null };
 }
 
 /** APE receipt (several lines of the same receipt grouped) or APE cash movement. */
@@ -91,6 +96,9 @@ export function TransactionSheet({ detail, onClose }: { detail: TransactionDetai
   const navigate = useNavigate();
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
+  // The grouped receipt is for the school office (the server allows it to admin, director and accountant).
+  const { user } = useAuth();
+  const office = (user?.roles || []).some(role => ['ADMIN', 'DIRECTEUR', 'COMPTABLE'].includes(role.toUpperCase()));
   useEffect(() => (detail ? registerBackCloser('transaction-sheet', onClose) : undefined), [detail, onClose]);
   useEffect(() => { setMessage(''); }, [detail]);
   if (!detail) return null;
@@ -129,6 +137,10 @@ export function TransactionSheet({ detail, onClose }: { detail: TransactionDetai
           <span className="flex h-14 w-14 items-center justify-center rounded-full bg-stone-100 text-stone-700"><Share2 className="h-6 w-6" /></span>Partager
         </button>
       </div>
+      {detail.batchId && !detail.cancelled && office && <div className="mt-3 rounded-3xl border border-emerald-200 bg-emerald-50 p-4">
+        <p className="mb-2 text-sm font-semibold text-emerald-800">{t('Ce paiement fait partie d’un règlement groupé :')}</p>
+        <GroupedReceiptButtons batchId={detail.batchId} />
+      </div>}
       {message && <p role="status" className="mt-3 rounded-2xl bg-amber-50 p-3 text-center text-sm text-amber-900">{message}</p>}
       <dl className="mt-4 rounded-3xl bg-white px-5 py-2 shadow-sm">
         {detail.rows.map(([label, value]) => <div key={label} className="flex items-start justify-between gap-4 border-b border-stone-100 py-3 last:border-0">

@@ -87,8 +87,18 @@ export function groupedDocumentHtml(doc: GroupedDocument, autoPrint = true, mark
   </style></head><body><main class="sheet">${copy('Exemplaire parent')}<div class="cut">✂ Découper suivant les pointillés</div>${copy('Exemplaire comptabilité')}</main><script>${FIT_SCRIPT}${autoPrint ? `;window.addEventListener('load',function(){oumounaFit();window.focus();window.print()})` : `;window.addEventListener('load',oumounaFit)`}</script></body></html>`;
 }
 
-export function printGroupedDocument(doc: GroupedDocument) {
-  const w = window.open('', '_blank', 'width=900,height=850');
+/** A grouped receipt returned by the server (pay-year, pay-months, family, settle-batch, or GET receipts/batch/:id). */
+export const receiptDocument = (receipt: any): GroupedDocument => ({
+  kind: 'receipt', reference: receipt.reference, date: receipt.paymentDate, academicYear: receipt.academicYear, payer: receipt.payer,
+  paymentMethod: receipt.paymentMethod, paymentReference: receipt.paymentReference, receivedBy: receipt.receivedBy, lines: receipt.lines, total: receipt.total,
+});
+
+/**
+ * Prints in `opened` when given: a window opened during the click, before a network call, so that the
+ * browser does not block it; otherwise opens one now.
+ */
+export function printGroupedDocument(doc: GroupedDocument, opened: Window | null = null) {
+  const w = opened && !opened.closed ? opened : window.open('', '_blank', 'width=900,height=850');
   if (!w) { window.alert('Autorisez les fenêtres pop-up pour imprimer.'); return; }
   w.opener = null;
   w.document.open(); w.document.write(groupedDocumentHtml(doc)); w.document.close();

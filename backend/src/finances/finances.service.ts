@@ -52,7 +52,7 @@ export class FinancesService {
     const offset = Math.max(Math.trunc(skip) || 0, 0);
     const rows = await this.prisma.payment.findMany({
       orderBy: [{ paymentDate: 'desc' }, { createdAt: 'desc' }, { id: 'desc' }], skip: offset, take: size + 1,
-      select: { id: true, paymentNumber: true, amount: true, paymentDate: true, paymentMethod: true, reference: true, receivedBy: true, notes: true, cancelledAt: true, cancellationReason: true, cancelledByName: true,
+      select: { id: true, paymentNumber: true, amount: true, paymentDate: true, paymentMethod: true, reference: true, receivedBy: true, notes: true, batchId: true, cancelledAt: true, cancellationReason: true, cancelledByName: true,
         refunds: { select: { amount: true } },
         invoice: { select: { invoiceNumber: true, title: true, type: true, student: { select: { id: true, firstName: true, lastName: true, matricule: true } } } } },
     });

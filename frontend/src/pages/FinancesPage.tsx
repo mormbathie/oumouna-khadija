@@ -27,6 +27,7 @@ import { financesApi, classesApi, studentsApi, notificationsApi, monthlyBillingA
 import { MonthlyBillingPanel, SKIP_REASONS } from '../components/MonthlyBillingPanel';
 import { downloadPaymentReceipt, printPaymentReceipt } from '../utils/receipt';
 import { WhatsAppModal } from '../components/WhatsAppLinks';
+import { GroupedReceiptButtons } from '../components/GroupedReceiptButtons';
 import { useFeatures } from '../auth/FeaturesContext';
 
 export const FinancesPage: React.FC = () => {
@@ -92,6 +93,8 @@ export const FinancesPage: React.FC = () => {
 
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [settlementInvoices, setSettlementInvoices] = useState<any[]>([]);
+  // Last settlement of a selection: its grouped receipt stays downloadable from this window.
+  const [settledBatch, setSettledBatch] = useState<{ batchId: string; count: number; total: number } | null>(null);
   const [settling, setSettling] = useState(false);
   const settlementPending = useRef(false);
   const eligibleInvoices = invoices.filter(inv => !inv.cancelledAt && inv.balance > 0);
@@ -113,7 +116,7 @@ export const FinancesPage: React.FC = () => {
         paymentMethod, reference: paymentRef, notes: paymentNotes,
       });
       setSettlementInvoices([]); setSelectedIds([]);
-      alert(t('Règlement enregistré : {0} factures, {1} FCFA.', [result.count, result.total.toLocaleString(locale())]));
+      setSettledBatch({ batchId: result.batchId, count: result.count, total: result.total });
       await loadFinances();
     } catch (error: any) {
       alert(t('Payment error: {0}', [error.response?.data?.message || error.message]));
@@ -572,6 +575,17 @@ export const FinancesPage: React.FC = () => {
         </div>
       )}
 
+      {settledBatch && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-900/60 p-4" role="dialog" aria-modal="true" aria-label={t('Règlement enregistré')}>
+          <div className="w-full max-w-md space-y-4 rounded-xl bg-white p-6 shadow-2xl">
+            <h3 className="text-lg font-bold text-emerald-800">{t('Règlement enregistré : {0} factures, {1} FCFA.', [settledBatch.count, settledBatch.total.toLocaleString(locale())])}</h3>
+            <p className="text-sm text-slate-600">{t('Un seul reçu regroupe tous les mois réglés. Vous pourrez le retrouver plus tard depuis le reçu de chaque paiement.')}</p>
+            <GroupedReceiptButtons batchId={settledBatch.batchId} />
+            <div className="flex justify-end"><button type="button" onClick={() => setSettledBatch(null)} className="rounded-lg border border-slate-200 px-4 py-2 text-sm text-slate-700 hover:bg-slate-50">{t('Close')}</button></div>
+          </div>
+        </div>
+      )}
+
       {settlementInvoices.length > 0 && (
         <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="settlement-title">
           <form onSubmit={submitSettlement} className="bg-white rounded-xl p-6 w-full max-w-xl max-h-[90vh] overflow-y-auto space-y-4">
@@ -852,7 +866,11 @@ export const FinancesPage: React.FC = () => {
             </div>
 
             {/* Actions: wrap on a phone so that every button, Close included, stays on screen. */}
-            <div className="grid grid-cols-2 gap-2 border-t border-slate-100 bg-slate-50 p-3 sm:flex sm:flex-wrap sm:justify-end sm:gap-3 sm:p-4 [&>button]:justify-center">
+            <div className="flex flex-wrap gap-2 border-t border-slate-100 bg-slate-50 p-3 sm:justify-end sm:gap-3 sm:p-4 [&>button]:justify-center">
+              {currentReceiptPayment.payment?.batchId && !currentReceiptPayment.payment.cancelledAt && <div className="w-full rounded-lg border border-emerald-200 bg-emerald-50 p-3">
+                <p className="mb-2 text-xs font-semibold text-emerald-800">{t('Ce paiement fait partie d’un règlement groupé :')}</p>
+                <GroupedReceiptButtons batchId={currentReceiptPayment.payment.batchId} />
+              </div>}
               <button
                 type="button"
                 onClick={() => setShowReceiptModal(false)}

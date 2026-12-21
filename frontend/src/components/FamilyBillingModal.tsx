@@ -1,16 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { CalendarCheck, Download, Printer, Users, X } from 'lucide-react';
 import { financesApi } from '../services/api';
-import { downloadGroupedDocument, printGroupedDocument, type GroupedDocument } from '../utils/groupedPrint';
+import { downloadGroupedDocument, printGroupedDocument, receiptDocument, type GroupedDocument } from '../utils/groupedPrint';
 
 const money = (value: number) => `${new Intl.NumberFormat('fr-FR').format(Number(value) || 0)} F`;
 const METHODS = [['CASH', 'Espèces'], ['WAVE', 'Wave'], ['ORANGE_MONEY', 'Orange Money'], ['BANK_TRANSFER', 'Virement'], ['CHECK', 'Chèque']];
 const error = (e: any) => e?.response?.data?.message || e?.message || 'Une erreur est survenue.';
-
-const receiptDocument = (receipt: any): GroupedDocument => ({
-  kind: 'receipt', reference: receipt.reference, date: receipt.paymentDate, academicYear: receipt.academicYear, payer: receipt.payer,
-  paymentMethod: receipt.paymentMethod, paymentReference: receipt.paymentReference, receivedBy: receipt.receivedBy, lines: receipt.lines, total: receipt.total,
-});
 
 /** Family billing: every child's unpaid invoices, one payment and one receipt; or several months / a whole year for one child. */
 export function FamilyBillingModal({ parentId, onClose }: { parentId: string; onClose: () => void }) {
