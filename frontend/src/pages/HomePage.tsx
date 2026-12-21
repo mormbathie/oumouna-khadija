@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { WeekSchedule, clockingParts, sessionsText } from '../components/WorkSchedules';
 import { Link, Navigate, useSearchParams } from 'react-router-dom';
 import QRCode from 'qrcode';
 import { ArrowRight, HandHeart, LayoutDashboard, ScanQrCode, X } from 'lucide-react';
@@ -31,9 +32,9 @@ const methodLabel: Record<string, string> = { CASH: 'Espèces', WAVE: 'Wave', OR
 
 /** Arrival / departure of a staff attendance record, in words. */
 function clockingText(record: any) {
-  if (!record?.checkInAt) return record?.status === 'ABSENT' ? 'Absent' : 'Pas encore pointé aujourd’hui';
-  const late = record.minutesLate > 0 ? ` · ${record.minutesLate} min de retard` : '';
-  return record.checkOutAt ? `Arrivée ${hm(record.checkInAt)} · Départ ${hm(record.checkOutAt)}` : `Arrivé à ${hm(record.checkInAt)}${late}`;
+  const text = clockingParts(record);
+  if (!text) return record?.status === 'ABSENT' ? 'Absent' : 'Pas encore pointé aujourd’hui';
+  return `${text}${record.minutesLate > 0 ? ` · ${record.minutesLate} min de retard` : ''}`;
 }
 
 /** Administration, management and accounting. */
@@ -135,9 +136,10 @@ function TeacherHome({ oustaz = false }: { oustaz?: boolean }) {
       rows={(classes || []).map(c => ({ key: c.id, title: c.name, sub: c.level && c.level !== c.name ? c.level : undefined, value: plural(c._count?.enrollments || 0, 'élève'), valueTone: 'text-stone-700', to: `/students?classId=${encodeURIComponent(c.id)}` }))} />}
     {clocking && <StatementList title="Mes derniers pointages" moreTo="/teacher-badge" loading={!history} empty="Aucun pointage pour le moment."
       rows={records.slice(0, 5).map(record => ({
-        key: record.id, title: dayLabel(String(record.date).slice(0, 10)), sub: record.checkInAt ? `Arrivée ${hm(record.checkInAt)}${record.checkOutAt ? ` · Départ ${hm(record.checkOutAt)}` : ''}` : '—',
+        key: record.id, title: dayLabel(String(record.date).slice(0, 10)), sub: clockingParts(record) || '—',
         value: record.minutesLate > 0 ? `${record.minutesLate} min` : statusLabel(record.status), valueTone: statusTone(record.status),
       }))} />}
+    {clocking && history?.schedule && <WeekSchedule schedule={history.schedule} className="mt-6" />}
     {islamicOn && islamic && <div className="mt-6"><PrayerBand data={islamic} compact /></div>}
     {full && qr && <FullScreenQr src={qr} name={name} onClose={() => setFull(false)} />}
   </Page>;
@@ -221,11 +223,13 @@ function ControllerHome() {
   useEffect(() => { if (clocking) void load(); }, [clocking]); // eslint-disable-line react-hooks/exhaustive-deps
   useLiveReload(() => { if (clocking) void load(); }, ['staff-attendance']);
   const teachers: any[] = roster?.teachers || [];
-  const arrived = teachers.filter(teacher => teacher.attendance?.checkInAt).length;
+  // Only the staff with a session today (on Saturday, the Quran circles).
+  const scheduled = teachers.filter(teacher => !teacher.sessions || teacher.sessions.length);
+  const arrived = scheduled.filter(teacher => teacher.attendance?.checkInAt || teacher.attendance?.secondInAt).length;
   const scanTo = clocking ? '/staff-attendance' : '/attendance/scan';
   return <Page>
     <HomeBand pill="Contrôle" label={dayLabel(new Date())}
-      value={clocking ? (roster ? `${arrived} / ${teachers.length}` : '…') : undefined}
+      value={clocking ? (roster ? `${arrived} / ${scheduled.length}` : '…') : undefined}
       hint={clocking ? (roster?.holiday ? `Jour férié : ${roster.holiday.name}` : roster?.isRestDay ? 'Jour de repos' : 'enseignants et oustaz arrivés') : 'Contrôle des présences'} />
     <HomeCard>
       <Link to={scanTo} className="flex min-h-16 items-center justify-center gap-3 rounded-2xl bg-emerald-600 px-4 text-lg font-bold text-white shadow-md shadow-emerald-900/20 active:scale-[.98]">
@@ -238,7 +242,8 @@ function ControllerHome() {
     {clocking && <StatementList title="Personnel aujourd’hui" moreTo="/staff-attendance" loading={!roster} empty="Aucun membre du personnel enregistré."
       rows={teachers.map(teacher => ({
         key: teacher.id, title: <>{`${teacher.firstName || ''} ${teacher.lastName || ''}`.trim() || teacher.username}{teacher.staffRole === 'OUSTAZ' && <span className="ml-1.5 rounded-full bg-amber-100 px-1.5 py-0.5 align-middle text-[10px] font-bold text-amber-800">Oustaz</span>}</>,
-        sub: clockingText(teacher.attendance).replace('Pas encore pointé aujourd’hui', 'Pas encore arrivé'),
+        sub: teacher.sessions && !teacher.sessions.length ? `Pas de séance aujourd’hui · horaire ${teacher.groupLabel}`
+          : clockingText(teacher.attendance).replace('Pas encore pointé aujourd’hui', `Pas encore arrivé${teacher.sessions ? ` · ${sessionsText(teacher.sessions)}` : ''}`),
         value: teacher.attendance ? statusLabel(teacher.attendance.status) : '—', valueTone: teacher.attendance ? statusTone(teacher.attendance.status) : 'text-stone-400',
       }))} />}
   </Page>;

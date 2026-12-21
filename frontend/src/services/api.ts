@@ -132,6 +132,8 @@ export const staffAttendanceApi = {
   updateCalendar: (data: { restDays: number[]; startTime: string; timeZone: string }) => api.patch('/staff-attendance/calendar', data).then((r) => r.data),
   addHoliday: (date: string, name: string) => api.post('/staff-attendance/calendar/holidays', { date, name }).then((r) => r.data),
   removeHoliday: (id: string) => api.delete(`/staff-attendance/calendar/holidays/${id}`).then((r) => r.data),
+  updateSchedules: (data: { schedules?: unknown; reset?: boolean }) => api.patch('/staff-attendance/calendar/schedules', data).then((r) => r.data),
+  setStaffSchedule: (id: string, group: string | null) => api.patch(`/staff-attendance/staff/${id}/schedule`, { group }).then((r) => r.data),
 };
 
 export type ImportKindInfo = { kind: string; label: string; description: string; fields: Array<{ key: string; label: string; required?: boolean; hint?: string }> };
@@ -425,7 +427,7 @@ export const financesApi = {
   family: (parentId: string) => api.get(`/finances/families/${parentId}`).then((r) => r.data),
   payFamily: (parentId: string, data: { invoices: { id: string; balance: number }[]; paymentMethod: string; reference?: string; notes?: string }) =>
     api.post(`/finances/families/${parentId}/pay`, data).then((r) => r.data),
-  payYear: (studentId: string, data: { paymentMethod?: string; reference?: string; notes?: string; preview?: boolean }) =>
+  payYear: (studentId: string, data: { paymentMethod?: string; reference?: string; notes?: string; preview?: boolean; months?: number }) =>
     api.post(`/finances/students/${studentId}/pay-year`, data).then((r) => r.data),
   batchReceipt: (batchId: string) => api.get(`/finances/receipts/batch/${batchId}`).then((r) => r.data),
   recordPayment: (data: any) => api.post('/finances/payments', data).then((r) => r.data),

@@ -59,6 +59,21 @@ const { currentBillingMonth } = require('../dist/src/finances/tuition-sync');
     const months = [];
     for (let d = new Date(Date.UTC(y, m - 1, 1)); d.toISOString().slice(0, 7) <= last; d = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1))) months.push(d.toISOString().slice(0, 7));
     const toCreate = months.filter(month => month !== now);
+    // Several months for Binta: the first N months still to pay, an open monthly invoice first, then new ones.
+    if (toCreate.length >= 2) {
+      await invoice(b, toCreate[0], 20000);
+      const plan = await service.payYear(b.id, { preview: true }, admin);
+      assert.deepEqual(plan.months.map(r => [r.billingMonth, r.billed]), toCreate.map((month, i) => [month, i === 0]), 'months in order, the billed one flagged');
+      await assert.rejects(service.payYear(b.id, { months: 0, paymentMethod: 'CASH' }, admin), /Nombre de mois invalide/);
+      await assert.rejects(service.payYear(b.id, { months: toCreate.length + 1, paymentMethod: 'CASH' }, admin), /Il ne reste que/);
+      const two = await service.payYear(b.id, { months: 2, paymentMethod: 'WAVE' }, admin);
+      assert.equal(two.total, 40000, 'two months paid');
+      assert.equal(two.createdMonths, 1, 'the open invoice is used, one month created');
+      assert.deepEqual(two.receipt.lines.map(l => l.billingMonth).sort(), toCreate.slice(0, 2));
+      const rest = await service.payYear(b.id, { preview: true }, admin);
+      assert.deepEqual(rest.months.map(r => r.billingMonth), toCreate.slice(2), 'the next payment starts after the months paid');
+      assert.equal(await db.invoice.count({ where: { studentId: b.id, billingMonth: { in: toCreate.slice(2) } } }), 0, 'later months are not billed');
+    }
     const preview = await service.payYear(a.id, { preview: true }, admin);
     assert.deepEqual(preview.toCreate.map(r => r.billingMonth), toCreate);
     assert.equal(preview.total, toCreate.length * 20000);
@@ -71,9 +86,9 @@ const { currentBillingMonth } = require('../dist/src/finances/tuition-sync');
     assert.equal(after.length, months.length, 'one invoice per month, never twice');
     await assert.rejects(service.payYear(a.id, { paymentMethod: 'CASH' }, admin), /déjà réglée/);
     await assert.rejects(service.payYear(a.id, { paymentMethod: 'BITCOIN' }, admin), /Mode de paiement/);
-    console.log('PASS: family statement and payment with one receipt; whole-year payment creates the remaining months once');
+    console.log('PASS: family statement and payment with one receipt; whole-year payment creates the remaining months once; several months: the first N months still to pay');
   } finally {
-    await db.businessAudit.deleteMany({ where: { createdAt: { gte: started }, action: { in: ['FAMILY_PAYMENT_SETTLED', 'TUITION_YEAR_PAID'] } } });
+    await db.businessAudit.deleteMany({ where: { createdAt: { gte: started }, action: { in: ['FAMILY_PAYMENT_SETTLED', 'TUITION_YEAR_PAID', 'TUITION_MONTHS_PAID'] } } });
     await db.invoice.deleteMany({ where: { studentId: { in: ids.students } } });
     await db.student.deleteMany({ where: { id: { in: ids.students } } });
     await db.classroom.deleteMany({ where: { id: { in: ids.classes } } });

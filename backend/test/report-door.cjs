@@ -24,7 +24,7 @@ try{
  await assert.rejects(report.report({academicYearId:year.id,fullDay:'bad'}));await assert.rejects(report.report({academicYearId:year.id,classroomId:'foreign'}));
  console.log('PASS: registration totals, full-day filter, real receipts, partial/unpaid/unbilled distinction, cancelled exclusion, year/class validation');
  settings=await db.schoolCalendarSettings.findUnique({where:{id:1}});door=await db.staffDoorBadge.findUnique({where:{id:1}});
- await db.schoolCalendarSettings.upsert({where:{id:1},update:{restDays:'',timeZone:'Africa/Dakar'},create:{id:1,restDays:'',timeZone:'Africa/Dakar'}});
+ const allDay=JSON.stringify(Object.fromEntries(['ELEMENTARY','PRESCHOOL','HALKHA'].map(g=>[g,Array.from({length:7},()=>[{start:'00:00',end:'23:59'}])])));await db.schoolCalendarSettings.upsert({where:{id:1},update:{restDays:'',timeZone:'Africa/Dakar',workSchedules:allDay},create:{id:1,restDays:'',timeZone:'Africa/Dakar',workSchedules:allDay}});
  const staff=new StaffAttendanceService(db),badge=new DoorBadgeService(db,staff);
  await badge.configure({enabled:true,latitude:14.7,longitude:-17.4,radiusMeters:100},actor);
  const cfg=await badge.settings(actor);

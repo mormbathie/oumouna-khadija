@@ -43,6 +43,14 @@ export class StaffAttendanceController {
   @Roles('ADMIN', 'DIRECTEUR')
   updateCalendar(@Body() body: { restDays: number[]; startTime: string; timeZone: string }) { return this.service.updateCalendar(body); }
 
+  @Patch('calendar/schedules')
+  @Roles('ADMIN', 'DIRECTEUR')
+  updateSchedules(@Body() body: { schedules?: unknown; reset?: boolean }) { return this.service.updateSchedules(body); }
+
+  @Patch('staff/:id/schedule')
+  @Roles('ADMIN', 'DIRECTEUR')
+  setStaffSchedule(@Param('id') id: string, @Body() body: { group?: string | null }) { return this.service.setStaffSchedule(id, body?.group); }
+
   @Post('calendar/holidays')
   @Roles('ADMIN', 'DIRECTEUR')
   addHoliday(@Body() body: { date: string; name: string }) { return this.service.addHoliday(body); }

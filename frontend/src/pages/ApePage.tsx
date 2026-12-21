@@ -176,7 +176,7 @@ export function ApePage() {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0 flex-1"><p className="text-xs font-semibold uppercase tracking-wider text-violet-200">Association des parents d’élèves</p>
           <h2 className="mt-1 flex items-center gap-2 text-lg font-bold sm:text-2xl"><HandHeart className="h-6 w-6 shrink-0"/>Cotisations et caisse de l’APE</h2>
-          <p className="mt-1 max-w-2xl text-sm text-white/80">Deux cotisations chaque mois, depuis {monthName(data.startMonth)} : le lait de corps et gel douche pour chaque enfant, et la caisse de l’APE une fois par parent. Cet argent appartient à l’association : il est séparé des finances de l’école.</p>
+          <p className="mt-1 max-w-2xl text-sm text-white/80">Deux cotisations chaque mois, depuis {monthName(data.startMonth)} : le lait de corps et gel douche pour chaque élève interne, et la caisse de l’APE une fois par parent (tous les parents). Cet argent appartient à l’association : il est séparé des finances de l’école.</p>
           {!canWrite && <p className="mt-2 inline-flex items-center gap-1.5 rounded-lg bg-white/15 px-2.5 py-1 text-xs font-semibold"><Eye className="h-3.5 w-3.5"/>Consultation seule</p>}</div>
         <select aria-label="Année scolaire" value={yearId} onChange={e => void load(e.target.value, '')} className="w-full rounded-lg border border-white/20 bg-white/10 px-3 py-2 text-sm text-white sm:w-auto">{data.years.map((year: any) => <option key={year.id} value={year.id} className="text-stone-900">{year.name}{year.isCurrent ? ' (en cours)' : ''}</option>)}</select>
       </div>
@@ -184,7 +184,7 @@ export function ApePage() {
         <span className="rounded-lg bg-white/10 px-3 py-1.5">Lait de corps et gel douche : <b>{money(data.amount)}</b> par élève et par mois</span>
         <span className="rounded-lg bg-white/10 px-3 py-1.5">Caisse de l’APE : <b>{money(data.fundAmount)}</b> par parent et par mois</span>
         {canWrite && !editingAmount && <button type="button" onClick={() => { setAmountText(String(data.amount || '')); setFundText(String(data.fundAmount || '')); setStartText(data.startMonth || ''); setEditingAmount(true); }} className="inline-flex items-center gap-1 rounded-lg bg-white/15 px-3 py-1.5 font-semibold hover:bg-white/25"><Pencil className="h-3.5 w-3.5"/>Modifier</button>}
-        {editingAmount && <span className="grid w-full grid-cols-2 items-end gap-2 sm:flex sm:w-auto sm:flex-wrap sm:items-center"><label className="text-xs">Par élève / mois<input autoFocus inputMode="numeric" value={amountText} onChange={e => setAmountText(e.target.value)} className="mt-1 block w-full rounded-lg px-2 py-1.5 text-sm text-stone-900 sm:w-24"/></label><label className="text-xs">Par parent / mois<input inputMode="numeric" value={fundText} onChange={e => setFundText(e.target.value)} className="mt-1 block w-full rounded-lg px-2 py-1.5 text-sm text-stone-900 sm:w-24"/></label><label className="col-span-2 text-xs">Premier mois<select value={startText} onChange={e => setStartText(e.target.value)} className="mt-1 block w-full rounded-lg px-2 py-1.5 text-sm text-stone-900 sm:w-auto">{(data.yearMonths || []).map((month: any) => <option key={month.key} value={month.key}>{month.label}</option>)}</select></label><button type="button" onClick={() => void saveAmount()} className="rounded-lg bg-white px-3 py-2 font-semibold text-violet-900">Enregistrer</button><button type="button" onClick={() => setEditingAmount(false)} className="rounded-lg bg-white/15 px-3 py-2 font-semibold">Annuler</button></span>}
+        {editingAmount && <span className="grid w-full grid-cols-2 items-end gap-2 sm:flex sm:w-auto sm:flex-wrap sm:items-center"><label className="text-xs">Par interne / mois<input autoFocus inputMode="numeric" value={amountText} onChange={e => setAmountText(e.target.value)} className="mt-1 block w-full rounded-lg px-2 py-1.5 text-sm text-stone-900 sm:w-24"/></label><label className="text-xs">Par parent / mois<input inputMode="numeric" value={fundText} onChange={e => setFundText(e.target.value)} className="mt-1 block w-full rounded-lg px-2 py-1.5 text-sm text-stone-900 sm:w-24"/></label><label className="col-span-2 text-xs">Premier mois<select value={startText} onChange={e => setStartText(e.target.value)} className="mt-1 block w-full rounded-lg px-2 py-1.5 text-sm text-stone-900 sm:w-auto">{(data.yearMonths || []).map((month: any) => <option key={month.key} value={month.key}>{month.label}</option>)}</select></label><button type="button" onClick={() => void saveAmount()} className="rounded-lg bg-white px-3 py-2 font-semibold text-violet-900">Enregistrer</button><button type="button" onClick={() => setEditingAmount(false)} className="rounded-lg bg-white/15 px-3 py-2 font-semibold">Annuler</button></span>}
       </div>
     </section>
     {error && <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800">{error}</p>}
@@ -197,7 +197,7 @@ export function ApePage() {
     </section>
 
     <section className="grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4">
-      <Stat label={`Lait de corps et gel douche — ${data.monthLabel}`} value={`${t.pupilsPaid} / ${t.pupils} élèves`} hint={`${money(t.hygieneCollected)} sur ${money(t.hygieneExpected)}`}/>
+      <Stat label={`Lait de corps et gel douche — ${data.monthLabel}`} value={`${t.pupilsPaid} / ${t.pupils} internes`} hint={`${money(t.hygieneCollected)} sur ${money(t.hygieneExpected)}`}/>
       <Stat label={`Caisse de l’APE — ${data.monthLabel}`} value={`${t.familiesFundPaid} / ${t.families} parents`} hint={`${money(t.fundCollected)} sur ${money(t.fundExpected)} · ${t.paid} famille(s) à jour ce mois`}/>
       <Stat label="Reste dû à ce jour" value={money(t.arrears)} strong={t.arrears ? 'text-rose-700' : 'text-emerald-700'} hint={`${t.dueMonths} mois échus · attendu ${money(t.expectedToDate)}`}/>
       <Stat label="Solde de la caisse" value={money(t.balance)} strong={t.balance < 0 ? 'text-rose-700' : 'text-emerald-700'} hint={`cotisations ${money(t.collected)} · dépenses ${money(t.expenses)}${t.otherIncome ? ` · autres entrées ${money(t.otherIncome)}` : ''}`}/>
@@ -319,6 +319,21 @@ function Dialog({ title, onClose, children }: { title: string; onClose: () => vo
   </div>;
 }
 
+/**
+ * Several months in one go: "3 mois" ticks the first three months still open, from the first one.
+ * The ticked months stay editable one by one below.
+ */
+function MonthCount({ count, picked, pick, from }: { count: number; picked: string[]; pick: (count: number) => void; from: string[] }) {
+  const current = picked.length && picked.every((month, index) => month === from[index]) ? picked.length : 0;
+  return <div className="mb-2 rounded-lg bg-stone-50 p-2">
+    <p className="mb-1.5 text-xs text-stone-600">Payer plusieurs mois d’un coup, à partir de {monthName(from[0])} :</p>
+    <div className="flex flex-wrap gap-1.5">{Array.from({ length: count }, (_, index) => index + 1).map(n => <button key={n} type="button" onClick={() => pick(n)}
+      className={`min-w-11 rounded-lg px-2.5 py-1.5 text-xs font-semibold ${current === n ? 'bg-[#3b2f55] text-white' : 'border border-stone-200 bg-white text-stone-700 hover:bg-violet-50'}`}>
+      {n === count && count > 1 ? `Tout (${n} mois)` : `${n} mois`}</button>)}</div>
+    {current > 1 && <p className="mt-1.5 text-xs font-semibold text-violet-900">De {monthName(from[0])} à {monthName(from[current - 1])}</p>}
+  </div>;
+}
+
 /** Collection for one family: choose the months (several at once if needed), the parent's fund and the children. */
 function PayModal({ family, data, yearId, yearName, onClose, onDone }: { family: any; data: any; yearId: string; yearName: string; onClose: () => void; onDone: () => void }) {
   const owed = (row: any, month: string, fee: number) => Math.max(0, fee - (row.months?.[month] || 0));
@@ -351,6 +366,7 @@ function PayModal({ family, data, yearId, yearName, onClose, onDone }: { family:
   return <Dialog title={`Cotisation — ${family.name}`} onClose={onClose}>
     <form onSubmit={submit} className="space-y-3 text-sm">
       <fieldset><legend className="mb-1 font-medium text-stone-700">Mois payé(s)</legend>
+        {openMonths.length > 1 && <MonthCount count={openMonths.length} picked={picked} pick={count => setMonths(new Set(openMonths.slice(0, count)))} from={openMonths}/>}
         <div className="flex flex-wrap gap-1.5">{data.months.map((month: any) => {
           const open = openMonths.includes(month.key);
           return <label key={month.key} className={`flex cursor-pointer items-center gap-1.5 rounded-lg border px-2 py-1 text-xs ${!open ? 'border-emerald-100 bg-emerald-50 text-emerald-700' : months.has(month.key) ? 'border-[#3b2f55] bg-violet-50 font-semibold' : 'border-stone-200'}`}>
@@ -362,7 +378,8 @@ function PayModal({ family, data, yearId, yearName, onClose, onDone }: { family:
           <span className="flex items-center gap-2"><input type="checkbox" disabled={!fundDue} checked={withFund && fundDue > 0} onChange={() => setWithFund(value => !value)}/><span>{family.name}</span></span>
           {status(fundDue)}</label>
       </fieldset>
-      <fieldset className="space-y-2"><legend className="mb-1 font-medium text-stone-700">Lait de corps et gel douche (par enfant)</legend>
+      <fieldset className="space-y-2"><legend className="mb-1 font-medium text-stone-700">Lait de corps et gel douche (par élève interne)</legend>
+        {!family.children.length && <p className="rounded-lg bg-stone-50 p-2.5 text-xs text-stone-500">Aucun enfant interne : seule la caisse de l’APE est due.</p>}
         {family.children.map((child: any) => {
           const due = childDue(child);
           return <label key={child.id} className={`flex cursor-pointer items-center justify-between gap-3 rounded-lg border p-2.5 ${chosen.has(child.id) && due ? 'border-[#3b2f55] bg-violet-50' : 'border-stone-200'}`}>
@@ -429,6 +446,8 @@ function DistributeModal({ data, yearId, onClose, onDone }: { data: any; yearId:
 /** Batch collection: the chosen families pay everything they still owe for the chosen months (one receipt each). */
 function BatchModal({ families, data, yearId, onClose, onDone }: { families: any[]; data: any; yearId: string; onClose: () => void; onDone: () => void }) {
   const [months, setMonths] = useState<Set<string>>(() => new Set([data.month]));
+  // "N months at once" starts from the month shown on the page.
+  const batchMonths: string[] = data.months.map((m: any) => m.key).filter((key: string) => key >= data.month);
   const [paidOn, setPaidOn] = useState(today());
   const [paymentMethod, setPaymentMethod] = useState('CASH');
   const [note, setNote] = useState('');
@@ -450,13 +469,14 @@ function BatchModal({ families, data, yearId, onClose, onDone }: { families: any
   };
   return <Dialog title={`Encaissement en lot — ${families.length} famille${families.length > 1 ? 's' : ''}`} onClose={onClose}>
     <form onSubmit={submit} className="space-y-3 text-sm">
-      <p className="rounded-lg bg-violet-50 p-2.5 text-xs text-violet-900">Pour chaque famille : la caisse de l’APE et le lait de corps et gel douche de chaque enfant, pour les mois cochés. Ce qui est déjà payé est ignoré. Un reçu par famille.</p>
+      <p className="rounded-lg bg-violet-50 p-2.5 text-xs text-violet-900">Pour chaque famille : la caisse de l’APE et le lait de corps et gel douche de chaque enfant interne, pour les mois cochés. Ce qui est déjà payé est ignoré. Un reçu par famille.</p>
       <fieldset><legend className="mb-1 font-medium text-stone-700">Mois payé(s)</legend>
+        {batchMonths.length > 1 && <MonthCount count={batchMonths.length} picked={picked} pick={count => setMonths(new Set(batchMonths.slice(0, count)))} from={batchMonths}/>}
         <div className="flex flex-wrap gap-1.5">{data.months.map((month: any) => <label key={month.key} className={`flex cursor-pointer items-center gap-1.5 rounded-lg border px-2 py-1 text-xs ${months.has(month.key) ? 'border-[#3b2f55] bg-violet-50 font-semibold' : 'border-stone-200'}`}>
           <input type="checkbox" checked={months.has(month.key)} onChange={() => flip(month.key)}/>{month.label}</label>)}</div>
       </fieldset>
       <ul className="max-h-60 divide-y divide-stone-100 overflow-y-auto rounded-lg border border-stone-200">{lines.map(({ family, due }) => <li key={family.parentId} className="flex items-center justify-between gap-2 px-3 py-2">
-        <span className="min-w-0 [overflow-wrap:anywhere]">{family.name}<span className="block text-xs text-stone-500">{family.children.length} enfant{family.children.length > 1 ? 's' : ''} + caisse</span></span>
+        <span className="min-w-0 [overflow-wrap:anywhere]">{family.name}<span className="block text-xs text-stone-500">{family.children.length ? `${family.children.length} interne${family.children.length > 1 ? 's' : ''} + caisse` : 'caisse seulement'}</span></span>
         {due > 0 ? <b className="shrink-0 tabular-nums">{money(due)}</b> : <span className="shrink-0 text-xs font-semibold text-emerald-700">déjà à jour</span>}</li>)}</ul>
       <p className="flex items-center justify-between rounded-lg bg-stone-50 p-3"><span>Total à encaisser · {paying.length} reçu{paying.length > 1 ? 's' : ''}</span><b className="text-lg tabular-nums">{money(total)}</b></p>
       <div className="grid gap-3 sm:grid-cols-2">

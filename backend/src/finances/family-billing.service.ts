@@ -94,15 +94,28 @@ export class FamilyBillingService {
     const discountFields = priced.fields;
     const open = await tx.invoice.findMany({ where: { studentId, academicYearId: year.id, cancelledAt: null, balance: { gt: 0 } }, orderBy: [{ billingMonth: 'asc' }, { createdAt: 'asc' }], select: invoiceSelect });
     const total = toCreate.reduce((sum, row) => sum + row.amount, 0) + open.reduce((sum, row) => sum + row.balance, 0);
-    return { student, enrollment, year, toCreate, open, total, discountFields };
+    // The school-fee months still to pay, in order: open monthly invoices and months not billed yet.
+    const months = [
+      ...open.filter(row => row.type === InvoiceType.TUITION && row.billingMonth).map(row => ({ billingMonth: row.billingMonth!, label: MONTH_LABEL(row.billingMonth!), amount: row.balance, invoiceId: row.id as string | null })),
+      ...toCreate.map(row => ({ billingMonth: row.billingMonth, label: row.label, amount: row.amount, invoiceId: null as string | null })),
+    ].sort((a, b) => a.billingMonth.localeCompare(b.billingMonth));
+    return { student, enrollment, year, toCreate, open, total, discountFields, months };
   }
 
-  /** Whole school year: creates the remaining monthly invoices and pays everything still due this year, in one go. */
-  async payYear(studentId: string, data: { paymentMethod?: string; reference?: string; notes?: string; preview?: boolean }, actor: ActingUser) {
+  /**
+   * Whole school year: creates the remaining monthly invoices and pays everything still due this year,
+   * in one go. With `months` (a number), only the first N school-fee months still to pay, in order
+   * (open monthly invoices first, then the next months, created now): "pay 6 months".
+   */
+  async payYear(studentId: string, data: { paymentMethod?: string; reference?: string; notes?: string; preview?: boolean; months?: unknown }, actor: ActingUser) {
+    const count = data?.months === undefined || data?.months === null || data?.months === '' ? null : Number(data.months);
+    if (count !== null && (!Number.isInteger(count) || count < 1 || count > 24)) throw new BadRequestException('Nombre de mois invalide.');
     if (data?.preview) {
       const plan = await this.yearPlan(studentId, true);
-      return { preview: true, studentId, toCreate: plan.toCreate, open: plan.open, total: plan.total };
+      return { preview: true, studentId, toCreate: plan.toCreate, open: plan.open, total: plan.total,
+        months: plan.months.map(({ invoiceId, ...row }) => ({ ...row, billed: Boolean(invoiceId) })) };
     }
+    if (count !== null) return this.payMonths(studentId, count, data, actor);
     const author = actorStamp(actor);
     const paymentMethod = this.method(data?.paymentMethod);
     const reference = this.text(data?.reference, 'Référence'), notes = this.text(data?.notes, 'Notes');
@@ -127,6 +140,38 @@ export class FamilyBillingService {
       await tx.businessAudit.create({ data: { action: 'TUITION_YEAR_PAID', entityId: studentId, actorId: author.id, actorName: author.name, actorRole: author.role,
         details: JSON.stringify({ batchId, academicYear: plan.year.name, createdMonths: plan.toCreate.map(row => row.billingMonth), payments: payments.length, total, paymentMethod }) } });
       return { batchId, count: payments.length, total, createdMonths: plan.toCreate.length };
+    }, { isolationLevel: 'Serializable', timeout: 30000 });
+    return { ...result, receipt: await this.batchReceipt(batchId) };
+  }
+
+  private async payMonths(studentId: string, count: number, data: { paymentMethod?: string; reference?: string; notes?: string }, actor: ActingUser) {
+    const author = actorStamp(actor);
+    const paymentMethod = this.method(data?.paymentMethod);
+    const reference = this.text(data?.reference, 'Référence'), notes = this.text(data?.notes, 'Notes');
+    const batchId = randomUUID();
+    const result = await this.prisma.$transaction(async tx => {
+      await tx.$executeRaw(Prisma.sql`SELECT pg_advisory_xact_lock(hashtext(${`YEAR:${studentId}`}))`);
+      const plan = await this.yearPlan(studentId, true, tx);
+      if (!plan.months.length) throw new BadRequestException('Toutes les mensualités de l’année sont déjà réglées.');
+      if (count > plan.months.length) throw new BadRequestException(`Il ne reste que ${plan.months.length} mois à payer cette année.`);
+      const chosen = plan.months.slice(0, count);
+      const items: { id: string; balance: number }[] = [];
+      for (const row of chosen) {
+        if (row.invoiceId) { items.push({ id: row.invoiceId, balance: row.amount }); continue; }
+        const created = await tx.invoice.create({ data: {
+          invoiceNumber: `FAC-${new Date().getFullYear()}-${randomUUID().toUpperCase()}`, studentId, academicYearId: plan.year.id,
+          title: `Scolarité ${MONTH_LABEL(row.billingMonth)} - ${plan.enrollment.classroom.name}`, type: InvoiceType.TUITION, billingMonth: row.billingMonth,
+          tuitionPeriodKey: `TUITION:${studentId}:${plan.year.id}:${row.billingMonth}`, amount: row.amount, paidAmount: 0, balance: row.amount, ...plan.discountFields,
+          dueDate: new Date(), status: InvoiceStatus.UNPAID, createdById: author.id, createdByName: author.name, createdByRole: author.role,
+        } });
+        items.push({ id: created.id, balance: created.balance });
+      }
+      const span = chosen.length > 1 ? `${chosen[0].label} à ${chosen.at(-1)!.label}` : chosen[0].label;
+      const payments = await this.finances.settleInTransaction(tx, items, { paymentMethod, reference, notes: notes || `Paiement de ${count} mois de scolarité (${span})` }, author, batchId);
+      const total = payments.reduce((sum, row) => sum + row.amount, 0);
+      await tx.businessAudit.create({ data: { action: 'TUITION_MONTHS_PAID', entityId: studentId, actorId: author.id, actorName: author.name, actorRole: author.role,
+        details: JSON.stringify({ batchId, academicYear: plan.year.name, months: chosen.map(row => row.billingMonth), createdMonths: chosen.filter(row => !row.invoiceId).map(row => row.billingMonth), payments: payments.length, total, paymentMethod }) } });
+      return { batchId, count: payments.length, total, createdMonths: chosen.filter(row => !row.invoiceId).length };
     }, { isolationLevel: 'Serializable', timeout: 30000 });
     return { ...result, receipt: await this.batchReceipt(batchId) };
   }

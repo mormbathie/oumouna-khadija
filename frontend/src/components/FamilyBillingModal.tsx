@@ -12,7 +12,7 @@ const receiptDocument = (receipt: any): GroupedDocument => ({
   paymentMethod: receipt.paymentMethod, paymentReference: receipt.paymentReference, receivedBy: receipt.receivedBy, lines: receipt.lines, total: receipt.total,
 });
 
-/** Family billing: every child's unpaid invoices, one payment and one receipt; or a whole year for one child. */
+/** Family billing: every child's unpaid invoices, one payment and one receipt; or several months / a whole year for one child. */
 export function FamilyBillingModal({ parentId, onClose }: { parentId: string; onClose: () => void }) {
   const [data, setData] = useState<any>(null);
   const [selected, setSelected] = useState<string[]>([]);
@@ -21,6 +21,8 @@ export function FamilyBillingModal({ parentId, onClose }: { parentId: string; on
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const [yearPreview, setYearPreview] = useState<any>(null);
+  // Number of months to pay (the first ones still due); null = the whole year.
+  const [monthCount, setMonthCount] = useState<number | null>(null);
   const [receipt, setReceipt] = useState<any>(null);
 
   const load = useCallback(async () => {
@@ -57,7 +59,7 @@ export function FamilyBillingModal({ parentId, onClose }: { parentId: string; on
 
   const previewYear = async (child: any) => {
     setBusy(true); setMessage('');
-    try { setYearPreview({ child, ...(await financesApi.payYear(child.id, { preview: true })) }); }
+    try { setYearPreview({ child, ...(await financesApi.payYear(child.id, { preview: true })) }); setMonthCount(null); }
     catch (e) { setMessage(error(e)); }
     finally { setBusy(false); }
   };
@@ -66,7 +68,7 @@ export function FamilyBillingModal({ parentId, onClose }: { parentId: string; on
     if (!yearPreview || busy) return;
     setBusy(true); setMessage('');
     try {
-      const result = await financesApi.payYear(yearPreview.child.id, { paymentMethod: method, reference: reference || undefined });
+      const result = await financesApi.payYear(yearPreview.child.id, { paymentMethod: method, reference: reference || undefined, ...(monthCount ? { months: monthCount } : {}) });
       setYearPreview(null); setReceipt(result.receipt); await load();
     } catch (e) { setMessage(error(e)); }
     finally { setBusy(false); }
@@ -91,7 +93,7 @@ export function FamilyBillingModal({ parentId, onClose }: { parentId: string; on
         {!data ? <p className="text-sm text-slate-500">Chargement…</p> : data.children.length === 0 ? <p className="text-sm text-slate-500">Aucun enfant inscrit pour ce parent.</p> : data.children.map((child: any) => <section key={child.id} className="rounded-xl border border-slate-200 p-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div><p className="font-semibold text-slate-800">{child.firstName} {child.lastName}</p><p className="text-xs text-slate-500">{child.classroom || 'Sans classe'} · reste à payer {money(child.balance)}</p></div>
-            {child.year && <button disabled={busy} onClick={() => void previewYear(child)} className="inline-flex items-center gap-1.5 rounded-lg border border-amber-300 px-3 py-2 text-xs font-semibold text-amber-800 disabled:opacity-50"><CalendarCheck className="h-3.5 w-3.5" />Payer toute l’année</button>}
+            {child.year && <button disabled={busy} onClick={() => void previewYear(child)} className="inline-flex items-center gap-1.5 rounded-lg border border-amber-300 px-3 py-2 text-xs font-semibold text-amber-800 disabled:opacity-50"><CalendarCheck className="h-3.5 w-3.5" />Payer plusieurs mois / l’année</button>}
           </div>
           {child.invoices.length === 0 ? <p className="mt-2 text-xs text-emerald-700">Aucune facture impayée.</p> : <ul className="mt-2 divide-y divide-slate-100">
             {child.invoices.map((invoice: any) => <li key={invoice.id}><label className="flex min-h-10 items-center gap-3 py-1.5 text-sm">
@@ -100,14 +102,26 @@ export function FamilyBillingModal({ parentId, onClose }: { parentId: string; on
           </ul>}
         </section>)}
 
-        {yearPreview && <section className="space-y-2 rounded-xl border-2 border-amber-300 bg-amber-50 p-4">
-          <h4 className="font-bold text-amber-900">Toute l’année pour {yearPreview.child.firstName} {yearPreview.child.lastName}</h4>
-          {yearPreview.open.length > 0 && <p className="text-sm">Déjà facturé et non payé : {yearPreview.open.map((invoice: any) => `${invoice.title} (${money(invoice.balance)})`).join(', ')}</p>}
-          {yearPreview.toCreate.length > 0 && <p className="text-sm">Mensualités créées maintenant : {yearPreview.toCreate.map((row: any) => row.label).join(', ')} — {money(yearPreview.toCreate[0].amount)} par mois</p>}
-          <p className="text-lg font-bold text-amber-900">Total : {money(yearPreview.total)}</p>
-          <div className="flex flex-wrap gap-2"><button disabled={busy || yearPreview.total <= 0} onClick={() => void payYear()} className="rounded-lg bg-amber-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">{busy ? 'Enregistrement…' : `Encaisser ${money(yearPreview.total)}`}</button>
-            <button onClick={() => setYearPreview(null)} className="rounded-lg border px-4 py-2 text-sm">Annuler</button></div>
-        </section>}
+        {yearPreview && (() => {
+          const months: any[] = yearPreview.months || [];
+          const picked = monthCount ? months.slice(0, monthCount) : [];
+          const total = monthCount ? picked.reduce((sum, row) => sum + row.amount, 0) : yearPreview.total;
+          const chip = (active: boolean) => `min-w-11 rounded-lg px-2.5 py-1.5 text-xs font-semibold ${active ? 'bg-amber-700 text-white' : 'border border-amber-300 bg-white text-amber-900 hover:bg-amber-100'}`;
+          return <section className="space-y-3 rounded-xl border-2 border-amber-300 bg-amber-50 p-4">
+            <h4 className="font-bold text-amber-900">Scolarité de {yearPreview.child.firstName} {yearPreview.child.lastName} : combien de mois ?</h4>
+            {months.length > 0 && <div className="flex flex-wrap gap-1.5">
+              {months.map((_, index) => <button key={index} type="button" onClick={() => setMonthCount(index + 1)} className={chip(monthCount === index + 1)}>{index + 1} mois</button>)}
+              <button type="button" onClick={() => setMonthCount(null)} className={chip(monthCount === null)}>Toute l’année</button>
+            </div>}
+            {monthCount ? <p className="text-sm">{picked.length > 1 ? `De ${picked[0].label} à ${picked.at(-1).label}` : picked[0]?.label} : {picked.map(row => `${row.label} ${money(row.amount)}${row.billed ? '' : ' (créée maintenant)'}`).join(', ')}</p> : <>
+              {yearPreview.open.length > 0 && <p className="text-sm">Déjà facturé et non payé : {yearPreview.open.map((invoice: any) => `${invoice.title} (${money(invoice.balance)})`).join(', ')}</p>}
+              {yearPreview.toCreate.length > 0 && <p className="text-sm">Mensualités créées maintenant : {yearPreview.toCreate.map((row: any) => row.label).join(', ')} — {money(yearPreview.toCreate[0].amount)} par mois</p>}
+            </>}
+            <p className="text-lg font-bold text-amber-900">Total : {money(total)}</p>
+            <div className="flex flex-wrap gap-2"><button disabled={busy || total <= 0} onClick={() => void payYear()} className="rounded-lg bg-amber-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">{busy ? 'Enregistrement…' : `Encaisser ${money(total)}`}</button>
+              <button onClick={() => setYearPreview(null)} className="rounded-lg border px-4 py-2 text-sm">Annuler</button></div>
+          </section>;
+        })()}
       </div>
       {data && <div className="space-y-3 border-t border-slate-100 bg-slate-50 p-4">
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">

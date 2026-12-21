@@ -1,4 +1,5 @@
 import { AccountDossier } from '../components/AccountDossier';
+import { WeekSchedule, clockingParts } from '../components/WorkSchedules';
 import { LockSettings } from '../auth/AppLock';
 import { NotificationSettings } from '../components/NotificationBell';
 import { t, locale, statusLabel } from "../i18n/index";
@@ -84,9 +85,10 @@ export const ProfilePage = () => {
       <h3 className="text-lg font-bold">{t("My attendance")}</h3>
       <p className="mt-1 text-sm text-slate-600">{t("Show this QR code to the attendance officer when you arrive and leave.")}</p>
       {qr && <img src={qr} alt={t("My attendance QR code")} className="mt-4 h-60 w-60 max-w-full" />}
+      {history?.schedule && <WeekSchedule schedule={history.schedule} className="mt-4" />}
       {history && <>
         <p className="mt-4 text-sm">{t("Present:")}{history.summary.present} {t("· Late:")}{history.summary.late} {t("· Absent:")}{history.summary.absent} {t("· Total lateness:")}{history.summary.minutesLate} {t("min")}</p>
-        <div className="mt-4 overflow-x-auto"><table className="min-w-full text-left text-sm"><thead><tr className="border-b"><th className="p-2">{t("Date")}</th><th className="p-2">{t("Arrival")}</th><th className="p-2">{t("Departure")}</th><th className="p-2">{t("Status")}</th><th className="p-2">{t("Late")}</th><th className="p-2">{t("Attendance officer")}</th></tr></thead><tbody>{history.records.map((record: any) => <tr key={record.id} className="border-b"><td className="p-2">{record.date.slice(0, 10)}</td><td className="p-2">{record.checkInAt ? new Date(record.checkInAt).toLocaleTimeString(locale()) : '—'}</td><td className="p-2">{record.checkOutAt ? new Date(record.checkOutAt).toLocaleTimeString(locale()) : '—'}</td><td className="p-2">{statusLabel(record.status)}</td><td className="p-2">{record.minutesLate} {t("min")}</td><td className="p-2">{record.checkInByName || '—'}</td></tr>)}</tbody></table></div>
+        <div className="mt-4 overflow-x-auto"><table className="min-w-full text-left text-sm"><thead><tr className="border-b"><th className="p-2">{t("Date")}</th><th className="p-2">{t("Arrival")}</th><th className="p-2">{t("Departure")}</th><th className="p-2">{t("Status")}</th><th className="p-2">{t("Late")}</th><th className="p-2">{t("Attendance officer")}</th></tr></thead><tbody>{history.records.map((record: any) => <tr key={record.id} className="border-b"><td className="p-2">{record.date.slice(0, 10)}</td><td className="p-2" colSpan={2}>{clockingParts(record) || '—'}</td><td className="p-2">{statusLabel(record.status)}</td><td className="p-2">{record.minutesLate} {t("min")}</td><td className="p-2">{record.checkInByName || '—'}</td></tr>)}</tbody></table></div>
       </>}
     </div>}
   </div>;

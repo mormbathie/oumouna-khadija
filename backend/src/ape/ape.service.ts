@@ -12,8 +12,9 @@ import { PAYMENT_METHODS } from '../cashbook/cashbook.service';
 // movements live in their own tables and never appear in invoices, cash closings or school stats.
 // A family is a parent record with at least one active child enrolled for the school year;
 // two contributions are due EVERY MONTH (amounts set by the association):
-//  - body lotion and shower gel: per child (1 000 F by default), a row with the child (studentId);
-//  - the association's fund: once per parent (1 000 F by default), a row without a child.
+//  - body lotion and shower gel: per BOARDING child only (1 000 F by default), a row with the child
+//    (studentId) — day pupils do not use them and are never claimed;
+//  - the association's fund: once per parent, every parent (1 000 F by default), a row without a child.
 // Months run from the first contribution month (December 2026 for 2026-2027 — November is not
 // claimed — or a later month set by the board) to the last month of the school year. Rows recorded before monthly contributions have
 // no month: they count for the first contribution month.
@@ -79,6 +80,8 @@ export class ApeService implements OnModuleInit {
       if (moved !== null) new Logger('ApeService').log(`Cotisations APE de novembre 2026 rattachées à décembre 2026 : ${moved}`);
       const moved2 = await this.moveNovemberOut();
       if (moved2 !== null) new Logger('ApeService').log(`Cotisations APE saisies pour novembre 2026 reportées sur le premier mois impayé : ${moved2}`);
+      const cancelled = await this.cancelDayPupilHygiene();
+      if (cancelled !== null) new Logger('ApeService').log(`Cotisations lait de corps et gel douche d’élèves externes annulées : ${cancelled}`);
     } catch (error) {
       new Logger('ApeService').error(`Rattachement des cotisations APE à décembre impossible : ${error}`);
     }
@@ -142,7 +145,7 @@ export class ApeService implements OnModuleInit {
         where: { students: { some: { status: 'ACTIVE', departure: { is: null }, enrollments: { some: { academicYearId: year.id, status: 'REGISTERED' } } } } },
         orderBy: [{ lastName: 'asc' }, { firstName: 'asc' }],
         select: { id: true, firstName: true, lastName: true, phone: true, whatsappPhone: true,
-          students: { where: { status: 'ACTIVE', departure: { is: null }, enrollments: { some: { academicYearId: year.id, status: 'REGISTERED' } } }, orderBy: [{ firstName: 'asc' }, { lastName: 'asc' }],
+          students: { where: { status: 'ACTIVE', isBoarder: true, departure: { is: null }, enrollments: { some: { academicYearId: year.id, status: 'REGISTERED' } } }, orderBy: [{ firstName: 'asc' }, { lastName: 'asc' }],
             select: { id: true, firstName: true, lastName: true, enrollments: { where: { academicYearId: year.id }, select: { classroom: { select: { name: true } } } } } } },
       }),
       this.prisma.apeContribution.findMany({ where: { academicYearId: year.id }, orderBy: { paidOn: 'desc' } }),
@@ -261,9 +264,9 @@ export class ApeService implements OnModuleInit {
     const enrolled = { status: 'ACTIVE' as const, departure: { is: null }, enrollments: { some: { academicYearId: year.id, status: 'REGISTERED' as const } } };
     const studentIds = family.studentIds === 'ALL' ? undefined : family.studentIds;
     const parent = await tx.parent.findFirst({ where: { id: family.parentId, students: { some: enrolled } },
-      include: { students: { where: { ...(studentIds ? { id: { in: studentIds } } : {}), ...enrolled }, orderBy: [{ firstName: 'asc' }, { lastName: 'asc' }], select: { id: true, firstName: true, lastName: true } } } });
+      include: { students: { where: { ...(studentIds ? { id: { in: studentIds } } : {}), ...enrolled, isBoarder: true }, orderBy: [{ firstName: 'asc' }, { lastName: 'asc' }], select: { id: true, firstName: true, lastName: true } } } });
     if (!parent) throw new BadRequestException('Famille introuvable pour cette année scolaire.');
-    if (studentIds && parent.students.length !== studentIds.length) throw new BadRequestException('Un des enfants choisis n’est pas un élève inscrit de cette famille.');
+    if (studentIds && parent.students.length !== studentIds.length) throw new BadRequestException('Un des enfants choisis n’est pas un élève interne inscrit de cette famille : le lait de corps et gel douche concernent seulement les internes.');
     const children = parent.students.map(student => student.id);
     const previous = await tx.apeContribution.findMany({ where: { academicYearId: year.id, cancelledAt: null, OR: [{ studentId: { in: children } }, { parentId: parent.id, studentId: null }] },
       select: { studentId: true, month: true, amount: true } });
@@ -441,6 +444,29 @@ export class ApeService implements OnModuleInit {
     });
   }
 
+  /**
+   * One-off correction (December 2026): body lotion and shower gel concern boarders only. The
+   * contributions already recorded for a day pupil are cancelled (reason given on each receipt), so
+   * they leave the association's cash. Runs once (marked in the settings), recorded in the audit log.
+   */
+  async cancelDayPupilHygiene() {
+    const key = 'ape.migration.hygiene-boarders-only';
+    return this.prisma.$transaction(async tx => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${key}))`;
+      if (await tx.appSetting.findUnique({ where: { key } })) return null;
+      const dayPupils = (await tx.student.findMany({ where: { isBoarder: false }, select: { id: true } })).map(student => student.id);
+      const rows = dayPupils.length ? await tx.apeContribution.findMany({ where: { cancelledAt: null, studentId: { in: dayPupils } }, select: { id: true, number: true, amount: true, studentName: true, parentName: true } }) : [];
+      if (rows.length) await tx.apeContribution.updateMany({ where: { id: { in: rows.map(row => row.id) } }, data: {
+        cancelledAt: new Date(), cancelledByName: 'Correction automatique',
+        cancellationReason: 'Élève externe : le lait de corps et gel douche concernent seulement les élèves internes.' } });
+      await tx.appSetting.create({ data: { key, value: String(rows.length), updatedByName: 'Correction automatique' } });
+      await tx.businessAudit.create({ data: { action: 'APE_DAY_PUPIL_HYGIENE_CANCELLED', entityId: key, actorId: 'system', actorName: 'Correction automatique', actorRole: 'SYSTEME',
+        details: JSON.stringify({ label: `${rows.length} cotisation(s) lait de corps et gel douche d’élèves externes annulée(s) : ${rows.reduce((sum, row) => sum + row.amount, 0)} F`,
+          contributions: rows.length, amount: rows.reduce((sum, row) => sum + row.amount, 0), receipts: rows.map(row => `${row.number} · ${row.studentName || ''} (${row.parentName}) · ${row.amount} F`) }) } });
+      return rows.length;
+    });
+  }
+
   /** A parent's view: month by month, the contribution of each of his children and his fund this year, read only. */
   async forParent(requester: any) {
     const year = await this.year();
@@ -451,7 +477,7 @@ export class ApeService implements OnModuleInit {
       this.fee(year.id),
       this.fundFee(year.id),
       this.prisma.student.findMany({ where: { AND: [scope, { status: 'ACTIVE', departure: { is: null }, enrollments: { some: { academicYearId: year.id, status: 'REGISTERED' } } }] },
-        select: { id: true, firstName: true, lastName: true, parentId: true }, orderBy: { firstName: 'asc' } }),
+        select: { id: true, firstName: true, lastName: true, parentId: true, isBoarder: true }, orderBy: { firstName: 'asc' } }),
     ]);
     // Only the main responsible of a child contributes (not every parent or guardian listed):
     // a guardian's account shows what the child's main responsible owes.
@@ -459,10 +485,12 @@ export class ApeService implements OnModuleInit {
     const parentId = (account?.parentId && students.some(student => student.parentId === account.parentId) ? account.parentId : students.find(student => student.parentId)?.parentId) || null;
     const payer = parentId ? await this.prisma.parent.findUnique({ where: { id: parentId }, select: { firstName: true, lastName: true } }) : null;
     students = students.filter(student => student.parentId === parentId);
+    // Body lotion and shower gel: boarders only. The parent's fund is due even without a boarder.
+    const boarders = students.filter(student => student.isBoarder);
     const select = { id: true, number: true, studentId: true, month: true, amount: true, paidOn: true, paymentMethod: true, actorName: true };
     const withMonth = <T extends { month: string | null }>(row: T) => ({ ...row, month: row.month || calendar.start, monthLabel: monthLabel(row.month || calendar.start) });
     const fundRows = (parentId ? await this.prisma.apeContribution.findMany({ where: { academicYearId: year.id, parentId, studentId: null, cancelledAt: null }, orderBy: { paidOn: 'desc' }, select }) : []).map(withMonth);
-    const rows = (await this.prisma.apeContribution.findMany({ where: { academicYearId: year.id, studentId: { in: students.map(student => student.id) }, cancelledAt: null }, orderBy: { paidOn: 'desc' }, select })).map(withMonth);
+    const rows = (await this.prisma.apeContribution.findMany({ where: { academicYearId: year.id, studentId: { in: boarders.map(student => student.id) }, cancelledAt: null }, orderBy: { paidOn: 'desc' }, select })).map(withMonth);
     // Up to now: the months already due (from the first contribution month to the current month).
     const account_ = (receipts: { month: string; amount: number }[], due: number) => {
       const months = calendar.due.map(month => {
@@ -474,7 +502,7 @@ export class ApeService implements OnModuleInit {
       return { months, paid, due: owed, remaining: Math.max(0, owed - paid), status: owed === 0 ? 'PAID' as Status : statusOf(paid, owed) };
     };
     const fund = { amount: fundFee, ...account_(fundRows, fundFee), receipts: fundRows };
-    const children = students.map(student => {
+    const children = boarders.map(student => {
       const receipts = rows.filter(row => row.studentId === student.id);
       return { id: student.id, name: `${student.firstName} ${student.lastName}`, ...account_(receipts, fee), receipts };
     });

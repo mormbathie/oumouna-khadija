@@ -124,6 +124,9 @@ model User {
   quranCircles     QuranCircleTeacher[]
   staffAttendances StaffAttendance[]
   staffCard        StaffQrCard?
+  // Timetable chosen by the direction for a staff member who clocks in (ELEMENTARY, PRESCHOOL, HALKHA);
+  // null = from his classes (or the Quran circles for an oustaz).
+  workSchedule     String?
 
   @@index([parentId])
 }
@@ -135,21 +138,30 @@ model StaffQrCard {
 }
 
 model StaffAttendance {
-  id             String           @id @default(uuid())
-  teacherId      String
-  teacher        User             @relation(fields: [teacherId], references: [id], onDelete: Cascade)
-  date           DateTime
-  status         AttendanceStatus @default(PRESENT)
-  checkInAt      DateTime?
-  checkOutAt     DateTime?
-  minutesLate    Int              @default(0)
-  checkInById    String?
-  checkInByName  String?
-  checkOutById   String?
-  checkOutByName String?
-  reason         String?
-  createdAt      DateTime         @default(now())
-  updatedAt      DateTime         @updatedAt
+  id                String           @id @default(uuid())
+  teacherId         String
+  teacher           User             @relation(fields: [teacherId], references: [id], onDelete: Cascade)
+  date              DateTime
+  status            AttendanceStatus @default(PRESENT)
+  checkInAt         DateTime?
+  checkOutAt        DateTime?
+  minutesLate       Int              @default(0)
+  checkInById       String?
+  checkInByName     String?
+  checkOutById      String?
+  checkOutByName    String?
+  // Second session of the day (afternoon, or evening for the Quran circles). checkInAt/checkOutAt are
+  // the first session; minutesLate is the day's total, secondMinutesLate the second session's part.
+  secondInAt        DateTime?
+  secondOutAt       DateTime?
+  secondMinutesLate Int              @default(0)
+  secondInByName    String?
+  secondOutByName   String?
+  // Timetable followed that day (ELEMENTARY, PRESCHOOL, HALKHA).
+  scheduleGroup     String?
+  reason            String?
+  createdAt         DateTime         @default(now())
+  updatedAt         DateTime         @updatedAt
 
   @@unique([teacherId, date])
   @@index([date, status])
@@ -163,11 +175,14 @@ model SchoolHoliday {
 }
 
 model SchoolCalendarSettings {
-  id        Int      @id @default(1)
-  restDays  String   @default("0,6")
-  startTime String   @default("08:00")
-  timeZone  String   @default("Africa/Dakar")
-  updatedAt DateTime @updatedAt
+  id            Int      @id @default(1)
+  restDays      String   @default("0,6")
+  startTime     String   @default("08:00")
+  timeZone      String   @default("Africa/Dakar")
+  // Timetables of the staff who clock in (JSON: elementary, preschool, Quran circles; 7 days, at most
+  // two sessions a day). Null = the school's default timetable.
+  workSchedules String?
+  updatedAt     DateTime @updatedAt
 }
 
 model AcademicYear {
