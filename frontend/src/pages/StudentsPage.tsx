@@ -11,12 +11,13 @@ import { Link, useSearchParams } from 'react-router-dom';
 import QRCode from 'qrcode';
 import {
   AlertTriangle, CheckCircle2, Download, Eye, FilePlus2, FileText, Pencil, Phone,
-  Search, ShieldCheck, Trash2, UserPlus, Users, X, Save, QrCode,
+  Search, ShieldCheck, Trash2, UserPlus, Users, X, Save, QrCode, Repeat, CalendarPlus, UserCheck,
 } from 'lucide-react';
 import { useAuth } from '../auth/AuthContext';
 import { classesApi, parentsApi, studentsApi } from '../services/api';
 import { quranCircles } from '../config/quranCircles';
 import { FamilyBillingModal } from '../components/FamilyBillingModal';
+import { ClassChangeModal, LateEntriesModal, MissingMonthsModal } from '../components/TuitionTools';
 import { FamilyAccess, ParentAccess } from '../components/ParentAccess';
 import { PrayerBand, useIslamicToday } from '../components/islamic/IslamicWidgets';
 
@@ -67,6 +68,10 @@ export const StudentsPage: React.FC = () => {
 
   const [students, setStudents] = useState<any[]>([]);
   const [familyParentId, setFamilyParentId] = useState<string | null>(null);
+  // School-fee corrections: change of class, missing monthly invoices, pupils entered late.
+  const [classChangeOpen, setClassChangeOpen] = useState(false);
+  const [missingOpen, setMissingOpen] = useState(false);
+  const [lateOpen, setLateOpen] = useState(false);
   const [classes, setClasses] = useState<any[]>([]);
   const [parents, setParents] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -104,7 +109,7 @@ export const StudentsPage: React.FC = () => {
   const [savingRefund, setSavingRefund] = useState(false);
   const [formData, setFormData] = useState({
     firstName: '', lastName: '', gender: 'MALE', dateOfBirth: '2019-01-01',
-    placeOfBirth: '', bloodGroup: '', address: '', classroomId: '', schoolMatricule: '', schoolEntryDate: new Date().toISOString().slice(0, 10), originClass: '', quranLevel: '', quranCircle: '', isBoarder: false,
+    placeOfBirth: '', bloodGroup: '', address: '', classroomId: '', schoolMatricule: '', schoolEntryDate: new Date().toISOString().slice(0, 10), presentSince: '', originClass: '', quranLevel: '', quranCircle: '', isBoarder: false,
     parentChoice: 'new', parentId: '', parentFirstName: '', parentLastName: '',
     parentPhone: '', parentEmail: '', parentAddress: '', parentProfession: '',
     parentRelation: 'Father', generateInvoice: true, registrationKind: 'NEW' as 'NEW'|'RENEWAL',
@@ -330,6 +335,7 @@ export const StudentsPage: React.FC = () => {
         address: formData.address, classroomId: formData.classroomId,
         schoolMatricule: formData.schoolMatricule.trim() || undefined,
         schoolEntryDate: formData.schoolEntryDate,
+        ...(manager && formData.presentSince ? { presentSince: formData.presentSince } : {}),
         originClass: formData.originClass.trim() || undefined,
         quranLevel: formData.quranLevel.trim() || undefined,
         quranCircle: formData.quranCircle || undefined,
@@ -369,7 +375,7 @@ export const StudentsPage: React.FC = () => {
         created = await studentsApi.create({ ...payload, duplicateOverrideReason: reason.trim() });
       }
       setShowAddModal(false);
-      setFormData((previous) => ({ ...previous, firstName: '', lastName: '', schoolMatricule: '', schoolEntryDate: new Date().toISOString().slice(0, 10), originClass: '', quranLevel: '', quranCircle: '', isBoarder: false, registrationKind: 'NEW', parentFirstName: '', parentLastName: '', parentPhone: '', parentEmail: '', parentAddress: '', parentProfession: '', additionalGuardians: [], supplies: false, fullDay: false, transportZone: null, karate: false, eveningClasses: false, hairCare: false, pharmacyKit: false, emergencyContactName: '', emergencyContactPhone: '', healthNotes: '', schoolItemsProvided: '', placeOfBirth: '', address: '', bloodGroup: '' }));
+      setFormData((previous) => ({ ...previous, firstName: '', lastName: '', schoolMatricule: '', schoolEntryDate: new Date().toISOString().slice(0, 10), presentSince: '', originClass: '', quranLevel: '', quranCircle: '', isBoarder: false, registrationKind: 'NEW', parentFirstName: '', parentLastName: '', parentPhone: '', parentEmail: '', parentAddress: '', parentProfession: '', additionalGuardians: [], supplies: false, fullDay: false, transportZone: null, karate: false, eveningClasses: false, hairCare: false, pharmacyKit: false, emergencyContactName: '', emergencyContactPhone: '', healthNotes: '', schoolItemsProvided: '', placeOfBirth: '', address: '', bloodGroup: '' }));
       await loadData();
       await handleOpenDetails(created.id, manager ? 'documents' : 'overview');
     } catch (error: any) {
@@ -472,7 +478,10 @@ export const StudentsPage: React.FC = () => {
           <h2 className="text-xl font-bold text-slate-800">{t("Enrollment & Student Records")}</h2>
           <p className="text-xs text-slate-500">{t("Individual records and documents")}</p>
         </div>
+        <div className="flex flex-wrap gap-2">
+        {manager && !parentPortal && <button onClick={() => setLateOpen(true)} className="inline-flex items-center justify-center gap-2 rounded-xl border border-amber-300 bg-white px-4 py-2.5 text-sm font-medium text-amber-900 hover:bg-amber-50"><UserCheck className="h-4 w-4" /><span>{t("Saisis en retard")}</span></button>}
         {canRegister && <button onClick={() => setShowAddModal(true)} className="inline-flex items-center justify-center gap-2 rounded-xl bg-amber-600 px-4 py-2.5 text-sm font-medium text-white shadow-md hover:bg-amber-700"><UserPlus className="h-4 w-4" /><span>{t("New enrollment")}</span></button>}
+        </div>
       </div>
 
       <div className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-3 lg:flex-row lg:items-center lg:p-4">
@@ -556,6 +565,7 @@ export const StudentsPage: React.FC = () => {
                 <label className="text-xs font-medium text-slate-700">{t("Blood type")}<select value={formData.bloodGroup} onChange={(e) => setFormData({ ...formData, bloodGroup: e.target.value })} className={inputClass}><option value="">{t("Not provided")}</option>{['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'].map((group) => <option key={group}>{group}</option>)}</select></label>
                 <label className="text-xs font-medium text-slate-700 sm:col-span-2">Matricule historique de l’école (facultatif)<input value={formData.schoolMatricule} onChange={(e) => setFormData({ ...formData, schoolMatricule: e.target.value })} maxLength={100} className={inputClass} /><span className="mt-1 block text-[11px] font-normal text-slate-500">Différent du matricule interne, qui sera généré automatiquement.</span></label>
                 <label className="text-xs font-medium text-slate-700">Date d’entrée dans l’établissement *<input required type="date" max={new Date().toISOString().slice(0,10)} value={formData.schoolEntryDate} onChange={(e) => setFormData({ ...formData, schoolEntryDate: e.target.value })} className={inputClass} /><span className="mt-1 block text-[11px] font-normal text-slate-500">Date réelle d’arrivée à l’école, même antérieure à la plateforme.</span></label>
+                {manager && <label className="text-xs font-medium text-slate-700">{t("Présent à l’école depuis (élève saisi en retard)")}<input type="date" max={new Date().toISOString().slice(0,10)} value={formData.presentSince} onChange={(e) => setFormData({ ...formData, presentSince: e.target.value })} className={inputClass} /><span className="mt-1 block text-[11px] font-normal text-slate-500">{t("Facultatif. Les mensualités depuis cette date sont créées tout de suite.")}</span></label>}
                 <label className="text-xs font-medium text-slate-700">Classe d’origine<input value={formData.originClass} onChange={(e) => setFormData({ ...formData, originClass: e.target.value })} maxLength={400} placeholder="Ancienne classe ou établissement" className={inputClass} /></label>
                 <label className="text-xs font-medium text-slate-700">Niveau du Coran<input value={formData.quranLevel} onChange={(e) => setFormData({ ...formData, quranLevel: e.target.value })} maxLength={400} placeholder="Ex. Sourate, hizb ou niveau" className={inputClass} /></label>
                 {halkhas && <label className="text-xs font-medium text-slate-700 sm:col-span-2">Halkha coranique<select value={formData.quranCircle} onChange={(e) => setFormData({ ...formData, quranCircle: e.target.value })} className={inputClass} dir="rtl"><option value="">À affecter plus tard</option>{quranCircles.map((circle) => <option key={circle} value={circle}>{circle}</option>)}</select><span className="mt-1 block text-left text-[11px] font-normal text-slate-500" dir="ltr">Groupe coranique indépendant de la classe scolaire.</span></label>}
@@ -676,7 +686,10 @@ export const StudentsPage: React.FC = () => {
                 {!selectedStudent.attendances?.length ? <p className="text-xs text-slate-400">{t("No attendance recorded")}</p> : <div className="max-h-56 space-y-2 overflow-auto">{selectedStudent.attendances.map((attendance: any) => <div key={attendance.id} className="flex flex-col gap-1 rounded-lg border border-slate-100 p-3 text-xs sm:flex-row sm:items-center sm:justify-between"><div><b className="text-slate-800">{new Date(attendance.date).toLocaleDateString(locale())}</b><span className="ml-2 text-slate-500">{attendance.classroom?.name || ''}</span>{attendance.reason && <p className="text-[11px] text-slate-500">{attendance.reason}{attendance.justified ? t(" · excused") : ''}</p>}</div><span className="font-semibold text-slate-700">{attendance.status === 'PRESENT' ? t("Present") : attendance.status === 'ABSENT' ? 'Absent' : attendance.status === 'LATE' ? t("Late") : t("Excused")}{attendance.checkInAt ? t(" · arrived at ") + new Date(attendance.checkInAt).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' }) : ''}</span></div>)}</div>}
               </section>
 
-              {canSeeFinances && <section><div className="mb-2 flex flex-wrap items-center justify-between gap-2"><h4 className="text-xs font-bold uppercase text-slate-500">{t("Financial history & invoices")}</h4>{(isAccountant || isDirector) && selectedStudent.parentId && !selectedStudent.departure && <button type="button" onClick={() => setFamilyParentId(selectedStudent.parentId)} className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-900">Payer toute l’année / facture famille</button>}</div>{(() => {
+              {canSeeFinances && <section><div className="mb-2 flex flex-wrap items-center justify-between gap-2"><h4 className="text-xs font-bold uppercase text-slate-500">{t("Financial history & invoices")}</h4><div className="flex flex-wrap gap-2">
+                {manager && selectedStudent.enrollments?.[0] && !selectedStudent.departure && <button type="button" onClick={() => setClassChangeOpen(true)} className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700"><Repeat className="h-3.5 w-3.5" />{t("Changer de classe")}</button>}
+                {(manager || roles.includes('COMPTABLE')) && selectedStudent.enrollments?.[0] && <button type="button" onClick={() => setMissingOpen(true)} className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700"><CalendarPlus className="h-3.5 w-3.5" />{t("Mensualités manquantes")}</button>}
+                {(isAccountant || isDirector) && selectedStudent.parentId && !selectedStudent.departure && <button type="button" onClick={() => setFamilyParentId(selectedStudent.parentId)} className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-900">{t("Payer plusieurs mois / facture famille")}</button>}</div></div>{(() => {
                 const yearly = selectedStudent.tuitionDiscounts?.[0];
                 return <div className="mb-3 flex flex-col gap-2 rounded-lg border border-amber-200 bg-amber-50/60 p-3 text-xs text-amber-900 sm:flex-row sm:items-center sm:justify-between">
                   <div><p className="font-bold">Réduction annuelle sur les mensualités</p>{yearly ? <><p className="mt-0.5">{discountLabel(yearly.type)} : <b>−{Number(yearly.amount).toLocaleString()} FCFA chaque mois</b>, pour toute l’année scolaire.</p>{yearly.reason && <p>{yearly.reason}</p>}<p className="mt-0.5 text-[10px]">{yearly.source === 'CONVERTED' ? 'Reprise de la dernière mensualité réduite' : `Validée par ${yearly.approvedByName || 'la direction'}`} · {new Date(yearly.updatedAt).toLocaleDateString(locale())}</p></> : <p className="mt-0.5 text-amber-800">Aucune : les mensualités sont au tarif normal.</p>}</div>
@@ -708,6 +721,9 @@ export const StudentsPage: React.FC = () => {
         <div className="flex justify-end gap-2"><button type="button" onClick={() => setYearDiscountOpen(false)} className="rounded-lg border px-4 py-2">Annuler</button><button disabled={savingDiscount} className="rounded-lg bg-amber-700 px-4 py-2 font-semibold text-white disabled:opacity-50">{savingDiscount ? 'Enregistrement…' : 'Valider par la direction'}</button></div>
       </form></div>}
       {discountInvoice && selectedStudent && <div className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-900/60 p-4"><form onSubmit={saveDiscount} className="w-full max-w-lg space-y-4 rounded-2xl bg-white p-5 shadow-2xl"><div className="flex items-start justify-between"><div><h3 className="font-bold text-slate-900">Réduction sur {discountInvoice.type === 'TUITION' ? 'la mensualité' : 'l’inscription'}</h3><p className="text-xs text-slate-500">{selectedStudent.firstName} {selectedStudent.lastName} · {discountInvoice.invoiceNumber}</p></div><button type="button" onClick={() => setDiscountInvoice(null)} aria-label="Fermer"><X className="h-5 w-5" /></button></div><div className="rounded-lg bg-slate-50 p-3 text-sm"><p>Montant normal : <b>{Number(discountInvoice.grossAmount || discountInvoice.amount + (discountInvoice.discountAmount || 0)).toLocaleString()} FCFA</b></p><p>Déjà encaissé : <b>{Number(discountInvoice.paidAmount || 0).toLocaleString()} FCFA</b></p></div><label className="block text-sm font-medium">Type<select value={discountForm.type} onChange={e => setDiscountForm({ ...discountForm, type: e.target.value })} className={inputClass}><option value="DISCOUNT">Réduction accordée</option><option value="SOCIAL_CASE">Cas social</option><option value="STAFF_CHILD_NP">Enfant personnel NP</option><option value="STAFF_CHILD_P">Enfant personnel P</option></select></label><label className="block text-sm font-medium">Montant de la réduction (FCFA)<input required type="number" min="0" step="1" max={Number(discountInvoice.grossAmount || discountInvoice.amount + (discountInvoice.discountAmount || 0))} value={discountForm.amount} onChange={e => setDiscountForm({ ...discountForm, amount: e.target.value })} className={inputClass}/></label><label className="block text-sm font-medium">Motif (facultatif)<textarea maxLength={1000} value={discountForm.reason} onChange={e => setDiscountForm({ ...discountForm, reason: e.target.value })} placeholder="Motif facultatif…" className={inputClass}/></label><p className="text-xs text-slate-500">Saisissez 0 pour retirer une réduction existante. Toutes les décisions sont conservées dans le journal d’audit.</p><div className="flex justify-end gap-2"><button type="button" onClick={() => setDiscountInvoice(null)} className="rounded-lg border px-4 py-2">Annuler</button><button disabled={savingDiscount} className="rounded-lg bg-amber-700 px-4 py-2 font-semibold text-white disabled:opacity-50">{savingDiscount ? 'Enregistrement…' : 'Valider par la direction'}</button></div></form></div>}
+      {classChangeOpen && selectedStudent && <ClassChangeModal student={selectedStudent} classes={classes} onClose={() => setClassChangeOpen(false)} onDone={() => { setClassChangeOpen(false); void handleOpenDetails(selectedStudent.id, 'overview'); void loadData(true); }} />}
+      {missingOpen && selectedStudent && <MissingMonthsModal student={selectedStudent} canGenerate={manager} onClose={() => { setMissingOpen(false); void handleOpenDetails(selectedStudent.id, 'overview'); }} onDone={() => undefined} />}
+      {lateOpen && <LateEntriesModal onClose={() => setLateOpen(false)} onDone={() => void loadData(true)} />}
       {familyParentId && <FamilyBillingModal parentId={familyParentId} onClose={() => { setFamilyParentId(null); if (selectedStudent) void handleOpenDetails(selectedStudent.id, 'overview'); }} />}
     </div>
   );

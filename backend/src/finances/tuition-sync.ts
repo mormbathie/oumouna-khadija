@@ -12,6 +12,8 @@ export const currentBillingMonth = (now = new Date()) => now.toISOString().slice
 export async function syncOpenTuition(tx: Prisma.TransactionClient, params: {
   studentId: string; academicYearId: string; profile: FeeOptions; classroom: FeeClass; fromMonth?: string;
   actor: { id: string; name: string; role: string }; reason: string;
+  /** Name of the new class, after a change of class: the open monthly invoices take it in their title. */
+  classroomName?: string;
 }) {
   const fromMonth = params.fromMonth || currentBillingMonth();
   await tx.$queryRaw(Prisma.sql`SELECT id FROM "Invoice" WHERE "studentId" = ${params.studentId} AND "academicYearId" = ${params.academicYearId} AND type = 'TUITION' AND "cancelledAt" IS NULL FOR UPDATE`);
@@ -23,11 +25,16 @@ export async function syncOpenTuition(tx: Prisma.TransactionClient, params: {
     const discount = Number(invoice.discountAmount || 0);
     if (discount > grossAmount) { kept.push(invoice.invoiceNumber); continue; }
     const amount = grossAmount - discount;
-    if (amount === invoice.amount) continue;
+    const title = params.classroomName && invoice.billingMonth && invoice.balance > 0
+      ? `Scolarité ${new Intl.DateTimeFormat('fr-FR', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${invoice.billingMonth}-01T00:00:00Z`))} - ${params.classroomName}` : invoice.title;
+    if (amount === invoice.amount) {
+      if (title !== invoice.title) await tx.invoice.update({ where: { id: invoice.id }, data: { title } });
+      continue;
+    }
     if (amount < invoice.paidAmount) { kept.push(invoice.invoiceNumber); continue; }
     const balance = amount - invoice.paidAmount;
     await tx.invoice.update({ where: { id: invoice.id }, data: {
-      amount, balance, ...(discount > 0 || invoice.grossAmount != null ? { grossAmount } : {}),
+      amount, balance, title, ...(discount > 0 || invoice.grossAmount != null ? { grossAmount } : {}),
       status: balance <= 0 ? InvoiceStatus.PAID : invoice.paidAmount > 0 ? InvoiceStatus.PARTIAL : InvoiceStatus.UNPAID,
     } });
     await tx.businessAudit.create({ data: {

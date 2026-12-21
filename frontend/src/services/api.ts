@@ -182,6 +182,8 @@ export const receiptsApi = {
   verify: (code: string) => api.get(`/receipts/verify/${encodeURIComponent(code)}`).then(r => r.data as ReceiptCheck),
   stamp: () => api.get('/receipts/stamp').then(r => r.data as ReceiptStamp),
   saveStamp: (body: ReceiptStamp) => api.put('/receipts/stamp', body).then(r => r.data as ReceiptStamp),
+  /** The director's stamp and signature, readable by every signed-in account. */
+  marks: () => api.get('/receipts/marks').then(r => r.data as ReceiptStamp),
 };
 
 export const dataTransferApi = {
@@ -411,6 +413,13 @@ export const classesApi = {
 };
 
 export const financesApi = {
+  classChange: (studentId: string, data: { classroomId: string; fromMonth: string; adjustRegistration: boolean; preview?: boolean; version?: string }) =>
+    api.post(`/finances/students/${studentId}/class-change`, data).then((r) => r.data),
+  missingMonths: (studentId: string) => api.get(`/finances/students/${studentId}/missing-months`).then((r) => r.data),
+  generateMissing: (studentId: string, months: string[]) => api.post(`/finances/students/${studentId}/missing-months`, { months }).then((r) => r.data),
+  setEntryDate: (studentId: string, data: { date: string; reason: string }) => api.patch(`/finances/students/${studentId}/entry-date`, data).then((r) => r.data),
+  lateEntries: (since?: string) => api.get('/finances/late-entries', { params: since ? { since } : {} }).then((r) => r.data),
+  fixLateEntries: (data: { since: string; reason: string; studentIds: string[]; preview?: boolean }) => api.post('/finances/late-entries', data).then((r) => r.data),
   activityInvoice: (data: any) => api.post('/finances/activities/invoices', data).then(r=>r.data),
   getStats: (academicYearId?: string) =>
     api.get('/finances/stats', { params: { academicYearId } }).then((r) => r.data),

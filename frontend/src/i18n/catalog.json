@@ -5258,5 +5258,300 @@
     "fr": "Attention : {0} a déjà {1} note(s). Elles seront définitivement supprimées avec la matière. Continuer ?",
     "en": "Warning: {0} already has {1} mark(s). They will be permanently deleted with the subject. Continue?",
     "ar": "تنبيه: لمادة {0} {1} نقطة مسجلة. ستُحذف نهائيًا مع المادة. هل تريد المتابعة؟"
+  },
+  "Changer de classe": {
+    "fr": "Changer de classe",
+    "en": "Change class",
+    "ar": "تغيير القسم"
+  },
+  "{0} est en {1}. Les mois d’avant et les mois déjà payés ne changent pas.": {
+    "fr": "{0} est en {1}. Les mois d’avant et les mois déjà payés ne changent pas.",
+    "en": "{0} is in {1}. Earlier months and months already paid do not change.",
+    "ar": "{0} في {1}. الأشهر السابقة والأشهر المدفوعة لا تتغير."
+  },
+  "Nouvelle classe": {
+    "fr": "Nouvelle classe",
+    "en": "New class",
+    "ar": "القسم الجديد"
+  },
+  "Choisir…": {
+    "fr": "Choisir…",
+    "en": "Choose…",
+    "ar": "اختر…"
+  },
+  "Nouveau tarif à partir de": {
+    "fr": "Nouveau tarif à partir de",
+    "en": "New fee from",
+    "ar": "التعرفة الجديدة ابتداءً من"
+  },
+  "Ajuster l’inscription au tarif de la nouvelle classe": {
+    "fr": "Ajuster l’inscription au tarif de la nouvelle classe",
+    "en": "Adjust registration to the new class fee",
+    "ar": "تعديل رسوم التسجيل حسب تعرفة القسم الجديد"
+  },
+  "Le complément s’encaisse ensuite avec un reçu normal.": {
+    "fr": "Le complément s’encaisse ensuite avec un reçu normal.",
+    "en": "The balance is then collected with a normal receipt.",
+    "ar": "يُحصَّل الفرق بعد ذلك بوصل عادي."
+  },
+  "à partir de {0}": {
+    "fr": "à partir de {0}",
+    "en": "from {0}",
+    "ar": "ابتداءً من {0}"
+  },
+  "{0} par mois": {
+    "fr": "{0} par mois",
+    "en": "{0} per month",
+    "ar": "{0} شهريًا"
+  },
+  "Aucune mensualité à partir de ce mois : les prochaines seront générées au nouveau tarif.": {
+    "fr": "Aucune mensualité à partir de ce mois : les prochaines seront générées au nouveau tarif.",
+    "en": "No monthly fee from this month: the next ones will be generated at the new fee.",
+    "ar": "لا توجد أقساط شهرية ابتداءً من هذا الشهر: ستُنشأ الأقساط القادمة بالتعرفة الجديدة."
+  },
+  "Ancien montant": {
+    "fr": "Ancien montant",
+    "en": "Old amount",
+    "ar": "المبلغ القديم"
+  },
+  "Nouveau montant": {
+    "fr": "Nouveau montant",
+    "en": "New amount",
+    "ar": "المبلغ الجديد"
+  },
+  "Payé": {
+    "fr": "Payé",
+    "en": "Paid",
+    "ar": "مدفوع"
+  },
+  "inchangé": {
+    "fr": "inchangé",
+    "en": "unchanged",
+    "ar": "دون تغيير"
+  },
+  "déjà payé": {
+    "fr": "déjà payé",
+    "en": "already paid",
+    "ar": "مدفوع مسبقًا"
+  },
+  "Différence totale": {
+    "fr": "Différence totale",
+    "en": "Total difference",
+    "ar": "الفرق الإجمالي"
+  },
+  "Chargement…": {
+    "fr": "Chargement…",
+    "en": "Loading…",
+    "ar": "جارٍ التحميل…"
+  },
+  "Voir l’aperçu": {
+    "fr": "Voir l’aperçu",
+    "en": "Preview",
+    "ar": "معاينة"
+  },
+  "Confirmer le changement de classe": {
+    "fr": "Confirmer le changement de classe",
+    "en": "Confirm class change",
+    "ar": "تأكيد تغيير القسم"
+  },
+  "{0} mensualité(s) créée(s) : {1}.": {
+    "fr": "{0} mensualité(s) créée(s) : {1}.",
+    "en": "{0} monthly fee(s) created: {1}.",
+    "ar": "تم إنشاء {0} قسط(أقساط) شهري: {1}."
+  },
+  "Date d’entrée corrigée.": {
+    "fr": "Date d’entrée corrigée.",
+    "en": "Entry date corrected.",
+    "ar": "تم تصحيح تاريخ الالتحاق."
+  },
+  "Mensualités manquantes": {
+    "fr": "Mensualités manquantes",
+    "en": "Missing monthly fees",
+    "ar": "الأقساط الشهرية الناقصة"
+  },
+  "Corriger": {
+    "fr": "Corriger",
+    "en": "Correct",
+    "ar": "تصحيح"
+  },
+  "Date d’entrée à l’école": {
+    "fr": "Date d’entrée à l’école",
+    "en": "School entry date",
+    "ar": "تاريخ الالتحاق بالمدرسة"
+  },
+  "Motif (obligatoire)": {
+    "fr": "Motif (obligatoire)",
+    "en": "Reason (required)",
+    "ar": "السبب (إلزامي)"
+  },
+  "Une date plus ancienne ouvre les mois d’avant.": {
+    "fr": "Une date plus ancienne ouvre les mois d’avant.",
+    "en": "An earlier date opens the previous months.",
+    "ar": "تاريخ أقدم يفتح الأشهر السابقة."
+  },
+  "Aucune mensualité manquante.": {
+    "fr": "Aucune mensualité manquante.",
+    "en": "No missing monthly fee.",
+    "ar": "لا توجد أقساط شهرية ناقصة."
+  },
+  "Générer": {
+    "fr": "Générer",
+    "en": "Generate",
+    "ar": "إنشاء"
+  },
+  "Seuls l’administrateur et le directeur peuvent générer ces mensualités.": {
+    "fr": "Seuls l’administrateur et le directeur peuvent générer ces mensualités.",
+    "en": "Only the administrator and the director can generate these monthly fees.",
+    "ar": "يمكن للمسؤول والمدير فقط إنشاء هذه الأقساط."
+  },
+  "{0} mensualité(s) créée(s) pour {1} élève(s) : {2}.": {
+    "fr": "{0} mensualité(s) créée(s) pour {1} élève(s) : {2}.",
+    "en": "{0} monthly fee(s) created for {1} pupil(s): {2}.",
+    "ar": "تم إنشاء {0} قسط(أقساط) شهري لـ {1} تلميذ(تلاميذ): {2}."
+  },
+  "Élèves saisis en retard": {
+    "fr": "Élèves saisis en retard",
+    "en": "Pupils entered late",
+    "ar": "التلاميذ المسجلون متأخرًا"
+  },
+  "Élèves de l’année dont l’entrée est enregistrée après le premier mois. La correction ramène leur entrée à la date choisie et crée les mensualités manquantes jusqu’au mois en cours.": {
+    "fr": "Élèves de l’année dont l’entrée est enregistrée après le premier mois. La correction ramène leur entrée à la date choisie et crée les mensualités manquantes jusqu’au mois en cours.",
+    "en": "Pupils of the year whose entry is recorded after the first month. The correction moves their entry back to the chosen date and creates the missing monthly fees up to the current month.",
+    "ar": "تلاميذ السنة الذين سُجّل التحاقهم بعد الشهر الأول. يعيد التصحيح تاريخ التحاقهم إلى التاريخ المختار وينشئ الأقساط الناقصة حتى الشهر الحالي."
+  },
+  "Présent à l’école depuis le": {
+    "fr": "Présent à l’école depuis le",
+    "en": "At school since",
+    "ar": "حاضر في المدرسة منذ"
+  },
+  "Aucun élève enregistré après cette date.": {
+    "fr": "Aucun élève enregistré après cette date.",
+    "en": "No pupil recorded after this date.",
+    "ar": "لا يوجد تلميذ مسجل بعد هذا التاريخ."
+  },
+  "Tout cocher": {
+    "fr": "Tout cocher",
+    "en": "Select all",
+    "ar": "تحديد الكل"
+  },
+  "Entrée enregistrée": {
+    "fr": "Entrée enregistrée",
+    "en": "Recorded entry",
+    "ar": "الالتحاق المسجل"
+  },
+  "Mensualités facturées": {
+    "fr": "Mensualités facturées",
+    "en": "Monthly fees billed",
+    "ar": "الأقساط المفوترة"
+  },
+  "Aperçu : rien n’est encore enregistré.": {
+    "fr": "Aperçu : rien n’est encore enregistré.",
+    "en": "Preview: nothing is saved yet.",
+    "ar": "معاينة: لم يُحفظ أي شيء بعد."
+  },
+  "aucune mensualité à créer": {
+    "fr": "aucune mensualité à créer",
+    "en": "no monthly fee to create",
+    "ar": "لا قسط لإنشائه"
+  },
+  "Corriger et créer les mensualités": {
+    "fr": "Corriger et créer les mensualités",
+    "en": "Correct and create the monthly fees",
+    "ar": "تصحيح وإنشاء الأقساط"
+  },
+  "Saisis en retard": {
+    "fr": "Saisis en retard",
+    "en": "Entered late",
+    "ar": "مسجلون متأخرًا"
+  },
+  "Présent à l’école depuis (élève saisi en retard)": {
+    "fr": "Présent à l’école depuis (élève saisi en retard)",
+    "en": "At school since (pupil entered late)",
+    "ar": "حاضر في المدرسة منذ (تلميذ مسجل متأخرًا)"
+  },
+  "Facultatif. Les mensualités depuis cette date sont créées tout de suite.": {
+    "fr": "Facultatif. Les mensualités depuis cette date sont créées tout de suite.",
+    "en": "Optional. The monthly fees since this date are created at once.",
+    "ar": "اختياري. تُنشأ الأقساط منذ هذا التاريخ فورًا."
+  },
+  "Payer plusieurs mois / facture famille": {
+    "fr": "Payer plusieurs mois / facture famille",
+    "en": "Pay several months / family invoice",
+    "ar": "دفع عدة أشهر / فاتورة الأسرة"
+  },
+  "Le PDF n’a pas pu être créé.": {
+    "fr": "Le PDF n’a pas pu être créé.",
+    "en": "The PDF could not be created.",
+    "ar": "تعذر إنشاء ملف PDF."
+  },
+  "Télécharger le PDF": {
+    "fr": "Télécharger le PDF",
+    "en": "Download PDF",
+    "ar": "تنزيل PDF"
+  },
+  "Préparation du document…": {
+    "fr": "Préparation du document…",
+    "en": "Preparing the document…",
+    "ar": "جارٍ تحضير الوثيقة…"
+  },
+  "Avant l’entrée à l’école": {
+    "fr": "Avant l’entrée à l’école",
+    "en": "Before school entry",
+    "ar": "قبل الالتحاق بالمدرسة"
+  },
+  "Après le départ": {
+    "fr": "Après le départ",
+    "en": "After leaving",
+    "ar": "بعد المغادرة"
+  },
+  "Déjà facturé": {
+    "fr": "Déjà facturé",
+    "en": "Already billed",
+    "ar": "مفوتر مسبقًا"
+  },
+  "À vérifier : ancienne mensualité sans mois": {
+    "fr": "À vérifier : ancienne mensualité sans mois",
+    "en": "To check: old monthly fee without a month",
+    "ar": "للتحقق: قسط قديم بدون شهر"
+  },
+  "Pas de mensualité prévue": {
+    "fr": "Pas de mensualité prévue",
+    "en": "No monthly fee planned",
+    "ar": "لا يوجد قسط شهري مقرر"
+  },
+  "Exonéré (réduction totale)": {
+    "fr": "Exonéré (réduction totale)",
+    "en": "Exempt (full discount)",
+    "ar": "معفى (تخفيض كلي)"
+  },
+  "remboursement de réduction enregistré": {
+    "fr": "remboursement de réduction enregistré",
+    "en": "discount refund recorded",
+    "ar": "استرجاع تخفيض مسجل"
+  },
+  "exonéré dans la nouvelle classe : à régler par la comptabilité": {
+    "fr": "exonéré dans la nouvelle classe : à régler par la comptabilité",
+    "en": "exempt in the new class: to be settled by accounting",
+    "ar": "معفى في القسم الجديد: تسويته من طرف المحاسبة"
+  },
+  "déjà payé au-delà du nouveau montant": {
+    "fr": "déjà payé au-delà du nouveau montant",
+    "en": "already paid beyond the new amount",
+    "ar": "مدفوع بما يتجاوز المبلغ الجديد"
+  },
+  "même montant": {
+    "fr": "même montant",
+    "en": "same amount",
+    "ar": "نفس المبلغ"
+  },
+  "Entrée à l’école le {0}": {
+    "fr": "Entrée à l’école le {0}",
+    "en": "Entered school on {0}",
+    "ar": "التحقت بالمدرسة في {0}"
+  },
+  "Entré à l’école le {0}": {
+    "fr": "Entré à l’école le {0}",
+    "en": "Entered school on {0}",
+    "ar": "التحق بالمدرسة في {0}"
   }
 }

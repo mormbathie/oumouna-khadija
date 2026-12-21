@@ -7,9 +7,46 @@ export const escapeHtml = (v:unknown) => String(v ?? '').replace(/[&<>"']/g,c=>(
 export function letterhead(title:string,year=school.year) {
   return `<header><img src="${escapeHtml(new URL(school.logo,window.location.origin).href)}" alt="${escapeHtml(school.name)}"><div><h1>${escapeHtml(school.name)}</h1><p>${escapeHtml(school.address)}</p><p>${escapeHtml(school.phones.join(' / '))}</p><p>${escapeHtml(school.email)} · ${escapeHtml(school.website)}</p></div></header><div class="document-title"><h2>${escapeHtml(title)}</h2><span>${escapeHtml(year)}</span></div>`;
 }
+const DOCUMENT_CSS = `@page{size:A4;margin:15mm}*{box-sizing:border-box}body{font:12px/1.5 Arial,sans-serif;color:#172c25;margin:0}header{display:flex;align-items:center;gap:20px;border-bottom:2px solid #167341;padding-bottom:12px}header img{width:120px;height:115px;object-fit:contain}header h1{font-size:17px;text-transform:uppercase;margin:0;color:#14532d}header p{font-size:11px;margin:3px 0}.document-title{display:flex;justify-content:space-between;align-items:center;margin:16px 0;background:#ecfdf5;padding:12px}.document-title h2{margin:0;font-size:17px}h3{font-size:13px;color:#14532d;border-bottom:1px solid #cbd5e1;padding-bottom:5px;break-after:avoid}section{margin-bottom:15px;break-inside:avoid}table{width:100%;border-collapse:collapse}th,td{padding:7px;border:1px solid #d1ddd5;text-align:start}th{background:#ecfdf5}ul{padding-inline-start:18px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.muted{color:#586a60}.signatures{display:flex;justify-content:space-between;margin-top:30px;padding-top:20px;border-top:1px dashed #9ca3af}footer{margin-top:20px;text-align:center;color:#64748b;font-size:10px}.total{font-weight:bold;background:#ecfdf5}@media print{body{-webkit-print-color-adjust:exact;print-color-adjust:exact}}`;
+/** The whole A4 document (letterhead, body, footer); printed at once when `autoPrint`. */
+export function schoolDocumentHtml(title:string,body:string,year=school.year,autoPrint=true,extraCss='') {
+  return `<!doctype html><html lang="${getLanguage()}" dir="${getLanguage()==='ar'?'rtl':'ltr'}"><head><meta charset="utf-8"><title>${escapeHtml(title)}</title><style>${DOCUMENT_CSS}${extraCss}</style></head><body>${letterhead(title,year)}${body}<footer>${escapeHtml(school.phones.join(' / '))} · ${escapeHtml(school.email)}</footer>${autoPrint?`<script>window.addEventListener('load',()=>{window.focus();window.print()})</script>`:''}</body></html>`;
+}
 export function printSchoolDocument(title:string,body:string,year=school.year) {
   const w=window.open('','_blank','width=900,height=850');if(!w){window.alert(t('Allow pop-ups to print the receipt.'));return;}w.opener=null;
-  w.document.write(`<!doctype html><html lang="${getLanguage()}" dir="${getLanguage()==='ar'?'rtl':'ltr'}"><head><meta charset="utf-8"><title>${escapeHtml(title)}</title><style>@page{size:A4;margin:15mm}*{box-sizing:border-box}body{font:12px/1.5 Arial,sans-serif;color:#172c25;margin:0}header{display:flex;align-items:center;gap:20px;border-bottom:2px solid #167341;padding-bottom:12px}header img{width:120px;height:115px;object-fit:contain}header h1{font-size:17px;text-transform:uppercase;margin:0;color:#14532d}header p{font-size:11px;margin:3px 0}.document-title{display:flex;justify-content:space-between;align-items:center;margin:16px 0;background:#ecfdf5;padding:12px}.document-title h2{margin:0;font-size:17px}h3{font-size:13px;color:#14532d;border-bottom:1px solid #cbd5e1;padding-bottom:5px;break-after:avoid}section{margin-bottom:15px;break-inside:avoid}table{width:100%;border-collapse:collapse}th,td{padding:7px;border:1px solid #d1ddd5;text-align:start}th{background:#ecfdf5}ul{padding-inline-start:18px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.muted{color:#586a60}.signatures{display:flex;justify-content:space-between;margin-top:30px;padding-top:20px;border-top:1px dashed #9ca3af}footer{margin-top:20px;text-align:center;color:#64748b;font-size:10px}.total{font-weight:bold;background:#ecfdf5}@media print{body{-webkit-print-color-adjust:exact;print-color-adjust:exact}}</style></head><body>${letterhead(title,year)}${body}<footer>${escapeHtml(school.phones.join(' / '))} · ${escapeHtml(school.email)}</footer><script>window.addEventListener('load',()=>{window.focus();window.print()})</script></body></html>`);w.document.close();
+  w.document.write(schoolDocumentHtml(title,body,year));w.document.close();
+}
+/**
+ * Same, when the body needs data loaded first (the director's stamp and signature): the window opens at
+ * the click (otherwise the pop-up blocker stops it), then it is filled once the data is there.
+ */
+export async function printSchoolDocumentLater(title:string,body:()=>Promise<string>,year=school.year,extraCss='') {
+  const w=window.open('','_blank','width=900,height=850');if(!w){window.alert(t('Allow pop-ups to print the receipt.'));return;}w.opener=null;
+  w.document.write(`<p style="font:14px Arial;padding:2em">${escapeHtml(t('Préparation du document…'))}</p>`);
+  try { const html=schoolDocumentHtml(title,await body(),year,true,extraCss); w.document.open(); w.document.write(html); w.document.close(); }
+  catch { w.close(); window.alert(t('An error occurred.')); }
+}
+/** The document as a PDF file (A4 pages), images loaded first. */
+export async function downloadSchoolDocument(title:string,body:string,fileName:string,year=school.year,extraCss='') {
+  const [{ default: html2canvas }, { jsPDF }] = await Promise.all([import('html2canvas'), import('jspdf')]);
+  const frame=document.createElement('iframe');frame.setAttribute('aria-hidden','true');
+  Object.assign(frame.style,{position:'fixed',left:'-10000px',top:'0',width:'180mm',height:'297mm',border:'0'});
+  document.body.appendChild(frame);
+  try {
+    const doc=frame.contentDocument!;doc.open();doc.write(schoolDocumentHtml(title,body,year,false,extraCss));doc.close();
+    doc.body.style.background='#fff';
+    await Promise.all(Array.from(doc.images).map(image=>image.complete?Promise.resolve():new Promise(done=>{image.onload=image.onerror=()=>done(null);})));
+    const canvas=await html2canvas(doc.body,{scale:2,backgroundColor:'#ffffff',useCORS:true,logging:false,windowWidth:doc.body.scrollWidth});
+    const pdf=new jsPDF({orientation:'portrait',unit:'mm',format:'a4'});
+    const width=180,pageHeight=277,pxPerMm=canvas.width/width,slice=Math.floor(pageHeight*pxPerMm);
+    for(let top=0,page=0;top<canvas.height;top+=slice,page++){
+      const part=document.createElement('canvas');part.width=canvas.width;part.height=Math.min(slice,canvas.height-top);
+      part.getContext('2d')!.drawImage(canvas,0,top,canvas.width,part.height,0,0,canvas.width,part.height);
+      if(page)pdf.addPage();
+      pdf.addImage(part.toDataURL('image/jpeg',0.92),'JPEG',15,10,width,part.height/pxPerMm);
+    }
+    pdf.save(fileName);
+  } finally { frame.remove(); }
 }
 export function printStudentInformation(student:any) {
   const classroom=student.enrollments?.[0]?.classroom;const program=programFor(classroom);const parent=student.parent || {};const checked=(student.schoolItemsProvided || '').split(',');

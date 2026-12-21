@@ -14,11 +14,13 @@ import { FamilyBillingController } from './family-billing.controller';
 import { FamilyBillingService } from './family-billing.service';
 import { FinancesService } from './finances.service';
 import { FinancesController } from './finances.controller';
+import { TuitionAdjustmentsController } from './tuition-adjustments.controller';
+import { TuitionAdjustmentsService } from './tuition-adjustments.service';
 
 @Module({
   imports: [AuthModule],
-  controllers: [RefundsController, FinancesController, FinanceControlController, MonthlyBillingController, FamilyBillingController],
-  providers: [FamilyBillingService, MonthlyBillingService, RefundsService, RegistrationReportService, FinancesService, FinanceControlService, SchoolMailService, FinancialPdfService,
+  controllers: [RefundsController, FinancesController, FinanceControlController, MonthlyBillingController, FamilyBillingController, TuitionAdjustmentsController],
+  providers: [FamilyBillingService, TuitionAdjustmentsService, MonthlyBillingService, RefundsService, RegistrationReportService, FinancesService, FinanceControlService, SchoolMailService, FinancialPdfService,
     { provide: SCHOOL_MAIL, useExisting: SchoolMailService }, { provide: FINANCIAL_PDF, useExisting: FinancialPdfService }],
   exports: [FinancesService],
 })

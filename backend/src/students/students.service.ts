@@ -2,6 +2,7 @@ import { oustazCircles, oustazOnly } from '../auth/halkha-scope';
 import { seesFamilies, taughtBy, teacherEmails, teaches, withoutFamily } from '../auth/teacher-scope';
 import { findOrCreateParent } from '../parents/parent-identity';
 import { syncOpenTuition } from '../finances/tuition-sync';
+import { createMissingTuition } from '../finances/tuition-rules';
 import { syncRegistrationInvoice } from '../finances/registration-sync';
 import { applyYearDiscountToInvoices } from '../finances/tuition-discount';
 import { feeBreakdown, schoolFees, schoolOptions, validatePersonalOptions, validateProgramAge, validateOptionsForClass, registrationAdjustment, registrationSnapshot } from '../school/school-options';
@@ -297,6 +298,8 @@ export class StudentsService {
     registrationKind?: 'NEW' | 'RENEWAL';
     /** 'IMPORT': brought in from another file (one summary notification instead of one per pupil). */
     source?: 'IMPORT';
+    /** Pupil entered late in the application: at school since this day (administrator and director). */
+    presentSince?: string;
   }, actor: ActingUser) {
     const author = actorStamp(actor);
     const schoolMatricule = String(data.schoolMatricule || '').trim() || null;
@@ -310,8 +313,21 @@ export class StudentsService {
     if (String(data.originClass || '').trim().length > 400) throw new BadRequestException('La classe d’origine ne peut pas dépasser 400 caractères.');
     if (String(data.quranLevel || '').trim().length > 400) throw new BadRequestException('Le niveau du Coran ne peut pas dépasser 400 caractères.');
     const options = schoolOptions(data as any);
-    const selectedClass = data.classroomId ? await this.prisma.classroom.findUnique({ where: { id: data.classroomId }, }) : null;
+    const selectedClass = data.classroomId ? await this.prisma.classroom.findUnique({ where: { id: data.classroomId }, include: { academicYear: true } }) : null;
     if (data.classroomId && !selectedClass) throw new BadRequestException('Classe sélectionnée introuvable.');
+    // "Present at school since": checked before anything is created.
+    let presentSince: Date | null = null;
+    if (data.presentSince) {
+      if (!(actor?.roles || []).some(role => ['ADMIN', 'DIRECTEUR'].includes(role))) throw new ForbiddenException('Seuls l’administrateur et le directeur peuvent indiquer une présence antérieure.');
+      if (!selectedClass) throw new BadRequestException('Choisissez la classe pour indiquer depuis quand l’élève est présent.');
+      const text = String(data.presentSince);
+      presentSince = new Date(`${text}T00:00:00.000Z`);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(text) || Number.isNaN(presentSince.getTime()) || presentSince.toISOString().slice(0, 10) !== text) throw new BadRequestException('« Présent à l’école depuis » : date invalide (AAAA-MM-JJ).');
+      if (text > new Date().toISOString().slice(0, 10)) throw new BadRequestException('« Présent à l’école depuis » ne peut pas être dans le futur.');
+      if (text < selectedClass.academicYear.startDate.toISOString().slice(0, 10) || presentSince > selectedClass.academicYear.endDate) throw new BadRequestException(`« Présent à l’école depuis » doit être dans l’année scolaire ${selectedClass.academicYear.name}.`);
+      if (data.academicYearId && data.academicYearId !== selectedClass.academicYearId) throw new BadRequestException('La classe ne correspond pas à l’année scolaire choisie.');
+      if (!selectedClass.academicYear.isCurrent) throw new BadRequestException('« Présent à l’école depuis » concerne l’année scolaire en cours.');
+    }
     validateProgramAge(selectedClass?.program, data.dateOfBirth);
     validateOptionsForClass(options, selectedClass);
     validatePersonalOptions({ ...options, gender: data.gender });
@@ -408,6 +424,7 @@ export class StudentsService {
             academicYearId,
             status: 'REGISTERED',
             registrationKind,
+            ...(presentSince ? { enrollmentDate: presentSince } : {}),
             registeredById: author.id,
             registeredByName: author.name,
             registeredByRole: author.role,
@@ -445,10 +462,17 @@ export class StudentsService {
       }
     }
 
+    // Present before being saved: the monthly invoices since that day, up to the current month.
+    let lateMonths: { billingMonth: string; amount: number }[] = [];
+    if (presentSince && data.classroomId) {
+      const created = await createMissingTuition(tx, { studentId: student.id, author });
+      lateMonths = created.created.map(row => ({ billingMonth: row.billingMonth, amount: row.amount }));
+    }
     await tx.businessAudit.create({ data: {
       action: 'STUDENT_CREATED', entityId: student.id,
       actorId: author.id, actorName: author.name, actorRole: author.role,
-      details: JSON.stringify({ matricule: student.matricule, schoolEntryDate: student.schoolEntryDate, classroomId: data.classroomId || null, ...(data.source === 'IMPORT' ? { imported: true } : {}) }),
+      details: JSON.stringify({ matricule: student.matricule, schoolEntryDate: student.schoolEntryDate, classroomId: data.classroomId || null, ...(data.source === 'IMPORT' ? { imported: true } : {}),
+        ...(presentSince ? { presentSince: presentSince.toISOString().slice(0, 10), lateMonths } : {}) }),
     } });
     if (duplicates.length) await tx.businessAudit.create({ data: {
       action: 'STUDENT_DUPLICATE_OVERRIDE', entityId: student.id,
@@ -755,6 +779,7 @@ export class StudentsService {
           || monthlyKeys.some(key => data[key] !== undefined && ((current as any)[key] || null) !== ((next as any)[key] || null));
         if (monthlyChanged && classroom) {
           await syncOpenTuition(tx, { studentId: id, academicYearId: classroom.academicYearId, profile: next, classroom, actor: author,
+            ...(data.classroomId && data.classroomId !== enrollment?.classroomId ? { classroomName: classroom.name } : {}),
             reason: 'Mensualité recalculée après modification des options, du régime ou de la classe de l’élève.' });
         }
         await tx.businessAudit.create({ data: {

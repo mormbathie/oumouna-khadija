@@ -1,4 +1,6 @@
-import { printSchoolDocument, escapeHtml } from '../utils/schoolDocuments';
+import { downloadSchoolDocument, escapeHtml, printSchoolDocumentLater } from '../utils/schoolDocuments';
+import { MARKS_CSS, marksHtml, schoolMarks } from '../utils/schoolMarks';
+import type { ReceiptStamp } from '../services/api';
 import { quranBulletinSection } from '../utils/quranBulletin';
 import { useFeatures } from '../auth/FeaturesContext';
 import { SchoolHeader } from '../components/SchoolHeader';
@@ -20,7 +22,7 @@ import { EXAM_KINDS, examTypeLabel } from '../utils/grading';
 
 const fmt = (value: unknown) => Number(value ?? 0).toLocaleString(locale(), { maximumFractionDigits: 2 });
 /** Printable report card: Subject | Scale | Mark | Appreciation, total, average on 10, other evaluations apart. */
-function reportCardHtml(card: any, quranSheet: any) {
+function reportCardHtml(card: any, quranSheet: any, marks?: ReceiptStamp | null) {
   const e = (value: unknown) => escapeHtml(value as any);
   let previousDomain = '';
   const rows = (card.subjectBreakdown || []).map((sub: any) => {
@@ -39,8 +41,12 @@ function reportCardHtml(card: any, quranSheet: any) {
     + `<p style="font-size:15px"><b>${e(t("Moyenne : {0} / 10", [fmt(card.overallAverage)]))}</b> — ${e(t(card.appreciation || ''))}</p>`
     + `<p>${e(t("Student Rank"))}: ${e(card.rank ?? '-')} · ${e(t("Class Average"))}: ${stat(card.classAverage)} · ${e(t("Plus Forte Moyenne"))}: ${stat(card.maxAverage)} · ${e(t("Plus Faible Moyenne"))}: ${stat(card.minAverage)}</p>`
     + others + quranBulletinSection(quranSheet)
-    + `<div class="signatures"><span>${e(t("Teacher"))}</span><span>${e(t("Principal’s Approval"))}</span><span>${e(t("Parent’s Signature"))}</span></div>`;
+    + `<div class="report-signatures"><div><b>${e(t("Visa de l'Enseignant"))}</b></div><div><b>${e(t("Principal’s Approval"))}</b>${marksHtml(marks)}</div><div><b>${e(t("Parent’s Signature"))}</b></div></div>`;
 }
+
+/** Report card boxes: teacher, director (stamp and signature placed automatically), parent. */
+const REPORT_CSS = `${MARKS_CSS}.report-signatures{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-top:24px;break-inside:avoid}.report-signatures>div{min-height:120px;border:1px solid #d1ddd5;border-radius:6px;padding:8px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:6px}`;
+const reportFileName = (card: any) => `bulletin-${String(`${card.student?.firstName || ''}-${card.student?.lastName || ''}`).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9-]+/g, '-')}-${card.term || ''}.pdf`;
 
 const errorText = (err: any) => {
   const message = err?.response?.data?.message || err?.message;
@@ -68,6 +74,9 @@ export const GradesPage: React.FC = () => {
   const [classReportCards, setClassReportCards] = useState<any[]>([]);
   const [selectedReportCard, setSelectedReportCard] = useState<any>(null);
   const [showReportCardModal, setShowReportCardModal] = useState(false);
+  // The director's stamp and signature, shown in the "Visa du Directeur" box (read once, kept in memory).
+  const [reportMarks, setReportMarks] = useState<ReceiptStamp | null>(null);
+  useEffect(() => { if (showReportCardModal) void schoolMarks().then(setReportMarks); }, [showReportCardModal]);
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
@@ -631,8 +640,11 @@ export const GradesPage: React.FC = () => {
                   <p className="text-[10px] text-slate-300">{t("Signature")}</p>
                 </div>
                 <div className="text-center p-3 border border-slate-200 rounded-xl">
-                  <p className="font-bold text-slate-700 mb-10">{t("Principal’s Approval")}</p>
-                  <p className="text-[10px] text-slate-300">{t("Cachet & Signature")}</p>
+                  <p className="font-bold text-slate-700">{t("Principal’s Approval")}</p>
+                  {reportMarks?.stamp || reportMarks?.signature ? <div className="relative mx-auto mt-1 h-24 w-40">
+                    {reportMarks.stamp && <img src={reportMarks.stamp} alt="" className="absolute left-1 top-0 h-24 w-24 object-contain opacity-90" />}
+                    {reportMarks.signature && <img src={reportMarks.signature} alt="" className="absolute bottom-0 right-0 h-16 w-24 object-contain" />}
+                  </div> : <p className="mt-10 text-[10px] text-slate-300">{t("Cachet & Signature")}</p>}
                 </div>
                 <div className="text-center p-3 border border-slate-200 rounded-xl">
                   <p className="font-bold text-slate-700 mb-10">{t("Parent’s Signature")}</p>
@@ -651,11 +663,19 @@ export const GradesPage: React.FC = () => {
                 {t("Close")}</button>
               <button
                 type="button"
-                onClick={() => printSchoolDocument(t("Print Report Card"), reportCardHtml(selectedReportCard, quranSheet), selectedReportCard.academicYear?.name || '2026/2027')}
+                onClick={() => void printSchoolDocumentLater(t("Print Report Card"), async () => reportCardHtml(selectedReportCard, quranSheet, await schoolMarks()), selectedReportCard.academicYear?.name || '2026/2027', REPORT_CSS)}
                 className="inline-flex items-center space-x-1.5 px-4 py-2 bg-amber-600 hover:bg-amber-700 text-white rounded-lg text-xs font-semibold shadow-md"
               >
                 <Printer className="w-3.5 h-3.5" />
                 <span>{t("Print Report Card")}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => void schoolMarks().then(marks => downloadSchoolDocument(t("BULLETIN DE NOTES"), reportCardHtml(selectedReportCard, quranSheet, marks), reportFileName(selectedReportCard), selectedReportCard.academicYear?.name || '2026/2027', REPORT_CSS)).catch(() => window.alert(t("Le PDF n’a pas pu être créé.")))}
+                className="inline-flex items-center space-x-1.5 px-4 py-2 border border-amber-300 bg-white text-amber-800 rounded-lg text-xs font-semibold"
+              >
+                <FileText className="w-3.5 h-3.5" />
+                <span>{t("Télécharger le PDF")}</span>
               </button>
             </div>
           </div>

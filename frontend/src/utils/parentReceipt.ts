@@ -1,32 +1,12 @@
 import QRCode from 'qrcode';
-import { school } from '../config/school';
 import { receiptsApi } from '../services/api';
 import { financialPdfName, financialPrintHtml, htmlToPdf, type ParentSeal } from './financialPrint';
-
-const escapeXml = (value: string) => value.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' }[c]!));
-
-/** The school's round stamp, drawn by the application when no scanned stamp was given. */
-export function defaultStamp(date?: string | Date, label = 'PAYÉ') {
-  const shown = date ? new Date(date).toLocaleDateString('fr-FR') : '';
-  const ink = '#1e3a8a';
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 300" width="300" height="300">
-  <defs><path id="top" d="M 38 150 A 112 112 0 0 1 262 150"/><path id="bottom" d="M 28 150 A 122 122 0 0 0 272 150"/></defs>
-  <g fill="none" stroke="${ink}"><circle cx="150" cy="150" r="142" stroke-width="6"/><circle cx="150" cy="150" r="96" stroke-width="3"/></g>
-  <g fill="${ink}" font-family="Arial, Helvetica, sans-serif" font-weight="700">
-    <text font-size="19" letter-spacing="1"><textPath href="#top" startOffset="50%" text-anchor="middle">${escapeXml(school.name.toUpperCase())}</textPath></text>
-    <text font-size="17" letter-spacing="3"><textPath href="#bottom" startOffset="50%" text-anchor="middle">DAKAR · SÉNÉGAL</textPath></text>
-    <text x="150" y="146" font-size="${label.length > 5 ? 34 : 46}" text-anchor="middle" letter-spacing="2">${escapeXml(label)}</text>
-    <text x="150" y="176" font-size="19" text-anchor="middle">${escapeXml(shown)}</text>
-    <text x="150" y="200" font-size="12" text-anchor="middle" letter-spacing="1">LA DIRECTION</text>
-  </g></svg>`;
-  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
-}
 
 async function sealFor(payment: any): Promise<ParentSeal> {
   const seal = await receiptsApi.seal(payment.id);
   const url = `${window.location.origin}${seal.path}`;
   const qr = await QRCode.toDataURL(url, { margin: 1, width: 360, errorCorrectionLevel: 'M', color: { dark: '#14532d', light: '#ffffff' } });
-  return { qr, url, stamp: seal.stamp || defaultStamp(payment.paymentDate), signature: seal.signature, signerName: seal.signerName, signerTitle: seal.signerTitle || 'La Direction' };
+  return { qr, url, stamp: seal.stamp, signature: seal.signature, signerName: seal.signerName, signerTitle: seal.signerTitle || 'La Direction' };
 }
 
 const refuse = (payment: any, invoice: any) => {

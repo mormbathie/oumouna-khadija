@@ -41,7 +41,7 @@ const ADMIN_LABELS: Record<string, string> = {
   USER_SESSIONS_REVOKED: 'Sessions d’un utilisateur fermées', PRESCHOOL_PICKUP_UNLISTED: 'Enfant récupéré par une personne non autorisée',
   PRESCHOOL_HEALTH_PROFILE_UPDATED: 'Fiche santé préscolaire modifiée', CASHBOOK_CATEGORY_CREATED: 'Catégorie de dépenses créée', CASHBOOK_CATEGORY_UPDATED: 'Catégorie de dépenses modifiée',
   APE_CONTRIBUTION_AMOUNT_SET: 'Montant des cotisations APE modifié', APE_ENTRY_RECORDED: 'Mouvement de la caisse APE', APE_ENTRY_CANCELLED: 'Mouvement de la caisse APE annulé',
-  LEGACY_TUITION_MONTH_CONFIRMED: 'Ancienne mensualité confirmée', TUITION_OPTIONS_ADJUSTED: 'Mensualité ajustée aux options',
+  LEGACY_TUITION_MONTH_CONFIRMED: 'Ancienne mensualité confirmée', STUDENT_CLASS_CHANGED: 'Élève changé de classe', TUITION_MISSING_MONTHS_CREATED: 'Mensualités manquantes créées', STUDENT_ENTRY_DATE_CORRECTED: 'Date d’entrée à l’école corrigée', STUDENT_LATE_ENTRY_CORRECTED: 'Élève saisi en retard : entrée corrigée et mensualités créées', TUITION_OPTIONS_ADJUSTED: 'Mensualité ajustée aux options',
   DIRECTOR_REPORT_SETTINGS_SAVED: 'Réglages des rapports de la direction modifiés',
   PARENT_APE_MEMBER_ADDED: 'Parent ajouté au bureau de l’APE', PARENT_APE_MEMBER_REMOVED: 'Parent retiré du bureau de l’APE',
   SCHOOL_CERTIFICATE_ISSUED: 'Certificat de scolarité établi', SCHOOL_CERTIFICATE_CANCELLED: 'Certificat de scolarité annulé', SUBJECT_DELETED: 'Matière supprimée', APE_ASSIGNMENT_SET: 'Familles attribuées à un membre du bureau de l’APE', APE_CONTRIBUTIONS_MOVED_TO_DECEMBER: 'Cotisations APE rattachées à décembre 2026', APE_DAY_PUPIL_HYGIENE_CANCELLED: 'Cotisations lait de corps et gel douche d’élèves externes annulées',
@@ -49,11 +49,11 @@ const ADMIN_LABELS: Record<string, string> = {
 const ADMIN_LINKS: Record<string, string> = {
   FEATURE_ENABLED: '/features', FEATURE_DISABLED: '/features', FEE_GRID_SAVED: '/fee-settings', TUITION_AUTO_SETTINGS_SAVED: '/finances', STAFF_DOOR_CONFIGURED: '/staff-attendance', STAFF_DOOR_PUNCH_AWAY: '/staff-attendance',
   USER_SESSIONS_REVOKED: '/users', PRESCHOOL_PICKUP_UNLISTED: '/preschool', PRESCHOOL_HEALTH_PROFILE_UPDATED: '/preschool', CASHBOOK_CATEGORY_CREATED: '/cashbook', CASHBOOK_CATEGORY_UPDATED: '/cashbook',
-  APE_CONTRIBUTION_AMOUNT_SET: '/ape', APE_ENTRY_RECORDED: '/ape', APE_ENTRY_CANCELLED: '/ape', LEGACY_TUITION_MONTH_CONFIRMED: '/finances', TUITION_OPTIONS_ADJUSTED: '/finances', DIRECTOR_REPORT_SETTINGS_SAVED: '/reports', PARENT_APE_MEMBER_ADDED: '/parents', PARENT_APE_MEMBER_REMOVED: '/parents', SCHOOL_CERTIFICATE_ISSUED: '/certificates', SCHOOL_CERTIFICATE_CANCELLED: '/certificates', SUBJECT_DELETED: '/classes', APE_ASSIGNMENT_SET: '/ape', APE_CONTRIBUTIONS_MOVED_TO_DECEMBER: '/ape', APE_DAY_PUPIL_HYGIENE_CANCELLED: '/ape',
+  APE_CONTRIBUTION_AMOUNT_SET: '/ape', APE_ENTRY_RECORDED: '/ape', APE_ENTRY_CANCELLED: '/ape', LEGACY_TUITION_MONTH_CONFIRMED: '/finances', TUITION_OPTIONS_ADJUSTED: '/finances', STUDENT_CLASS_CHANGED: '/students', TUITION_MISSING_MONTHS_CREATED: '/students', STUDENT_ENTRY_DATE_CORRECTED: '/students', STUDENT_LATE_ENTRY_CORRECTED: '/students', DIRECTOR_REPORT_SETTINGS_SAVED: '/reports', PARENT_APE_MEMBER_ADDED: '/parents', PARENT_APE_MEMBER_REMOVED: '/parents', SCHOOL_CERTIFICATE_ISSUED: '/certificates', SCHOOL_CERTIFICATE_CANCELLED: '/certificates', SUBJECT_DELETED: '/classes', APE_ASSIGNMENT_SET: '/ape', APE_CONTRIBUTIONS_MOVED_TO_DECEMBER: '/ape', APE_DAY_PUPIL_HYGIENE_CANCELLED: '/ape',
 };
 const ADMIN_CATEGORY: Record<string, InboxCategory> = {
   PRESCHOOL_PICKUP_UNLISTED: 'eleves', PRESCHOOL_HEALTH_PROFILE_UPDATED: 'eleves', APE_CONTRIBUTION_AMOUNT_SET: 'ape', APE_ENTRY_RECORDED: 'ape', APE_ENTRY_CANCELLED: 'ape',
-  LEGACY_TUITION_MONTH_CONFIRMED: 'finances', TUITION_OPTIONS_ADJUSTED: 'finances', CASHBOOK_CATEGORY_CREATED: 'finances', CASHBOOK_CATEGORY_UPDATED: 'finances',
+  LEGACY_TUITION_MONTH_CONFIRMED: 'finances', TUITION_OPTIONS_ADJUSTED: 'finances', STUDENT_CLASS_CHANGED: 'finances', TUITION_MISSING_MONTHS_CREATED: 'finances', STUDENT_ENTRY_DATE_CORRECTED: 'finances', STUDENT_LATE_ENTRY_CORRECTED: 'finances', CASHBOOK_CATEGORY_CREATED: 'finances', CASHBOOK_CATEGORY_UPDATED: 'finances',
 };
 // Payments recorded together are announced from the payments themselves (one notification per collection).
 const ANNOUNCED_ELSEWHERE = new Set(['PAYMENT_BATCH_SETTLED', 'FAMILY_PAYMENT_SETTLED', 'TUITION_YEAR_PAID', 'TUITION_MONTHS_PAID', 'DATABASE_RESTORED', 'DATABASE_RESTORE_UNDONE', 'DIRECTOR_REPORT_SENT']);
@@ -66,6 +66,9 @@ export async function auditEvent(db: Db, audit: Audit): Promise<InboxEvent | nul
   const why = audit.reason ? ` Motif : ${audit.reason}` : '';
   const action = audit.action;
   if (ANNOUNCED_ELSEWHERE.has(action)) return null;
+
+  // A change of class writes one line per invoice changed: one notification, for the change itself.
+  if (action === 'STUDENT_CLASS_CHANGED' && !details.enrollment) return null;
 
   switch (action) {
     case 'STUDENT_CREATED': {

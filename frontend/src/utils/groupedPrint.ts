@@ -1,6 +1,8 @@
 import { school } from '../config/school';
 import { hijriLabel } from './hijri';
 import { FIT_SCRIPT, TWO_PAGE_CSS, htmlToPdf } from './financialPrint';
+import { MARKS_CSS, marksHtml, schoolMarks } from './schoolMarks';
+import type { ReceiptStamp } from '../services/api';
 
 export type GroupedLine = {
   amount: number; title: string; type?: string; billingMonth?: string | null; invoiceNumber?: string;
@@ -46,7 +48,9 @@ export function compactLines(lines: GroupedLine[]) {
   return rows;
 }
 
-export function groupedDocumentHtml(doc: GroupedDocument, autoPrint = true) {
+/** `marks`: the director's stamp and signature, on the electronic receipt (PDF) only. */
+export function groupedDocumentHtml(doc: GroupedDocument, autoPrint = true, marks?: ReceiptStamp | null) {
+  const placed = doc.kind === 'receipt' ? marksHtml(marks) : '';
   const receipt = doc.kind === 'receipt';
   const title = receipt ? 'REÇU DE PAIEMENT — FAMILLE' : 'FACTURE FAMILLE';
   const rows = compactLines(doc.lines);
@@ -62,7 +66,7 @@ export function groupedDocumentHtml(doc: GroupedDocument, autoPrint = true) {
       ${rows.map(row => `<tr><td>${escape(row.pupil)}</td><td>${escape(row.classroom)}</td><td>${escape(row.label)}</td><td class="num">${escape(money(row.amount))}</td></tr>`).join('')}
     </tbody><tfoot><tr><td colspan="3">${receipt ? 'Total reçu' : 'Total à payer'}</td><td class="num">${escape(money(doc.total))}</td></tr></tfoot></table>
     ${receipt ? `<p class="small">Mode de paiement : <strong>${escape(methods[doc.paymentMethod || ''] || doc.paymentMethod || '—')}</strong>${doc.paymentReference ? ` · Référence : <strong>${escape(doc.paymentReference)}</strong>` : ''} · Encaissé par : <strong>${escape(doc.receivedBy || '—')}</strong></p>` : '<p class="small">Cette facture ne constitue pas un reçu de paiement.</p>'}
-    <section class="signatures"><div>Signature du parent / payeur</div><div>Cachet et signature de l’école</div></section>
+    <section class="signatures"><div>Signature du parent / payeur</div><div>${placed || 'Cachet et signature de l’école'}</div></section>
   </article>`;
   return `<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>${escape(title)} · ${escape(doc.reference)}</title><style>
     @page{size:A4 portrait;margin:6mm}*{box-sizing:border-box}body{margin:0;color:#172c25;font:10px/1.35 Arial,Helvetica,sans-serif;background:#fff}
@@ -75,7 +79,7 @@ export function groupedDocumentHtml(doc: GroupedDocument, autoPrint = true) {
     .children{margin:0}table{width:100%;border-collapse:collapse}th,td{border-bottom:1px solid #d7e2dc;padding:1.2mm 1.5mm;text-align:left;vertical-align:top}th{font-size:8.5px;color:#52685d;text-transform:uppercase}
     .num{text-align:right;white-space:nowrap}tfoot td{border-top:1.5px solid #166534;border-bottom:0;font-weight:bold;font-size:12px;color:#14532d}
     .small{margin:0;font-size:9px}
-    .signatures{margin-top:auto;display:grid;grid-template-columns:1fr 1fr;gap:8mm;min-height:11mm;font-size:9px;text-align:center}.signatures div{border-top:1px solid #94aaa0;padding-top:1.5mm}
+    .signatures{margin-top:auto;display:grid;grid-template-columns:1fr 1fr;gap:8mm;min-height:11mm;font-size:9px;text-align:center}${MARKS_CSS}.signatures .school-marks-images{width:44mm;height:20mm}.signatures .school-stamp{width:20mm;height:20mm}.signatures .school-signature{width:24mm;height:14mm}.signatures div{border-top:1px solid #94aaa0;padding-top:1.5mm}
     .cut{display:flex;align-items:center;gap:3mm;color:#64748b;font-size:8px}.cut:before,.cut:after{content:'';flex:1;border-top:1px dashed #94a3b8}
     ${TWO_PAGE_CSS}
     @media screen{body{background:#e8eeeb;padding:8mm}.sheet{background:#fff;box-shadow:0 2px 14px #bbc8c0}}
@@ -91,9 +95,9 @@ export function printGroupedDocument(doc: GroupedDocument) {
 }
 
 /** File name: the family (payer) name followed by the reference. */
-export function downloadGroupedDocument(doc: GroupedDocument) {
+export async function downloadGroupedDocument(doc: GroupedDocument) {
   const clean = (value: string) => value.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z0-9-]+/g, '-').replace(/-+/g, '-').replace(/^-|-$/g, '');
   const pupils = [...new Set(doc.lines.map(line => `${line.student.firstName || ''} ${line.student.lastName || ''}`.trim()))];
   const name = clean(pupils.length === 1 ? pupils[0] : `Famille ${doc.payer?.lastName || pupils[0] || ''}`) || 'famille';
-  return htmlToPdf(groupedDocumentHtml(doc, false), `${name}-${clean(doc.reference)}.pdf`);
+  return htmlToPdf(groupedDocumentHtml(doc, false, doc.kind === 'receipt' ? await schoolMarks() : null), `${name}-${clean(doc.reference)}.pdf`);
 }

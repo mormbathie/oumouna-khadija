@@ -18,6 +18,10 @@ export class ReceiptsController {
   @ApiOperation({ summary: 'Code de vérification, cachet et signature pour l’exemplaire parent' })
   seal(@Param('paymentId') paymentId: string, @CurrentUser() user: any) { return this.service.seal(paymentId, user); }
 
+  @Get('marks')
+  @ApiOperation({ summary: 'Cachet et signature du directeur (images enregistrées), pour tout compte connecté' })
+  marks() { return this.service.stampSettings(); }
+
   @Get('stamp') @Roles('ADMIN', 'DIRECTEUR')
   stamp() { return this.service.stampSettings(); }
 

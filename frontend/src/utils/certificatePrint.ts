@@ -1,12 +1,11 @@
 import QRCode from 'qrcode';
 import { school } from '../config/school';
 import { htmlToPdf } from './financialPrint';
-import { defaultStamp } from './parentReceipt';
 import type { CertificateContent, CertificateDocument } from '../services/api';
 
 const escape = (value: unknown) => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
 
-export type CertificateSeal = { qr: string; url: string; stamp: string; signature: string | null };
+export type CertificateSeal = { qr: string; url: string; stamp: string | null; signature: string | null };
 
 /** The certificate as an A4 page. Without a seal it is a preview (no number, no QR code). */
 export function certificateHtml(content: CertificateContent, options: { number?: string; signerName: string; signerTitle: string; seal?: CertificateSeal; cancelled?: boolean; autoPrint?: boolean }) {
@@ -46,7 +45,7 @@ export function certificateHtml(content: CertificateContent, options: { number?:
   <div class="bottom">
     ${seal ? `<div class="qr"><img src="${escape(seal.qr)}" alt="QR code"><span><strong>Vérifier ce certificat</strong>Scannez le QR code : la page de l’école confirme qu’il a bien été délivré.<small>${escape(seal.url.replace(/^https?:\/\//, ''))}</small></span></div>` : '<div></div>'}
     <div class="sign"><div class="role">${escape(options.signerTitle || 'La Direction')}</div>
-      ${seal ? `<div class="marks"><img class="stamp" src="${escape(seal.stamp)}" alt="Cachet">${seal.signature ? `<img class="signature" src="${escape(seal.signature)}" alt="Signature">` : ''}</div>` : '<div class="blank"></div>'}
+      ${seal ? `<div class="marks">${seal.stamp ? `<img class="stamp" src="${escape(seal.stamp)}" alt="Cachet">` : ''}${seal.signature ? `<img class="signature" src="${escape(seal.signature)}" alt="Signature">` : ''}</div>` : '<div class="blank"></div>'}
       <div>${escape(options.signerName)}</div></div>
   </div>
   <footer>${escape(school.name)} · ${escape(school.address)} · ${escape(school.website)}</footer>
@@ -57,7 +56,7 @@ export function certificateHtml(content: CertificateContent, options: { number?:
 async function sealOf(document: CertificateDocument): Promise<CertificateSeal> {
   const url = `${window.location.origin}${document.seal.path}`;
   const qr = await QRCode.toDataURL(url, { margin: 1, width: 360, errorCorrectionLevel: 'M', color: { dark: '#14532d', light: '#ffffff' } });
-  return { qr, url, stamp: document.seal.stamp || defaultStamp(document.certificate.issuedOn, 'CERTIFIÉ'), signature: document.seal.signature };
+  return { qr, url, stamp: document.seal.stamp || null, signature: document.seal.signature };
 }
 
 const fileName = (document: CertificateDocument) => {

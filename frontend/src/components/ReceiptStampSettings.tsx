@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { CheckCircle2, ImageUp, Loader2, Stamp, Trash2 } from 'lucide-react';
 import { receiptsApi, type ReceiptStamp } from '../services/api';
-import { defaultStamp } from '../utils/parentReceipt';
+import { forgetSchoolMarks } from '../utils/schoolMarks';
 
 /** Photo or scan → PNG with a transparent background (the white paper disappears), at most 600 px. */
 async function cleanImage(file: File) {
@@ -45,22 +45,21 @@ export function ReceiptStampSettings() {
   const save = async () => {
     if (!value) return;
     setSaving(true); setError(''); setMessage('');
-    try { setValue(await receiptsApi.saveStamp(value)); setMessage('Enregistré : les prochains reçus téléchargés par les parents porteront ce cachet et cette signature.'); }
+    try { setValue(await receiptsApi.saveStamp(value)); forgetSchoolMarks(); setMessage('Enregistré : les prochains reçus PDF et les bulletins porteront ce cachet et cette signature.'); }
     catch (e: any) { setError(e?.response?.data?.message || 'Enregistrement impossible.'); }
     finally { setSaving(false); }
   };
 
   return <section className="rounded-2xl border border-stone-200 bg-white p-5" data-live-pause="">
-    <h3 className="flex items-center gap-2 font-bold text-stone-900"><Stamp className="h-5 w-5 text-blue-800" />Cachet et signature des reçus parents</h3>
-    <p className="mt-1 text-sm text-stone-600">Les reçus que les parents téléchargent depuis l’application portent un QR code de vérification, le cachet et la signature de l’école. Sans image enregistrée, un cachet rond est dessiné automatiquement.</p>
+    <h3 className="flex items-center gap-2 font-bold text-stone-900"><Stamp className="h-5 w-5 text-blue-800" />Cachet et signature du directeur</h3>
+    <p className="mt-1 text-sm text-stone-600">Posés automatiquement sur les reçus PDF (individuels et groupés), les certificats et les bulletins (case « Visa du Directeur »). Images PNG au fond transparent de préférence. Sans image enregistrée, rien ne s’affiche : les reçus imprimés gardent une case vide pour le cachet à la main.</p>
     {!value ? <p className="mt-4 text-sm text-stone-500">{error || 'Chargement…'}</p> : <>
       <div className="mt-4 grid gap-4 sm:grid-cols-2">
         {(['stamp', 'signature'] as const).map(key => <div key={key} className="rounded-xl border border-stone-200 p-4">
           <p className="text-sm font-semibold text-stone-800">{key === 'stamp' ? 'Cachet de l’école' : 'Signature'}</p>
           <div className="mt-2 grid h-36 place-items-center rounded-lg bg-[repeating-conic-gradient(#f5f5f4_0_25%,#fff_0_50%)] bg-[length:16px_16px]">
-            {value[key] ? <img src={value[key]!} alt="" className="max-h-32 max-w-full object-contain" /> : key === 'stamp' ? <img src={defaultStamp(new Date())} alt="Cachet automatique" className="h-32 w-32 opacity-90" /> : <span className="px-4 text-center text-xs text-stone-500">Pas de signature : seul le titre ci-dessous est écrit.</span>}
+            {value[key] ? <img src={value[key]!} alt="" className="max-h-32 max-w-full object-contain" />  : key === 'stamp' ? <span className="px-4 text-center text-xs text-stone-500">Aucun cachet enregistré</span> : <span className="px-4 text-center text-xs text-stone-500">Pas de signature : seul le titre ci-dessous est écrit.</span>}
           </div>
-          {!value[key] && key === 'stamp' && <p className="mt-1 text-xs text-stone-500">Cachet automatique (en attendant le vrai).</p>}
           <div className="mt-3 flex flex-wrap gap-2">
             <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-stone-300 px-3 py-2 text-sm font-semibold text-stone-700 hover:bg-stone-50"><ImageUp className="h-4 w-4" />{value[key] ? 'Changer' : 'Ajouter une photo'}
               <input type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" onChange={e => { void pick(key, e.target.files?.[0]); e.target.value = ''; }} /></label>
