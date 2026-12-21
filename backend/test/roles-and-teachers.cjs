@@ -55,6 +55,37 @@ const { requestedRoles } = require('../dist/src/users/users.service');
     assert.ok(mine.every(s => s.parent?.phone === '770001122'), 'a teacher-parent sees the family of their own children');
     assert.equal((await students.findOne(child.id, as(other, ['ENSEIGNANT', 'PARENT']))).id, child.id);
 
+    // Roles add up: a teacher who is also accountant sees every pupil and every class, like the accountant.
+    const second = await db.classroom.create({ data: { name: `${tag}-B`, level: 'CE1', academicYearId: year.id } });
+    ids.classes.push(second.id);
+    const outside = await db.student.create({ data: { matricule: `${tag}-3`, firstName: 'Ibou', lastName: tag, gender: 'MALE', dateOfBirth: new Date('2018-01-01'), parentId: parent.id, enrollments: { create: { classroomId: second.id, academicYearId: year.id } } } });
+    ids.students.push(outside.id);
+    const accountant = { userId: 'qa-accountant', username: 'qa-accountant', email: 'qa-accountant@qa.test', roles: ['COMPTABLE'] };
+    const everyone = (await students.findAll({}, accountant)).map(s => s.id).sort();
+    const allClasses = (await classes.findAll(accountant)).map(c => c.id).sort();
+    assert.ok(everyone.includes(outside.id) && everyone.includes(child.id));
+    for (const combo of [['ENSEIGNANT', 'COMPTABLE'], ['COMPTABLE', 'ENSEIGNANT'], ['ENSEIGNANT', 'COMPTABLE', 'PARENT'], ['OUSTAZ', 'COMPTABLE'], ['PARENT', 'COMPTABLE'], ['ENSEIGNANT', 'DIRECTEUR']]) {
+      const who = as(arabic, combo);
+      const list = await students.findAll({}, who);
+      assert.deepEqual(list.map(s => s.id).sort(), everyone, `${combo} sees every pupil`);
+      const row = list.find(s => s.id === outside.id);
+      assert.equal(row.parent?.phone, '770001122', `${combo} sees the families`);
+      assert.ok(Array.isArray(row.invoices), `${combo} sees the payments`);
+      assert.equal((await students.findAll({ classId: second.id }, who)).map(s => s.id).join(), outside.id, `${combo} filters any class`);
+      assert.equal((await students.findOne(outside.id, who)).id, outside.id, `${combo} opens a pupil of another class`);
+      assert.deepEqual((await classes.findAll(who)).map(c => c.id).sort(), allClasses, `${combo} sees every class`);
+      assert.equal((await classes.findOne(second.id, who)).id, second.id);
+    }
+    // Teacher and attendance officer: every class, his own in full.
+    const gate = await classes.findAll(as(arabic, ['ENSEIGNANT', 'CONTROLEUR_PRESENCE']));
+    assert.deepEqual(gate.map(c => c.id).sort(), allClasses, 'teacher + attendance officer sees every class');
+    assert.ok(gate.find(c => c.id === classroom.id).coTeachers, 'his own class in full');
+    // The narrow views are unchanged for a single role.
+    assert.deepEqual((await students.findAll({}, as(arabic))).map(s => s.id), [pupil.id], 'a teacher alone: his classes only');
+    assert.equal((await classes.findAll(as(arabic))).length, 1);
+    await assert.rejects(students.findOne(outside.id, as(arabic)), /non trouvé/);
+    await assert.rejects(classes.findOne(second.id, as(arabic)), /non trouvée/);
+
     // Roles: several at once, kept in priority order; unknown roles refused.
     assert.deepEqual(requestedRoles({ roles: ['parent', 'COMPTABLE', 'ENSEIGNANT'] }), ['COMPTABLE', 'ENSEIGNANT', 'PARENT']);
     assert.deepEqual(requestedRoles({ role: 'DIRECTEUR' }), ['DIRECTEUR']);
@@ -65,7 +96,7 @@ const { requestedRoles } = require('../dist/src/users/users.service');
     const auth = new AuthService({ get: () => undefined }, db);
     assert.equal(await auth.resolveLogin('77 000 11 22'), other.username);
     assert.equal(await auth.resolveLogin(main.username), main.username, 'usernames unchanged');
-    console.log('PASS: co-teachers see their pupils but not the families, teacher-parents see their children, several roles, phone sign-in');
+    console.log('PASS: co-teachers see their pupils but not the families, teacher-parents see their children, roles add up (accountant, director and teacher, parent or oustaz), phone sign-in');
   } finally {
     await db.student.deleteMany({ where: { id: { in: ids.students } } });
     await db.classroom.deleteMany({ where: { id: { in: ids.classes } } });

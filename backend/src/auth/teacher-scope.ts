@@ -27,8 +27,15 @@ export const CLOCKING_ROLES = ['ENSEIGNANT', 'OUSTAZ'] as const;
 export const clocksIn = (user: { role?: string | null; roles?: string[] | null } | null | undefined) => CLOCKING_ROLES.some(role => holdsRole(user, role));
 export const clockingStaffWhere = { OR: [{ role: { in: ['ENSEIGNANT', 'OUSTAZ'] as ('ENSEIGNANT' | 'OUSTAZ')[] } }, { roles: { hasSome: ['ENSEIGNANT', 'OUSTAZ'] } }] };
 
+/** Roles that see every pupil of the school, with their family (administration). */
+export const SCHOOL_WIDE_ROLES = ['ADMIN', 'DIRECTEUR', 'COMPTABLE'];
+/**
+ * Holds a role that sees the whole school. Roles add up: a teacher (or oustaz, or parent) who is also
+ * accountant sees everything the accountant sees; the narrower view of the other role never limits him.
+ */
+export const seesWholeSchool = (roles: string[] | null | undefined) => Boolean(roles?.some(role => SCHOOL_WIDE_ROLES.includes(String(role).toUpperCase())));
 /** Parents, guardians and their phone numbers are for the administration only (admin, director, accountant), not for teachers. */
-export const seesFamilies = (roles: string[] | null | undefined) => Boolean(roles?.some(role => ['ADMIN', 'DIRECTEUR', 'COMPTABLE'].includes(role)));
+export const seesFamilies = seesWholeSchool;
 
 /** Removes the family from a pupil record shown to a teacher. */
 export function withoutFamily<T extends Record<string, any>>(student: T): T {

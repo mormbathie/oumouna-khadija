@@ -63,7 +63,8 @@ export const StudentsPage: React.FC = () => {
   const { data: islamicToday } = useIslamicToday(teacherHome);
   const isAccountant = roles.includes('COMPTABLE') || roles.includes('ADMIN');
   const canRegister = manager || roles.includes('COMPTABLE');
-  const canSeeFinances = manager || (!roles.includes('ENSEIGNANT') && (roles.includes('COMPTABLE') || roles.includes('PARENT')));
+  // Roles add up: an accountant who also teaches still sees the payments.
+  const canSeeFinances = manager || roles.includes('COMPTABLE') || (!roles.includes('ENSEIGNANT') && roles.includes('PARENT'));
   const parentPortal = roles.includes('PARENT') && !roles.some((role) => ['ADMIN', 'DIRECTEUR', 'COMPTABLE', 'ENSEIGNANT'].includes(role));
 
   const [students, setStudents] = useState<any[]>([]);

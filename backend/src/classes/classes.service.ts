@@ -1,4 +1,4 @@
-import { seesFamilies, taughtBy, teaches } from '../auth/teacher-scope';
+import { seesFamilies, seesWholeSchool, taughtBy, teaches } from '../auth/teacher-scope';
 import { PROGRAMS, LEVELS, schoolFees, optionTariffs } from '../school/school-options';
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
@@ -20,9 +20,12 @@ export class ClassesService {
 
   async findAll(requester?: any) {
     const roles: string[] = requester?.roles || [];
-    const managesAll = roles.includes('ADMIN') || roles.includes('DIRECTEUR');
-    if (roles.includes('CONTROLEUR_PRESENCE') && !managesAll && !roles.includes('ENSEIGNANT')) {
-      return this.pedagogicalOrder(await this.prisma.classroom.findMany({
+    // Roles add up: the accountant sees every class even when he also teaches.
+    const managesAll = seesWholeSchool(roles);
+    const teacher = roles.includes('ENSEIGNANT') && !managesAll;
+    if (roles.includes('CONTROLEUR_PRESENCE') && !managesAll) {
+      // The attendance officer sees every class (name and size); when he also teaches, his own classes in full.
+      const all = await this.prisma.classroom.findMany({
         where: { academicYear: { isCurrent: true } },
         select: {
           id: true,
@@ -32,9 +35,16 @@ export class ClassesService {
           _count: { select: { enrollments: { where: { status: 'REGISTERED', student: { status: 'ACTIVE' } } } } },
         },
         orderBy: { level: 'asc' },
-      }));
+      });
+      const own = teacher ? await this.teacherClasses(requester) : [];
+      return this.pedagogicalOrder(all.map(classroom => own.find(item => item.id === classroom.id) || classroom));
     }
-    if (roles.includes('ENSEIGNANT') && !managesAll) {
+    if (teacher) return this.pedagogicalOrder(await this.teacherClasses(requester));
+    return this.allClasses();
+  }
+
+  /** Current-year classes taught by this account (main teacher or co-teacher). */
+  private async teacherClasses(requester: any) {
       if (!requester.email) return [];
       const assignedClasses = await this.prisma.classroom.findMany({
         where: { academicYear: { isCurrent: true }, ...taughtBy(requester.email) },
@@ -46,8 +56,10 @@ export class ClassesService {
         },
         orderBy: { level: 'asc' },
       });
-      return this.pedagogicalOrder(assignedClasses.map(classroom => ({ ...classroom, effectiveRegistrationFee: schoolFees({}, classroom).registrationFee })));
-    }
+      return assignedClasses.map(classroom => ({ ...classroom, effectiveRegistrationFee: schoolFees({}, classroom).registrationFee }));
+  }
+
+  private async allClasses() {
     const classrooms = await this.prisma.classroom.findMany({
       where: { academicYear: { isCurrent: true } },
       include: {
@@ -69,7 +81,7 @@ export class ClassesService {
 
   async findOne(id: string, requester?: any) {
     const roles: string[] = requester?.roles || [];
-    const isTeacher = roles.includes('ENSEIGNANT') && !roles.includes('ADMIN') && !roles.includes('DIRECTEUR');
+    const isTeacher = roles.includes('ENSEIGNANT') && !seesWholeSchool(roles);
     const classroom = await this.prisma.classroom.findUnique({
       where: { id },
       include: {

@@ -40,6 +40,10 @@ function clockingText(record: any) {
 /** Administration, management and accounting. */
 function ManagerHome() {
   const amounts = useHiddenAmounts();
+  // Roles add up: an accountant or director who also teaches (or is oustaz) keeps his clocking card.
+  const { user } = useAuth();
+  const { isEnabled } = useFeatures();
+  const clocks = isEnabled('staffAttendance') && (user?.roles || []).some(role => ['ENSEIGNANT', 'OUSTAZ'].includes(role.toUpperCase()));
   const [detail, setDetail] = useState<TransactionDetail | null>(null);
   const closeDetail = useCallback(() => setDetail(null), []);
   const [data, setData] = useState<any>(null);
@@ -60,7 +64,7 @@ function ManagerHome() {
         { label: 'Présence', value: rate === null || rate === undefined ? '—' : `${rate.toLocaleString('fr-FR')} %`, tone: 'text-emerald-700' },
       ]} />
       <Shortcuts items={[
-        { to: '/students?new=1', label: 'Inscrire' }, { to: '/finances' }, { to: '/attendance/scan' }, { to: '/attendance' },
+        ...(clocks ? [{ to: '/teacher-badge', label: 'Badger' }] : []), { to: '/students?new=1', label: 'Inscrire' }, { to: '/finances' }, { to: '/attendance/scan' }, { to: '/attendance' },
         { to: '/reports', label: 'Bilan' }, { to: '/cashbook' }, { to: '/grades' }, { to: '/staff-attendance' }, { to: '/classes' },
       ]} />
     </HomeCard>

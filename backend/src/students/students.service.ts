@@ -1,5 +1,5 @@
 import { oustazCircles, oustazOnly } from '../auth/halkha-scope';
-import { seesFamilies, taughtBy, teacherEmails, teaches, withoutFamily } from '../auth/teacher-scope';
+import { seesFamilies, seesWholeSchool, taughtBy, teacherEmails, teaches, withoutFamily } from '../auth/teacher-scope';
 import { findOrCreateParent } from '../parents/parent-identity';
 import { syncOpenTuition } from '../finances/tuition-sync';
 import { createMissingTuition } from '../finances/tuition-rules';
@@ -51,10 +51,11 @@ export class StudentsService {
     }
 
     const roles: string[] = requester?.roles || [];
-    const isManager = roles.includes('ADMIN') || roles.includes('DIRECTEUR');
-    const isTeacher = roles.includes('ENSEIGNANT') && !isManager;
-    const isOustaz = oustazOnly(roles) && !roles.includes('COMPTABLE');
-    if (!isManager && roles.includes('PARENT') && !isTeacher && !isOustaz) {
+    // Roles add up: the teacher's, oustaz's or parent's narrower view only applies without an administration role.
+    const wholeSchool = seesWholeSchool(roles);
+    const isTeacher = roles.includes('ENSEIGNANT') && !wholeSchool;
+    const isOustaz = oustazOnly(roles) && !wholeSchool;
+    if (!wholeSchool && roles.includes('PARENT') && !isTeacher && !isOustaz) {
       where.AND = [...(where.AND || []), await parentStudentScope(this.prisma, requester)];
     } else if (isTeacher || isOustaz) {
       // Pupils of the teacher's classes, of the oustaz's halkhas, and their own children when they are parents too.
@@ -119,9 +120,10 @@ export class StudentsService {
   async findOne(id: string, requester: any) {
     const roles: string[] = requester?.roles || [];
     const isManager = roles.includes('ADMIN') || roles.includes('DIRECTEUR');
-    const isTeacher = roles.includes('ENSEIGNANT') && !isManager;
-    const isOustaz = oustazOnly(roles) && !roles.includes('COMPTABLE');
-    const isParent = !isManager && !isTeacher && !isOustaz && roles.includes('PARENT');
+    const wholeSchool = seesWholeSchool(roles);
+    const isTeacher = roles.includes('ENSEIGNANT') && !wholeSchool;
+    const isOustaz = oustazOnly(roles) && !wholeSchool;
+    const isParent = !wholeSchool && !isTeacher && !isOustaz && roles.includes('PARENT');
     const parentScope = isParent ? await parentStudentScope(this.prisma, requester) : null;
     const student = await this.prisma.student.findUnique({
       where: { id },
@@ -164,7 +166,7 @@ export class StudentsService {
     if (parentScope && !(await this.prisma.student.count({ where: { AND: [{ id }, parentScope] } }))) {
       throw new NotFoundException(`Élève avec l'ID ${id} non trouvé`);
     }
-    if (!isManager && (roles.includes('ENSEIGNANT') || isOustaz) && !(await this.staffReaches(student, roles, isOustaz, requester))) {
+    if ((isTeacher || isOustaz) && !(await this.staffReaches(student, roles, isOustaz, requester))) {
       throw new NotFoundException(`Élève avec l'ID ${id} non trouvé`);
     }
     if (roles.includes('COMPTABLE') && !isManager) {
@@ -206,9 +208,9 @@ export class StudentsService {
 
   async getPhoto(id: string, requester: any) {
     const roles: string[] = requester?.roles || [];
-    const isManager = roles.includes('ADMIN') || roles.includes('DIRECTEUR');
-    const isTeacher = roles.includes('ENSEIGNANT') && !isManager;
-    const isOustaz = oustazOnly(roles) && !roles.includes('COMPTABLE');
+    const wholeSchool = seesWholeSchool(roles);
+    const isTeacher = roles.includes('ENSEIGNANT') && !wholeSchool;
+    const isOustaz = oustazOnly(roles) && !wholeSchool;
     const scannerOnly = roles.includes('CONTROLEUR_PRESENCE') &&
       !roles.some((role) => ['ADMIN', 'DIRECTEUR', 'COMPTABLE', 'ENSEIGNANT', 'PARENT'].includes(role));
 
@@ -225,7 +227,7 @@ export class StudentsService {
     });
     if (!student) throw new NotFoundException('Élève introuvable.');
 
-    if (!scannerOnly && !isManager && roles.includes('PARENT') && !isTeacher && !isOustaz &&
+    if (!scannerOnly && !wholeSchool && roles.includes('PARENT') && !isTeacher && !isOustaz &&
         !(await this.prisma.student.count({ where: { AND: [{ id }, await parentStudentScope(this.prisma, requester)] } }))) {
       throw new NotFoundException('Élève introuvable.');
     }
