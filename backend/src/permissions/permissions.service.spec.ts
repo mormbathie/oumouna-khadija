@@ -38,7 +38,7 @@ describe('ClassesController with access rights', () => {
   const setup = async () => {
     const permissions = new PermissionsService(prisma()); await permissions.reload();
     const classes: any = { create: jest.fn(async () => ({})), update: jest.fn(async () => ({})) };
-    return { classes, controller: new ClassesController(classes, permissions) };
+    return { classes, controller: new ClassesController(classes, permissions, {} as any) };
   };
 
   it('lets the accountant create a class but drops the amounts and inherits them', async () => {

@@ -14,6 +14,7 @@ import {
   X
 } from 'lucide-react';
 import { classesApi, permissionsApi } from '../services/api';
+import { ClassGroupsModal } from '../components/ClassGroupsModal';
 import { useAuth } from '../auth/AuthContext';
 
 const defaultProgram = programs[0];
@@ -34,6 +35,9 @@ export const ClassesPage: React.FC = () => {
   const canAssignTeachers = isAdmin || Boolean(rights['classes.teachers']);
   const canManageSubjects = isAdmin || Boolean(rights['subjects.manage']);
   const canSeeTeachers = hasRole(['ADMIN', 'DIRECTEUR', 'COMPTABLE']);
+  // Class shared by several teachers (girls / boys…): its groups, set by the direction.
+  const canManageGroups = hasRole(['ADMIN', 'DIRECTEUR']);
+  const [groupsOf, setGroupsOf] = useState<string | null>(null);
   const [teachers, setTeachers] = useState<any[]>([]);
   const [classes, setClasses] = useState<any[]>([]);
   const [subjects, setSubjects] = useState<any[]>([]);
@@ -254,7 +258,11 @@ export const ClassesPage: React.FC = () => {
                 </p>
                 {c.coTeachers?.length > 0 && <p className="mt-0.5 text-xs text-slate-500">Autres professeurs : {c.coTeachers.map((row: any) => `${row.user.firstName} ${row.user.lastName}`).join(', ')}</p>}
               </div>
-              {canManageClasses && <button type="button" onClick={() => editClass(c)} className="inline-flex items-center gap-1.5 rounded-lg border border-amber-200 px-3 py-2 text-xs font-semibold text-amber-800 hover:bg-amber-50"><Pencil className="h-3.5 w-3.5" />{t("Edit class")}</button>}
+              {c.groups?.length > 0 && <div className="flex flex-wrap gap-1.5">{c.groups.map((group: any) => <span key={group.id} className="rounded-full bg-violet-50 px-2.5 py-1 text-[11px] font-semibold text-violet-800">{group.name} · {group._count?.enrollments ?? 0} · {group.teacher ? `${group.teacher.firstName} ${group.teacher.lastName}` : t('sans enseignant')}</span>)}</div>}
+              {(canManageClasses || canManageGroups) && <div className="flex flex-wrap gap-2">
+                {canManageClasses && <button type="button" onClick={() => editClass(c)} className="inline-flex items-center gap-1.5 rounded-lg border border-amber-200 px-3 py-2 text-xs font-semibold text-amber-800 hover:bg-amber-50"><Pencil className="h-3.5 w-3.5" />{t("Edit class")}</button>}
+                {canManageGroups && <button type="button" onClick={() => setGroupsOf(c.id)} className="inline-flex items-center gap-1.5 rounded-lg border border-violet-200 px-3 py-2 text-xs font-semibold text-violet-800 hover:bg-violet-50"><Users className="h-3.5 w-3.5" />{t('Groupes')}{c.groups?.length ? ` (${c.groups.length})` : ''}</button>}
+              </div>}
 
               {canAssignTeachers && <label className="block text-xs font-medium text-slate-600">{t("Assign a teacher")}<select value={c.teacherId || ''} onChange={(event) => void handleAssignTeacher(c.id, event.target.value)} className="mt-1 w-full rounded-lg border border-slate-200 bg-white p-2 text-xs"><option value="">{t("No teacher")}</option>{teachers.map((teacher) => <option key={teacher.id} value={teacher.id}>{teacher.firstName} {teacher.lastName} · {teacher.email}</option>)}</select></label>}
               {canAssignTeachers && teachers.length > 0 && <details className="rounded-lg border border-slate-200 p-2 text-xs"><summary className="cursor-pointer font-medium text-slate-600">Autres professeurs de la classe ({c.coTeachers?.length || 0}) — arabe, Coran, sport…</summary>
@@ -309,6 +317,8 @@ export const ClassesPage: React.FC = () => {
           </tbody>
         </table>
       </div>
+
+      {groupsOf && canManageGroups && <ClassGroupsModal classroomId={groupsOf} onClose={() => setGroupsOf(null)} onSaved={() => void loadData(true)} />}
 
       {/* Modal: Create a class */}
       {showClassModal && canManageClasses && (

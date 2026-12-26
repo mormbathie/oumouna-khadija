@@ -1,7 +1,7 @@
-import { taughtBy, teacherEmails, teaches } from '../auth/teacher-scope';
+import { pupilsTaughtBy, seesWholeSchool, taughtBy, teacherEmails, teaches } from '../auth/teacher-scope';
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
-import { AttendanceStatus } from '@prisma/client';
+import { AttendanceStatus, Prisma } from '@prisma/client';
 import { ActingUser, actorStamp } from '../audit/actor';
 import { announce } from '../inbox/inbox-events';
 
@@ -34,6 +34,13 @@ export class AttendanceService {
     if (!assigned) throw new ForbiddenException('Cette classe ne vous est pas affectée.');
   }
 
+  /** A teacher leading a group of the class takes the roll call of that group only. */
+  private groupOnly(requester: any): Prisma.EnrollmentWhereInput {
+    const roles: string[] = requester?.roles || [];
+    if (!roles.includes('ENSEIGNANT') || seesWholeSchool(roles) || roles.includes('CONTROLEUR_PRESENCE')) return {};
+    return pupilsTaughtBy(requester?.email);
+  }
+
   async getClassAttendanceSheet(classroomId: string, dateStr?: string, requester?: any) {
     await this.assertTeacherClassroom(classroomId, requester);
     const day = this.schoolDay(dateStr);
@@ -42,7 +49,7 @@ export class AttendanceService {
       where: { id: classroomId },
       include: {
         enrollments: {
-          where: { status: 'REGISTERED', student: { status: 'ACTIVE' } },
+          where: { status: 'REGISTERED', student: { status: 'ACTIVE' }, ...this.groupOnly(requester) },
           include: { student: true },
           orderBy: { student: { lastName: 'asc' } },
         },
@@ -89,7 +96,7 @@ export class AttendanceService {
     }
     await this.assertTeacherClassroom(data.classroomId, requester);
     const enrolledIds = new Set((await this.prisma.enrollment.findMany({
-      where: { classroomId: data.classroomId, status: 'REGISTERED', student: { status: 'ACTIVE' } },
+      where: { classroomId: data.classroomId, status: 'REGISTERED', student: { status: 'ACTIVE' }, ...this.groupOnly(requester) },
       select: { studentId: true },
     })).map((item) => item.studentId));
     if (data.records.some((record) => !enrolledIds.has(record.studentId))) {
@@ -379,6 +386,7 @@ export class AttendanceService {
         throw new ForbiddenException('Cette classe ne vous est pas affectée.');
       }
       where.classroomId = params.classroomId || { in: ids };
+      if (Object.keys(this.groupOnly(requester)).length) where.student = { enrollments: { some: this.groupOnly(requester) } };
     } else if (params.classroomId) where.classroomId = params.classroomId;
 
     if (params.startDate || params.endDate) {

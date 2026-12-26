@@ -121,6 +121,8 @@ model User {
 
   classrooms       Classroom[]          @relation("TeacherClasses")
   coTaughtClasses  ClassroomTeacher[]
+  classGroups      ClassGroup[]         @relation("ClassGroupTeacher")
+  timetableSlots   TimetableSlot[]      @relation("TimetableTeacher")
   quranCircles     QuranCircleTeacher[]
   staffAttendances StaffAttendance[]
   staffCard        StaffQrCard?
@@ -215,6 +217,8 @@ model Classroom {
   teacherId       String?
   teacher         User?              @relation("TeacherClasses", fields: [teacherId], references: [id])
   coTeachers      ClassroomTeacher[]
+  groups          ClassGroup[]
+  timetableSlots  TimetableSlot[]
   createdAt       DateTime           @default(now())
   updatedAt       DateTime           @updatedAt
 
@@ -342,9 +346,57 @@ model Enrollment {
   registeredById   String?
   registeredByName String?
   registeredByRole String?
+  // Group of the class this pupil belongs to (e.g. girls with one teacher, boys with another); always a group of `classroom`.
+  classGroupId     String?
+  classGroup       ClassGroup?  @relation(fields: [classGroupId], references: [id], onDelete: SetNull)
   createdAt        DateTime     @default(now())
 
   @@unique([studentId, academicYearId])
+  @@index([classGroupId])
+}
+
+// One course of a class's weekly timetable, for the class's school year (set by the direction).
+model TimetableSlot {
+  id            String     @id @default(uuid())
+  classroomId   String?
+  classroom     Classroom? @relation(fields: [classroomId], references: [id], onDelete: Cascade)
+  weekday       Int // 1 Monday … 6 Saturday, 0 Sunday
+  start         String // HH:MM
+  end           String // HH:MM
+  subject       String
+  teacherId     String?
+  teacher       User?      @relation("TimetableTeacher", fields: [teacherId], references: [id], onDelete: SetNull)
+  room          String?
+  // Part of the class having this course at the same time as another part (girls / boys…).
+  groupName     String?
+  updatedByName String?
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+
+  @@index([teacherId, weekday])
+  @@index([classroomId])
+}
+
+/**
+ * A class shared by several teachers, each with their own pupils (girls with one teacher, boys with another).
+ * The class stays one class for fees, invoices, statistics and year transition; a teacher leading a group of
+ * a class sees only that group's pupils, and report cards rank within the group.
+ */
+model ClassGroup {
+  id          String       @id @default(uuid())
+  classroomId String
+  classroom   Classroom    @relation(fields: [classroomId], references: [id], onDelete: Cascade)
+  name        String
+  gender      String? // FEMALE or MALE: new pupils of this sex join this group by themselves
+  teacherId   String?
+  teacher     User?        @relation("ClassGroupTeacher", fields: [teacherId], references: [id], onDelete: SetNull)
+  sortOrder   Int          @default(0)
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+  enrollments Enrollment[]
+
+  @@unique([classroomId, name])
+  @@index([teacherId])
 }
 
 model Subject {

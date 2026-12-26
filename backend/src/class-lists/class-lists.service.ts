@@ -1,4 +1,4 @@
-import { seesFamilies, taughtBy, teacherEmails, teaches } from '../auth/teacher-scope';
+import { pupilsTaughtBy, seesFamilies, taughtBy, teacherEmails, teaches } from '../auth/teacher-scope';
 import { BadRequestException, ForbiddenException, Injectable } from '@nestjs/common';
 import ExcelJS from 'exceljs';
 import { Prisma } from '@prisma/client';
@@ -59,7 +59,7 @@ export class ClassListsService {
     const classrooms = await this.prisma.classroom.findMany({
       where: classWhere, orderBy: [{ level: 'asc' }, { name: 'asc' }],
       select: { id: true, name: true, level: true, academicYear: { select: { name: true } }, teacher: { select: { firstName: true, lastName: true } },
-        enrollments: { where: { status: 'REGISTERED', student: studentWhere }, select: { registrationKind: true, student: { select: {
+        enrollments: { where: { status: 'REGISTERED', student: studentWhere, ...(forTeacher ? pupilsTaughtBy(requester.email) : {}) }, select: { registrationKind: true, classGroup: { select: { name: true } }, student: { select: {
           id: true, matricule: true, schoolMatricule: true, firstName: true, lastName: true, dateOfBirth: true, placeOfBirth: true, gender: true,
           isBoarder: true, schoolEntryDate: true, quranCircle: true, parent: { select: { firstName: true, lastName: true, phone: true } },
         } } } } },
@@ -68,13 +68,13 @@ export class ClassListsService {
     const compare = (a: any, b: any) => sort === 'dateOfBirth' ? a.dateOfBirth.getTime() - b.dateOfBirth.getTime()
       : String(a[sort] || '').localeCompare(String(b[sort] || ''), 'fr', { sensitivity: 'base' }) || String(a.firstName).localeCompare(String(b.firstName), 'fr', { sensitivity: 'base' });
     return classrooms.map(classroom => {
-      const students = classroom.enrollments.map(({ student, registrationKind }) => ({ ...student, registrationKind })).sort(compare);
+      const students = classroom.enrollments.map(({ student, registrationKind, classGroup }: any) => ({ ...student, registrationKind, groupName: classGroup?.name as string | undefined })).sort(compare);
       return { id: classroom.id, name: classroom.name, level: classroom.level, academicYear: classroom.academicYear.name,
         teacher: classroom.teacher ? `${classroom.teacher.firstName} ${classroom.teacher.lastName}`.trim() : null,
         boys: students.filter(student => student.gender === 'MALE').length, girls: students.filter(student => student.gender === 'FEMALE').length,
         students: students.map((student, index) => ({
           index: index + 1, id: student.id, matricule: student.matricule, schoolMatricule: student.schoolMatricule || '', lastName: student.lastName, firstName: student.firstName,
-          dateOfBirth: day(student.dateOfBirth), placeOfBirth: student.placeOfBirth || '', gender: student.gender === 'FEMALE' ? 'F' : 'M', classroom: classroom.name,
+          dateOfBirth: day(student.dateOfBirth), placeOfBirth: student.placeOfBirth || '', gender: student.gender === 'FEMALE' ? 'F' : 'M', classroom: student.groupName ? `${classroom.name} — ${student.groupName}` : classroom.name,
           regime: student.isBoarder ? 'Interne' : 'Externe', registrationKind: student.registrationKind === 'RENEWAL' ? 'Réinscription' : 'Nouvelle',
           schoolEntryDate: day(student.schoolEntryDate), quranCircle: student.quranCircle || '',
           // Families' names and phone numbers stay with the administration: blank on a teacher's list.

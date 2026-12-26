@@ -402,6 +402,10 @@ export const parentsApi = {
 export const classesApi = {
   getAll: () => api.get('/classes').then((r) => r.data),
   getOne: (id: string) => api.get(`/classes/${id}`).then((r) => r.data),
+  groups: (id: string) => api.get(`/classes/${id}/groups`).then((r) => r.data),
+  saveGroups: (id: string, groups: { id?: string; name: string; gender: string | null; teacherId: string | null }[]) => api.put(`/classes/${id}/groups`, { groups }).then((r) => r.data),
+  splitGroupsByGender: (id: string) => api.post(`/classes/${id}/groups/split-by-gender`).then((r) => r.data),
+  assignGroup: (id: string, enrollmentIds: string[], groupId: string | null) => api.put(`/classes/${id}/groups/assign`, { enrollmentIds, groupId }).then((r) => r.data),
   create: (data: any) => api.post('/classes', data).then((r) => r.data),
   update: (id: string, data: any) => api.put(`/classes/${id}`, data).then((r) => r.data),
   getAcademicYears: () => api.get('/classes/academic-years').then((r) => r.data),

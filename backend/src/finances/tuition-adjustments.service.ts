@@ -1,3 +1,4 @@
+import { placeInGroup } from '../classes/class-groups.service';
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { InvoiceStatus, InvoiceType, Prisma } from '@prisma/client';
 import { createHash } from 'node:crypto';
@@ -74,7 +75,9 @@ export class TuitionAdjustmentsService {
         await this.audit(tx, invoice.id, author, plan, { invoiceNumber: invoice.invoiceNumber, registration: true, previousAmount: invoice.amount, amount: plan.registration.newAmount, previousTitle: invoice.title, title: plan.registration.newTitle });
         changed.push(invoice.invoiceNumber);
       }
-      await tx.enrollment.update({ where: { id: plan.enrollmentId }, data: { classroomId: plan.to.id, registeredById: author.id, registeredByName: author.name, registeredByRole: author.role } });
+      const moved = await tx.enrollment.update({ where: { id: plan.enrollmentId }, data: { classroomId: plan.to.id, registeredById: author.id, registeredByName: author.name, registeredByRole: author.role }, select: { studentId: true, academicYearId: true } });
+      // The group of the old class is dropped; the pupil joins the new class's group of their sex, if there is one.
+      await placeInGroup(tx, moved.studentId, moved.academicYearId);
       // The change itself, also when no invoice had to change.
       await this.audit(tx, studentId, author, plan, { enrollment: true, invoices: changed });
       return { ...plan, done: true, changedCount: changed.length };

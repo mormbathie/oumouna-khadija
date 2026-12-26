@@ -2,6 +2,8 @@ import { Controller, Get, Post, Put, Delete, Body, Param, Query, UseGuards } fro
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { ClassesService } from './classes.service';
 import type { SubjectInput } from './classes.service';
+import { ClassGroupsService } from './class-groups.service';
+import type { GroupInput } from './class-groups.service';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
@@ -17,7 +19,7 @@ const has = (body: any, fields: readonly string[]) => fields.some(field => body?
 @UseGuards(JwtAuthGuard, RolesGuard)
 @ApiBearerAuth()
 export class ClassesController {
-  constructor(private readonly classesService: ClassesService, private readonly permissions: PermissionsService) {}
+  constructor(private readonly classesService: ClassesService, private readonly permissions: PermissionsService, private readonly groups: ClassGroupsService) {}
 
   @Get()
   @Roles('ADMIN', 'DIRECTEUR', 'COMPTABLE', 'ENSEIGNANT', 'CONTROLEUR_PRESENCE')
@@ -79,6 +81,34 @@ export class ClassesController {
   @ApiOperation({ summary: 'Modifier les tarifs des classes de l’année courante' })
   async updateFees(@Body() body: { classes: Array<{ id: string; registrationFee: number; reenrollmentFee: number; monthlyTuition: number }> }) {
     return this.classesService.updateFees(body.classes);
+  }
+
+  @Get(':id/groups')
+  @Roles('ADMIN', 'DIRECTEUR')
+  @ApiOperation({ summary: 'Groupes d’une classe partagée entre plusieurs enseignants (filles / garçons…)' })
+  classGroups(@Param('id') id: string) {
+    return this.groups.overview(id);
+  }
+
+  @Put(':id/groups')
+  @Roles('ADMIN', 'DIRECTEUR')
+  @ApiOperation({ summary: 'Enregistrer les groupes d’une classe et leur enseignant' })
+  saveClassGroups(@Param('id') id: string, @Body() body: { groups?: GroupInput[] }, @CurrentUser() user: any) {
+    return this.groups.save(id, body, user);
+  }
+
+  @Post(':id/groups/split-by-gender')
+  @Roles('ADMIN', 'DIRECTEUR')
+  @ApiOperation({ summary: 'Répartir les élèves de la classe en un groupe de filles et un groupe de garçons' })
+  splitClassByGender(@Param('id') id: string, @CurrentUser() user: any) {
+    return this.groups.splitByGender(id, user);
+  }
+
+  @Put(':id/groups/assign')
+  @Roles('ADMIN', 'DIRECTEUR')
+  @ApiOperation({ summary: 'Placer des élèves de la classe dans un groupe' })
+  assignClassGroup(@Param('id') id: string, @Body() body: { enrollmentIds?: string[]; groupId?: string | null }, @CurrentUser() user: any) {
+    return this.groups.assign(id, body, user);
   }
 
   @Get(':id')

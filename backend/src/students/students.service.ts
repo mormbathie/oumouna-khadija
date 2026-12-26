@@ -1,5 +1,6 @@
 import { oustazCircles, oustazOnly } from '../auth/halkha-scope';
-import { seesFamilies, seesWholeSchool, taughtBy, teacherEmails, teaches, withoutFamily } from '../auth/teacher-scope';
+import { pupilTeacherEmails, pupilsTaughtBy, seesFamilies, seesWholeSchool, taughtBy, teacherEmails, teachesPupil, withoutFamily } from '../auth/teacher-scope';
+import { placeInGroup } from '../classes/class-groups.service';
 import { findOrCreateParent } from '../parents/parent-identity';
 import { syncOpenTuition } from '../finances/tuition-sync';
 import { createMissingTuition } from '../finances/tuition-rules';
@@ -64,7 +65,8 @@ export class StudentsService {
         const assigned = await this.prisma.classroom.findMany({ where: taughtBy(requester.email), select: { id: true } });
         const classroomIds = assigned.map((item) => item.id);
         if (classId && !classroomIds.includes(classId) && !isOustaz) return [];
-        if (classroomIds.length) scopes.push({ enrollments: { some: { classroomId: { in: classroomIds } } } });
+        // A teacher leading a group of the class (girls / boys…) sees only that group.
+        if (classroomIds.length) scopes.push({ enrollments: { some: { ...pupilsTaughtBy(requester.email), classroomId: { in: classroomIds } } } });
       }
       if (isOustaz) {
         const circles = await oustazCircles(this.prisma, requester);
@@ -90,6 +92,7 @@ export class StudentsService {
           where: { academicYear: { isCurrent: true } },
           include: {
             classroom: true,
+            classGroup: { select: { id: true, name: true } },
             academicYear: true,
           },
           orderBy: { enrollmentDate: 'desc' },
@@ -136,7 +139,7 @@ export class StudentsService {
           orderBy: [{ isPrimary: 'desc' as const }, { createdAt: 'asc' as const }] },
         ...((isManager || isParent) ? { documents: { orderBy: { createdAt: 'desc' as const } } } : {}),
         enrollments: {
-          include: { classroom: { include: teacherEmails }, academicYear: true },
+          include: { classroom: { include: { ...teacherEmails, groups: { select: { teacher: { select: { email: true } } } } } }, classGroup: { select: { id: true, name: true, teacher: { select: { email: true } } } }, academicYear: true },
           orderBy: [{ academicYear: { isCurrent: 'desc' } }, { academicYear: { startDate: 'desc' } }],
         },
         ...(!isTeacher && !isOustaz ? {
@@ -195,8 +198,8 @@ export class StudentsService {
   }
 
   /** A teacher reaches the pupils of their classes, an oustaz those of his halkhas, a parent their own children. */
-  private async staffReaches(student: { id: string; quranCircle?: string | null; enrollments: { classroom: any }[] }, roles: string[], isOustaz: boolean, requester: any) {
-    if (roles.includes('ENSEIGNANT') && student.enrollments.some((item) => teaches(item.classroom, requester.email))) return true;
+  private async staffReaches(student: { id: string; quranCircle?: string | null; enrollments: { classroom: any; classGroup?: any }[] }, roles: string[], isOustaz: boolean, requester: any) {
+    if (roles.includes('ENSEIGNANT') && student.enrollments.some((item) => teachesPupil(item as any, requester.email))) return true;
     if (isOustaz && student.quranCircle && (await oustazCircles(this.prisma, requester)).includes(student.quranCircle)) return true;
     return roles.includes('PARENT') && await this.ownChild(student.id, requester);
   }
@@ -221,7 +224,7 @@ export class StudentsService {
         quranCircle: true,
         parent: { select: { email: true } },
         enrollments: {
-          select: { classroom: { select: teacherEmails } },
+          select: pupilTeacherEmails,
         },
       },
     });
@@ -432,6 +435,8 @@ export class StudentsService {
             registeredByRole: author.role,
           },
         });
+        // A class shared by groups (girls / boys…): the new pupil joins the group of their sex.
+        await placeInGroup(tx, student.id, academicYearId);
 
         // Generate Registration invoice if requested
         if (data.generateInvoice !== false) {
@@ -774,6 +779,7 @@ export class StudentsService {
           await tx.enrollment.upsert({ where: { studentId_academicYearId: { studentId: id, academicYearId: classroom.academicYearId } },
             update: { classroomId: classroom.id, registrationKind, status: 'REGISTERED', registeredById: author.id, registeredByName: author.name, registeredByRole: author.role },
             create: { studentId: id, classroomId: classroom.id, academicYearId: classroom.academicYearId, registrationKind, status: 'REGISTERED', registeredById: author.id, registeredByName: author.name, registeredByRole: author.role } });
+          await placeInGroup(tx, id, classroom.academicYearId);
         }
         // Monthly options (transport, canteen, snack…) or a class change also reprice the open monthly invoices.
         const monthlyKeys = ['transportZone', 'supplies', 'eveningClasses', 'hairCare', 'pharmacyKit', 'karate', 'gender', 'isBoarder'] as const;
@@ -808,11 +814,13 @@ export class StudentsService {
       validateProgramAge(classroom.program, student.dateOfBirth);
       validateOptionsForClass(student, classroom);
       if (await tx.studentDeparture.findUnique({ where: { studentId: data.studentId } })) throw new BadRequestException('Cet élève a quitté l’établissement.');
-      return tx.enrollment.upsert({
+      const enrollment = await tx.enrollment.upsert({
         where: { studentId_academicYearId: { studentId: data.studentId, academicYearId: data.academicYearId } },
         update: { classroomId: data.classroomId, status: 'REGISTERED', registeredById: author.id, registeredByName: author.name, registeredByRole: author.role },
         create: { ...data, status: 'REGISTERED', registeredById: author.id, registeredByName: author.name, registeredByRole: author.role },
       });
+      await placeInGroup(tx, data.studentId, data.academicYearId);
+      return enrollment;
     });
   }
 

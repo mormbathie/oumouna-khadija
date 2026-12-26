@@ -18,6 +18,7 @@ import { AppLock } from './auth/AppLock';
 import { FeaturesProvider, useFeatures } from './auth/FeaturesContext';
 import { FeaturesPage } from './pages/FeaturesPage';
 import { ClassListsPage } from './pages/ClassListsPage';
+import { TimetablePage } from './pages/TimetablePage';
 import { CashbookPage } from './pages/CashbookPage';
 import { ApePage } from './pages/ApePage';
 import { RequestsPage } from './pages/RequestsPage';
@@ -89,6 +90,7 @@ export const App: React.FC = () => (
         <Route path="/" element={<RequireAuth><Layout /></RequireAuth>}>
           <Route index element={<HomeRoute />} />
           <Route path="students" element={<RequireRoles roles={['ADMIN', 'DIRECTEUR', 'COMPTABLE', 'ENSEIGNANT', 'PARENT']}><StudentsPage /></RequireRoles>} />
+          <Route path="timetable" element={<RequireRoles roles={['ADMIN', 'DIRECTEUR', 'CONTROLEUR_PRESENCE', 'ENSEIGNANT', 'OUSTAZ']}><TimetablePage /></RequireRoles>} />
           <Route path="class-lists" element={<RequireFeature feature="classLists"><RequireRoles roles={['ADMIN', 'DIRECTEUR', 'COMPTABLE', 'ENSEIGNANT']}><ClassListsPage /></RequireRoles></RequireFeature>} />
           <Route path="quran-memorization" element={<RequireFeature feature="quranMemorization"><RequireRoles roles={['ADMIN', 'DIRECTEUR', 'ENSEIGNANT', 'OUSTAZ']}><QuranMemorizationPage /></RequireRoles></RequireFeature>} />
           <Route path="quran" element={<RequireFeature feature="quranReader"><RequireRoles roles={['ADMIN', 'DIRECTEUR', 'COMPTABLE', 'ENSEIGNANT', 'CONTROLEUR_PRESENCE', 'SURVEILLANT_INTERNAT', 'OUSTAZ', 'ASSOCIATION_PARENTS', 'PARENT']}><Suspense fallback={<div className="p-8 text-sm text-slate-500">Chargement du Coran…</div>}><QuranPage /></Suspense></RequireRoles></RequireFeature>} />

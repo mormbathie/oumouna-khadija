@@ -1,3 +1,4 @@
+import { placeInGroup } from './class-groups.service';
 import { Prisma } from '@prisma/client';
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
@@ -48,6 +49,7 @@ export class AcademicTransitionService {
         if (!student || student.status !== 'ACTIVE' || room?.academicYearId !== yearId) throw new BadRequestException('Élève actif ou classe de l’année cible introuvable.');
         validateOptionsForClass(student,room);
         await tx.enrollment.upsert({ where: { studentId_academicYearId: { studentId: row.studentId, academicYearId: yearId } }, update: { classroomId: row.classroomId, status: 'REGISTERED', registeredById: author.id, registeredByName: author.name, registeredByRole: author.role }, create: { ...row, academicYearId: yearId, status: 'REGISTERED', registeredById: author.id, registeredByName: author.name, registeredByRole: author.role } });
+        await placeInGroup(tx, row.studentId, yearId);
       }
       await tx.businessAudit.create({ data: { action: 'ACADEMIC_YEAR_REENROLLED', entityId: yearId, actorId: author.id, actorName: author.name, actorRole: author.role, details: JSON.stringify({ enrollments: rows }) } });
       return { enrolled: rows.length };

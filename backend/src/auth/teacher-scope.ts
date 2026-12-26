@@ -41,3 +41,41 @@ export const seesFamilies = seesWholeSchool;
 export function withoutFamily<T extends Record<string, any>>(student: T): T {
   return { ...student, parent: null, parentId: null, guardians: [] };
 }
+
+const sameEmail = (email: string | null | undefined) => ({ email: { equals: String(email || ''), mode: 'insensitive' as const } });
+
+/**
+ * Enrollments whose pupil this teacher sees through a class: in a class they teach, the whole class,
+ * unless they lead a group of that class (girls / boys…): then only the pupils of their own group(s).
+ */
+export function pupilsTaughtBy(email: string | null | undefined): Prisma.EnrollmentWhereInput {
+  const match = sameEmail(email);
+  return {
+    classroom: taughtBy(String(email || '')),
+    OR: [
+      { classroom: { groups: { none: { teacher: { is: match } } } } },
+      { classGroup: { is: { teacher: { is: match } } } },
+    ],
+  };
+}
+
+/** Select to load with an enrollment so `teachesPupil` can be checked in memory. */
+export const pupilTeacherEmails = {
+  classroom: { select: { ...teacherEmails, groups: { select: { teacher: { select: { email: true } } } } } },
+  classGroup: { select: { teacher: { select: { email: true } } } },
+} as const;
+
+type GroupTeacher = { teacher?: { email?: string | null } | null } | null | undefined;
+type TaughtEnrollment = {
+  classroom?: ({ teacher?: { email: string } | null; coTeachers?: { user: { email: string } }[]; groups?: GroupTeacher[] }) | null;
+  classGroup?: GroupTeacher;
+} | null | undefined;
+
+/** True when this teacher sees the pupil of this enrollment (see `pupilsTaughtBy`). */
+export function teachesPupil(enrollment: TaughtEnrollment, email?: string | null) {
+  const wanted = String(email || '').toLowerCase();
+  if (!wanted || !enrollment?.classroom || !teaches(enrollment.classroom, wanted)) return false;
+  const mine = (group?: GroupTeacher) => String(group?.teacher?.email || '').toLowerCase() === wanted;
+  if (!enrollment.classroom.groups?.some(mine)) return true;
+  return mine(enrollment.classGroup);
+}

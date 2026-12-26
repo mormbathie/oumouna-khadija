@@ -5603,5 +5603,380 @@
     "fr": "Notes du trimestre verrouillées par {0} le {1} : plus aucune modification possible avant le déverrouillage par la direction.",
     "en": "Marks of the term locked by {0} on {1}: no change possible until the direction unlocks them.",
     "ar": "نقاط الفصل مقفلة من طرف {0} في {1}: لا يمكن أي تعديل قبل فتحها من طرف الإدارة."
+  },
+  "{0} / {1} bulletins": {
+    "fr": "{0} / {1} bulletins",
+    "en": "{0} / {1} report cards",
+    "ar": "{0} / {1} كشوف"
+  },
+  "Préparation…": {
+    "fr": "Préparation…",
+    "en": "Preparing…",
+    "ar": "جارٍ التحضير…"
+  },
+  "Imprimer tous les bulletins": {
+    "fr": "Imprimer tous les bulletins",
+    "en": "Print all report cards",
+    "ar": "طباعة كل الكشوف"
+  },
+  "Tous les bulletins en PDF": {
+    "fr": "Tous les bulletins en PDF",
+    "en": "All report cards as PDF",
+    "ar": "كل الكشوف بصيغة PDF"
+  },
+  "Téléchargement impossible : {0}": {
+    "fr": "Téléchargement impossible : {0}",
+    "en": "Download failed: {0}",
+    "ar": "تعذّر التنزيل: {0}"
+  },
+  "Aucun": {
+    "fr": "Aucun",
+    "en": "None",
+    "ar": "لا شيء"
+  },
+  "Chargement impossible.": {
+    "fr": "Chargement impossible.",
+    "en": "Unable to load.",
+    "ar": "تعذر التحميل."
+  },
+  "Nom du groupe": {
+    "fr": "Nom du groupe",
+    "en": "Group name",
+    "ar": "اسم المجموعة"
+  },
+  "Action impossible.": {
+    "fr": "Action impossible.",
+    "en": "Action not possible.",
+    "ar": "تعذّر تنفيذ الإجراء."
+  },
+  "{0} élève(s)": {
+    "fr": "{0} élève(s)",
+    "en": "{0} pupil(s)",
+    "ar": "{0} تلميذ"
+  },
+  "Aucun groupe : tous les enseignants de la classe voient toute la classe.": {
+    "fr": "Aucun groupe : tous les enseignants de la classe voient toute la classe.",
+    "en": "No group: every teacher of the class sees the whole class.",
+    "ar": "لا توجد مجموعات: كل معلمي القسم يرون القسم كله."
+  },
+  "Ajoutez d’abord le deuxième enseignant à la classe (« Autres professeurs de la classe ») pour pouvoir le choisir pour un groupe.": {
+    "fr": "Ajoutez d’abord le deuxième enseignant à la classe (« Autres professeurs de la classe ») pour pouvoir le choisir pour un groupe.",
+    "en": "First add the second teacher to the class (\"Other teachers of the class\") to choose them for a group.",
+    "ar": "أضف أولاً المعلم الثاني إلى القسم («معلمون آخرون للقسم») لتتمكن من اختياره لمجموعة."
+  },
+  "Groupes et enseignants": {
+    "fr": "Groupes et enseignants",
+    "en": "Groups and teachers",
+    "ar": "المجموعات والمعلمون"
+  },
+  "Répartir filles / garçons": {
+    "fr": "Répartir filles / garçons",
+    "en": "Split girls / boys",
+    "ar": "تقسيم البنات / البنين"
+  },
+  "Garçon": {
+    "fr": "Garçon",
+    "en": "Boy",
+    "ar": "ولد"
+  },
+  "Fille": {
+    "fr": "Fille",
+    "en": "Girl",
+    "ar": "بنت"
+  },
+  "Garçons": {
+    "fr": "Garçons",
+    "en": "Boys",
+    "ar": "بنون"
+  },
+  "Filles": {
+    "fr": "Filles",
+    "en": "Girls",
+    "ar": "بنات"
+  },
+  "Chaque enseignant d’un groupe ne voit que les élèves de son groupe : liste, appel, notes, bulletins (classés dans le groupe) et listes. Frais et factures restent ceux de la classe.": {
+    "fr": "Chaque enseignant d’un groupe ne voit que les élèves de son groupe : liste, appel, notes, bulletins (classés dans le groupe) et listes. Frais et factures restent ceux de la classe.",
+    "en": "Each group teacher only sees the pupils of their group: list, roll call, marks, report cards (ranked within the group) and lists. Fees and invoices stay those of the class.",
+    "ar": "كل معلم مجموعة لا يرى إلا تلاميذ مجموعته: القائمة، النداء، النقاط، الكشوف (الترتيب داخل المجموعة) واللوائح. الرسوم والفواتير تبقى رسوم القسم."
+  },
+  "Élèves répartis : les filles d’un côté, les garçons de l’autre.": {
+    "fr": "Élèves répartis : les filles d’un côté, les garçons de l’autre.",
+    "en": "Pupils split: girls on one side, boys on the other.",
+    "ar": "تم تقسيم التلاميذ: البنات في جهة والبنون في جهة."
+  },
+  "Enregistrez d’abord les groupes pour y placer les élèves.": {
+    "fr": "Enregistrez d’abord les groupes pour y placer les élèves.",
+    "en": "Save the groups first to place pupils in them.",
+    "ar": "احفظ المجموعات أولاً لوضع التلاميذ فيها."
+  },
+  "Groupe de {0}": {
+    "fr": "Groupe de {0}",
+    "en": "Group of {0}",
+    "ar": "مجموعة {0}"
+  },
+  "Groupes": {
+    "fr": "Groupes",
+    "en": "Groups",
+    "ar": "المجموعات"
+  },
+  "Groupes de {0}": {
+    "fr": "Groupes de {0}",
+    "en": "Groups of {0}",
+    "ar": "مجموعات {0}"
+  },
+  "sans enseignant": {
+    "fr": "sans enseignant",
+    "en": "no teacher",
+    "ar": "بدون معلم"
+  },
+  "Les modifications non enregistrées seront perdues. Continuer ?": {
+    "fr": "Les modifications non enregistrées seront perdues. Continuer ?",
+    "en": "Unsaved changes will be lost. Continue?",
+    "ar": "ستضيع التعديلات غير المحفوظة. هل تريد المتابعة؟"
+  },
+  "Fermer": {
+    "fr": "Fermer",
+    "en": "Close",
+    "ar": "إغلاق"
+  },
+  "Nouveaux élèves": {
+    "fr": "Nouveaux élèves",
+    "en": "New pupils",
+    "ar": "التلاميذ الجدد"
+  },
+  "Rechercher un élève…": {
+    "fr": "Rechercher un élève…",
+    "en": "Search a pupil…",
+    "ar": "ابحث عن تلميذ…"
+  },
+  "Supprimer le groupe {0}": {
+    "fr": "Supprimer le groupe {0}",
+    "en": "Delete group {0}",
+    "ar": "حذف المجموعة {0}"
+  },
+  "{0} sans groupe": {
+    "fr": "{0} sans groupe",
+    "en": "{0} without a group",
+    "ar": "{0} بدون مجموعة"
+  },
+  "Groupes enregistrés.": {
+    "fr": "Groupes enregistrés.",
+    "en": "Groups saved.",
+    "ar": "تم حفظ المجموعات."
+  },
+  "À la main": {
+    "fr": "À la main",
+    "en": "By hand",
+    "ar": "يدوياً"
+  },
+  "Élève déplacé.": {
+    "fr": "Élève déplacé.",
+    "en": "Pupil moved.",
+    "ar": "تم نقل التلميذ."
+  },
+  "Sans groupe": {
+    "fr": "Sans groupe",
+    "en": "No group",
+    "ar": "بدون مجموعة"
+  },
+  "Enseignant du groupe": {
+    "fr": "Enseignant du groupe",
+    "en": "Group teacher",
+    "ar": "معلم المجموعة"
+  },
+  "Ajouter un groupe": {
+    "fr": "Ajouter un groupe",
+    "en": "Add a group",
+    "ar": "إضافة مجموعة"
+  },
+  "Enregistrer les groupes": {
+    "fr": "Enregistrer les groupes",
+    "en": "Save the groups",
+    "ar": "حفظ المجموعات"
+  },
+  "Élèves ({0})": {
+    "fr": "Élèves ({0})",
+    "en": "Pupils ({0})",
+    "ar": "التلاميذ ({0})"
+  },
+  "Ajouter un cours": {
+    "fr": "Ajouter un cours",
+    "en": "Add a course",
+    "ar": "إضافة حصة"
+  },
+  "Annuler": {
+    "fr": "Annuler",
+    "en": "Cancel",
+    "ar": "إلغاء"
+  },
+  "Aucun cours dans les emplois du temps des classes pour cet enseignant.": {
+    "fr": "Aucun cours dans les emplois du temps des classes pour cet enseignant.",
+    "en": "No course for this teacher in the class timetables.",
+    "ar": "لا توجد حصص لهذا المعلم في جداول الأقسام."
+  },
+  "Classe": {
+    "fr": "Classe",
+    "en": "Class",
+    "ar": "القسم"
+  },
+  "Cliquez sur + pour ajouter un cours à un jour, sur un cours pour le modifier. Un enseignant ne peut pas avoir deux cours en même temps ; deux groupes d’une classe (filles / garçons…) peuvent en avoir.": {
+    "fr": "Cliquez sur + pour ajouter un cours à un jour, sur un cours pour le modifier. Un enseignant ne peut pas avoir deux cours en même temps ; deux groupes d’une classe (filles / garçons…) peuvent en avoir.",
+    "en": "Click + to add a course to a day, a course to change it. A teacher cannot have two courses at the same time; two groups of a class (girls / boys…) can.",
+    "ar": "اضغط + لإضافة حصة إلى يوم، أو على حصة لتعديلها. لا يمكن للمعلم أن تكون له حصتان في الوقت نفسه؛ ويمكن ذلك لفوجين من القسم (بنات / بنين…)."
+  },
+  "Cours enregistré.": {
+    "fr": "Cours enregistré.",
+    "en": "Course saved.",
+    "ar": "تم حفظ الحصة."
+  },
+  "Cours supprimé.": {
+    "fr": "Cours supprimé.",
+    "en": "Course deleted.",
+    "ar": "تم حذف الحصة."
+  },
+  "Dimanche": {
+    "fr": "Dimanche",
+    "en": "Sunday",
+    "ar": "الأحد"
+  },
+  "Début": {
+    "fr": "Début",
+    "en": "Start",
+    "ar": "البداية"
+  },
+  "Emploi du temps de {0}": {
+    "fr": "Emploi du temps de {0}",
+    "en": "Timetable of {0}",
+    "ar": "جدول {0}"
+  },
+  "Emploi du temps · {0}": {
+    "fr": "Emploi du temps · {0}",
+    "en": "Timetable · {0}",
+    "ar": "الجدول · {0}"
+  },
+  "Emplois du temps": {
+    "fr": "Emplois du temps",
+    "en": "Timetables",
+    "ar": "جداول الحصص"
+  },
+  "Enregistrer": {
+    "fr": "Enregistrer",
+    "en": "Save",
+    "ar": "حفظ"
+  },
+  "Ex. Filles": {
+    "fr": "Ex. Filles",
+    "en": "E.g. Girls",
+    "ar": "مثال: بنات"
+  },
+  "Fin": {
+    "fr": "Fin",
+    "en": "End",
+    "ar": "النهاية"
+  },
+  "Groupe (facultatif)": {
+    "fr": "Groupe (facultatif)",
+    "en": "Group (optional)",
+    "ar": "الفوج (اختياري)"
+  },
+  "Imprimer / PDF": {
+    "fr": "Imprimer / PDF",
+    "en": "Print / PDF",
+    "ar": "طباعة / PDF"
+  },
+  "Jeudi": {
+    "fr": "Jeudi",
+    "en": "Thursday",
+    "ar": "الخميس"
+  },
+  "Jour": {
+    "fr": "Jour",
+    "en": "Day",
+    "ar": "اليوم"
+  },
+  "Lundi": {
+    "fr": "Lundi",
+    "en": "Monday",
+    "ar": "الاثنين"
+  },
+  "Mardi": {
+    "fr": "Mardi",
+    "en": "Tuesday",
+    "ar": "الثلاثاء"
+  },
+  "Matière": {
+    "fr": "Matière",
+    "en": "Subject",
+    "ar": "المادة"
+  },
+  "Mercredi": {
+    "fr": "Mercredi",
+    "en": "Wednesday",
+    "ar": "الأربعاء"
+  },
+  "Modifier le cours": {
+    "fr": "Modifier le cours",
+    "en": "Change the course",
+    "ar": "تعديل الحصة"
+  },
+  "Mon emploi du temps": {
+    "fr": "Mon emploi du temps",
+    "en": "My timetable",
+    "ar": "جدولي"
+  },
+  "Par classe": {
+    "fr": "Par classe",
+    "en": "By class",
+    "ar": "حسب القسم"
+  },
+  "Par enseignant": {
+    "fr": "Par enseignant",
+    "en": "By teacher",
+    "ar": "حسب المعلم"
+  },
+  "Salle (facultatif)": {
+    "fr": "Salle (facultatif)",
+    "en": "Room (optional)",
+    "ar": "القاعة (اختياري)"
+  },
+  "Samedi": {
+    "fr": "Samedi",
+    "en": "Saturday",
+    "ar": "السبت"
+  },
+  "Sans enseignant": {
+    "fr": "Sans enseignant",
+    "en": "No teacher",
+    "ar": "بدون معلم"
+  },
+  "Supprimer ce cours de l’emploi du temps ?": {
+    "fr": "Supprimer ce cours de l’emploi du temps ?",
+    "en": "Delete this course from the timetable?",
+    "ar": "حذف هذه الحصة من الجدول؟"
+  },
+  "Vendredi": {
+    "fr": "Vendredi",
+    "en": "Friday",
+    "ar": "الجمعة"
+  },
+  "arabe": {
+    "fr": "arabe",
+    "en": "Arabic",
+    "ar": "عربي"
+  },
+  "{0} cours · {1} par semaine": {
+    "fr": "{0} cours · {1} par semaine",
+    "en": "{0} courses · {1} a week",
+    "ar": "{0} حصة · {1} في الأسبوع"
+  },
+  "Emploi du temps de chaque classe, et de chaque enseignant tiré de ceux des classes.": {
+    "fr": "Emploi du temps de chaque classe, et de chaque enseignant tiré de ceux des classes.",
+    "en": "Each class’s timetable, and each teacher’s taken from those of the classes.",
+    "ar": "جدول كل قسم، وجدول كل معلم مأخوذ من جداول الأقسام."
+  },
+  "Supprimer": {
+    "fr": "Supprimer",
+    "en": "Delete",
+    "ar": "حذف"
   }
 }

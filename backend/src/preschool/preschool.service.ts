@@ -1,4 +1,4 @@
-import { taughtBy, teacherEmails, teaches } from '../auth/teacher-scope';
+import { pupilsTaughtBy, taughtBy, teacherEmails, teaches } from '../auth/teacher-scope';
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
@@ -12,7 +12,8 @@ export const MEALS = ['ALL', 'MOST', 'LITTLE', 'NOTHING'];
 export const NAPS = ['YES', 'SHORT', 'NO'];
 export const MOODS = ['HAPPY', 'CALM', 'TIRED', 'UPSET'];
 const preschoolClass: Prisma.ClassroomWhereInput = { OR: [{ program: 'PRESCHOOL' }, { level: { in: Object.keys(SECTIONS) } }] };
-const currentEnrollment = (classroom: Prisma.ClassroomWhereInput = {}): Prisma.EnrollmentListRelationFilter => ({ some: { status: 'REGISTERED', academicYear: { isCurrent: true }, classroom: { AND: [preschoolClass, classroom] } } });
+const currentEnrollment = (classroom: Prisma.ClassroomWhereInput = {}, pupils: Prisma.EnrollmentWhereInput = {}): Prisma.EnrollmentListRelationFilter =>
+  ({ some: { AND: [{ status: 'REGISTERED', academicYear: { isCurrent: true }, classroom: { AND: [preschoolClass, classroom] } }, pupils] } });
 
 const text = (value: unknown, max: number, label: string, required = false) => {
   const result = String(value ?? '').trim();
@@ -50,6 +51,8 @@ export class PreschoolService {
     if (teacherOnly) {
       if (!requester?.email) throw new ForbiddenException('Aucune classe ne vous est affectée.');
       Object.assign(classroom, taughtBy(requester.email));
+      // In a class shared by groups (girls / boys…), only the teacher's own group.
+      return { status: 'ACTIVE', departure: { is: null }, enrollments: currentEnrollment(classroom, pupilsTaughtBy(requester.email)) };
     }
     return { status: 'ACTIVE', departure: { is: null }, enrollments: currentEnrollment(classroom) };
   }
