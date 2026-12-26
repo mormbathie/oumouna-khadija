@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { classesApi, permissionsApi } from '../services/api';
 import { ClassGroupsModal } from '../components/ClassGroupsModal';
+import { ArabicClassesSection } from '../components/ArabicClassesSection';
 import { useAuth } from '../auth/AuthContext';
 
 const defaultProgram = programs[0];
@@ -287,6 +288,9 @@ export const ClassesPage: React.FC = () => {
           ))}
         </div>
       </div>
+
+      {/* Arabic classes, before the subjects (direction) */}
+      {canManageGroups && <ArabicClassesSection levels={[...new Set(['CI', 'CP', 'CE1', 'CE2', 'CM1', 'CM2', ...classLevels])]} />}
 
       {/* Subjects Table */}
       <div className="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">

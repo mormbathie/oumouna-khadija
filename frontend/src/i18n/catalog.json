@@ -6858,5 +6858,70 @@
     "fr": "Élèves à jour",
     "en": "Pupils up to date",
     "ar": "تلاميذ مسددون"
+  },
+  "Aucune classe d’arabe pour cette année.": {
+    "fr": "Aucune classe d’arabe pour cette année.",
+    "en": "No Arabic class this year.",
+    "ar": "لا يوجد قسم عربي هذه السنة."
+  },
+  "Appel, notes et bulletins": {
+    "fr": "Appel, notes et bulletins",
+    "en": "Roll call, marks and report cards",
+    "ar": "الحضور والنقاط والكشوف"
+  },
+  "Ex : CI arabe": {
+    "fr": "Ex : CI arabe",
+    "en": "E.g. CI Arabic",
+    "ar": "مثال: CI عربي"
+  },
+  "Ajouter une classe d’arabe": {
+    "fr": "Ajouter une classe d’arabe",
+    "en": "Add an Arabic class",
+    "ar": "إضافة قسم عربي"
+  },
+  "Ajouter": {
+    "fr": "Ajouter",
+    "en": "Add",
+    "ar": "إضافة"
+  },
+  "Nom *": {
+    "fr": "Nom *",
+    "en": "Name *",
+    "ar": "الاسم *"
+  },
+  "Aucun élève inscrit cette année.": {
+    "fr": "Aucun élève inscrit cette année.",
+    "en": "No pupil enrolled this year.",
+    "ar": "لا يوجد تلميذ مسجل هذه السنة."
+  },
+  "Cocher les élèves du même niveau en français": {
+    "fr": "Cocher les élèves du même niveau en français",
+    "en": "Tick the pupils of the same French level",
+    "ar": "تحديد تلاميذ نفس المستوى بالفرنسية"
+  },
+  "Élèves de": {
+    "fr": "Élèves de",
+    "en": "Pupils of",
+    "ar": "تلاميذ"
+  },
+  "Indépendantes de la classe de français et jamais facturées : un élève peut être en CP en français et en CI en arabe.": {
+    "fr": "Indépendantes de la classe de français et jamais facturées : un élève peut être en CP en français et en CI en arabe.",
+    "en": "Independent of the French class and never billed: a pupil may be CP in French and CI in Arabic.",
+    "ar": "مستقلة عن القسم الفرنسي ولا تفوتر أبدا: يمكن أن يكون التلميذ في CP بالفرنسية وفي CI بالعربية."
+  },
+  "élève(s) choisi(s). Un élève déjà dans une autre classe d’arabe y sera retiré.": {
+    "fr": "élève(s) choisi(s). Un élève déjà dans une autre classe d’arabe y sera retiré.",
+    "en": "pupil(s) chosen. A pupil already in another Arabic class will leave it.",
+    "ar": "تلميذ(ة) مختار(ة). التلميذ الموجود في قسم عربي آخر سيسحب منه."
+  },
+  "Rechercher un élève ou une classe…": {
+    "fr": "Rechercher un élève ou une classe…",
+    "en": "Search a pupil or a class…",
+    "ar": "ابحث عن تلميذ أو قسم…"
+  },
+  "français": {
+    "fr": "français",
+    "en": "French",
+    "ar": "الفرنسية"
   }
 }
