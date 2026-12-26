@@ -1,6 +1,7 @@
 import { taughtBy, teacherEmails, teaches } from '../auth/teacher-scope';
 import { ForbiddenException, Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import { ActingUser, actorStamp } from '../audit/actor';
 import { Prisma, Term } from '@prisma/client';
 import { MAX_EXAM_NUMBER, classStatistics, computeReport, examLabel, isComposition, parseExamType, round2 } from './grading';
 
@@ -23,6 +24,50 @@ export class GradesService {
   private async assertCanTeachClass(classroomId: string, requester: any) {
     const ids = await this.assignedClassIds(requester);
     if (ids && !ids.includes(classroomId)) throw new ForbiddenException('Cette classe ne vous est pas affectée.');
+  }
+
+  private static lockKey(classroomId: string, academicYearId: string, term: Term) { return `FR:${classroomId}:${academicYearId}:${term}`; }
+  private static readonly TERM_NAMES: Record<string, string> = { TRIMESTRE_1: '1er trimestre', TRIMESTRE_2: '2e trimestre', TRIMESTRE_3: '3e trimestre' };
+
+  /** Refuses any change to the marks of a class and term the direction has locked. */
+  private async assertUnlocked(db: Prisma.TransactionClient | PrismaService, classroomId: string, academicYearId: string, term: Term) {
+    const lock = await db.gradeLock.findUnique({ where: { key: GradesService.lockKey(classroomId, academicYearId, term) } });
+    if (lock) throw new ForbiddenException(`Les notes du ${GradesService.TERM_NAMES[term] || term} de cette classe sont verrouillées (par ${lock.lockedByName}). Demandez à la direction de les déverrouiller.`);
+  }
+
+  /** Whether the marks of a class and term are locked, and by whom. */
+  async lockState(input: { classroomId: string; term: Term; academicYearId?: string }, requester?: any) {
+    if (!GradesService.TERM_NAMES[input.term]) throw new BadRequestException('Trimestre invalide.');
+    if (!input.classroomId) throw new BadRequestException('Classe manquante.');
+    await this.assertCanTeachClass(input.classroomId, requester);
+    const academicYearId = await this.classYear(input.classroomId, input.academicYearId);
+    const lock = await this.prisma.gradeLock.findUnique({ where: { key: GradesService.lockKey(input.classroomId, academicYearId, input.term) } });
+    return lock ? { locked: true, lockedByName: lock.lockedByName, lockedAt: lock.lockedAt } : { locked: false };
+  }
+
+  /** Locks (or unlocks) the marks of a class for a term: direction only, recorded in the audit log. Report cards can still be made. */
+  async setLock(input: { classroomId: string; term: Term; academicYearId?: string; locked: boolean }, actor: ActingUser & any) {
+    if (!GradesService.TERM_NAMES[input.term]) throw new BadRequestException('Trimestre invalide.');
+    if (typeof input.locked !== 'boolean') throw new BadRequestException('Indiquez s’il faut verrouiller ou déverrouiller.');
+    if (!input.classroomId) throw new BadRequestException('Classe manquante.');
+    const author = actorStamp(actor);
+    const academicYearId = await this.classYear(input.classroomId, input.academicYearId);
+    const key = GradesService.lockKey(input.classroomId, academicYearId, input.term);
+    await this.prisma.$transaction(async (tx) => {
+      if (input.locked) await tx.gradeLock.upsert({ where: { key }, update: {}, create: { key, track: 'FR', classroomId: input.classroomId, academicYearId, term: input.term, lockedById: author.id, lockedByName: author.name } });
+      else await tx.gradeLock.deleteMany({ where: { key } });
+      await tx.businessAudit.create({ data: { action: input.locked ? 'GRADES_LOCKED' : 'GRADES_UNLOCKED', entityId: key, actorId: author.id, actorName: author.name, actorRole: author.role,
+        details: JSON.stringify({ classroomId: input.classroomId, academicYearId, term: input.term }) } });
+    });
+    return this.lockState(input, actor);
+  }
+
+  /** The year of a class (its own), or the given one. */
+  private async classYear(classroomId: string, academicYearId?: string) {
+    if (academicYearId) return academicYearId;
+    const classroom = await this.prisma.classroom.findUnique({ where: { id: classroomId }, select: { academicYearId: true } });
+    if (!classroom) throw new NotFoundException('Classe introuvable.');
+    return classroom.academicYearId || await this.yearId();
   }
 
   private async yearId(academicYearId?: string) {
@@ -123,6 +168,7 @@ export class GradesService {
     const key = { studentId: data.studentId, subjectId: subject.id, classroomId: data.classroomId, academicYearId, term: data.term, examType };
     const { grade } = await this.prisma.$transaction(async (tx) => {
       await this.lockEvaluation(tx, key);
+      await this.assertUnlocked(tx, data.classroomId, academicYearId, data.term);
       return this.putGrade(tx, key, { score, maxScore: subject.maxScore, coefficient: subject.coefficient || 1, remarks: data.remarks || null, date: data.date ? new Date(data.date) : new Date() });
     });
     return this.prisma.grade.findUnique({ where: { id: grade.id }, include: { student: true, subject: true } });
@@ -160,6 +206,7 @@ export class GradesService {
     const evaluation = { subjectId: subject.id, classroomId: data.classroomId, academicYearId, term: data.term, examType };
     const result = await this.prisma.$transaction(async (tx) => {
       await this.lockEvaluation(tx, evaluation);
+      await this.assertUnlocked(tx, data.classroomId, academicYearId, data.term);
       let created = 0, replaced = 0;
       for (const row of filled) {
         const saved = await this.putGrade(tx, { ...evaluation, studentId: row.studentId },

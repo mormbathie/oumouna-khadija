@@ -6,6 +6,7 @@ import { useFeatures } from '../auth/FeaturesContext';
 import { SchoolHeader } from '../components/SchoolHeader';
 import { t, locale } from "../i18n/index";
 import React, { useEffect, useState } from 'react';
+import { useAuth } from '../auth/AuthContext';
 import {
   FileSpreadsheet,
   Award,
@@ -15,7 +16,9 @@ import {
   Sparkles,
   School,
   X,
-  FileText
+  FileText,
+  Lock,
+  LockOpen
 } from 'lucide-react';
 import { gradesApi, classesApi, quranMemorizationApi } from '../services/api';
 import { EXAM_KINDS, examTypeLabel } from '../utils/grading';
@@ -78,6 +81,27 @@ export const GradesPage: React.FC = () => {
   const [reportMarks, setReportMarks] = useState<ReceiptStamp | null>(null);
   useEffect(() => { if (showReportCardModal) void schoolMarks().then(setReportMarks); }, [showReportCardModal]);
   const [loading, setLoading] = useState(false);
+  // Marks of the class and term locked by the direction: nobody changes them until unlocked.
+  const { user } = useAuth();
+  const direction = (user?.roles || []).some(role => ['ADMIN', 'DIRECTEUR'].includes(role.toUpperCase()));
+  const [lock, setLock] = useState<{ locked: boolean; lockedByName?: string; lockedAt?: string } | null>(null);
+  const [lockBusy, setLockBusy] = useState(false);
+  useEffect(() => {
+    if (!selectedClass || !selectedTerm) { setLock(null); return; }
+    let active = true;
+    gradesApi.lockState({ classroomId: selectedClass, term: selectedTerm }).then(value => { if (active) setLock(value); }).catch(() => { if (active) setLock(null); });
+    return () => { active = false; };
+  }, [selectedClass, selectedTerm]);
+  const locked = Boolean(lock?.locked);
+  const toggleLock = async () => {
+    if (!selectedClass || lockBusy) return;
+    const next = !locked;
+    if (!window.confirm(t(next ? 'Verrouiller les notes de cette classe pour ce trimestre ? Plus personne ne pourra les modifier avant le déverrouillage. Les bulletins restent possibles.' : 'Déverrouiller les notes de cette classe pour ce trimestre ? Les enseignants pourront de nouveau les modifier.'))) return;
+    setLockBusy(true);
+    try { setLock(await gradesApi.setLock({ classroomId: selectedClass, term: selectedTerm, locked: next })); }
+    catch (error: any) { alert(error.response?.data?.message || error.message); }
+    finally { setLockBusy(false); }
+  };
 
   useEffect(() => {
     classesApi.getAll().then((cls) => {
@@ -372,15 +396,24 @@ export const GradesPage: React.FC = () => {
                 </button>)}
               </div>}
             </div>
+            <div className="flex flex-wrap items-center justify-end gap-2">
+            {direction && selectedClass && <button type="button" onClick={() => void toggleLock()} disabled={lockBusy}
+              className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-bold disabled:opacity-50 ${locked ? 'border-emerald-300 bg-white text-emerald-800 hover:bg-emerald-50' : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-100'}`}>
+              {locked ? <LockOpen className="h-3.5 w-3.5" /> : <Lock className="h-3.5 w-3.5" />}{t(locked ? 'Déverrouiller les notes' : 'Verrouiller les notes')}
+            </button>}
             <button
               onClick={handleSaveGrades}
-              disabled={!currentSubject}
+              disabled={!currentSubject || locked}
               className="disabled:opacity-50 inline-flex items-center space-x-1.5 px-4 py-2 bg-amber-600 hover:bg-amber-700 text-white rounded-xl text-xs font-bold shadow-md transition"
             >
               <Save className="w-3.5 h-3.5" />
               <span>{t("Save Grades")}</span>
             </button>
+            </div>
           </div>
+          {locked && <div role="status" className="flex items-center gap-2 border-b border-amber-200 bg-amber-50 px-4 py-2.5 text-xs font-semibold text-amber-900">
+            <Lock className="h-4 w-4 shrink-0" />{t('Notes du trimestre verrouillées par {0} le {1} : plus aucune modification possible avant le déverrouillage par la direction.', [lock?.lockedByName || '', lock?.lockedAt ? new Date(lock.lockedAt).toLocaleDateString(locale()) : ''])}
+          </div>}
 
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
@@ -422,6 +455,7 @@ export const GradesPage: React.FC = () => {
                               step="any"
                               placeholder={`-- / ${fmt(scale)}`}
                               value={gradeVal}
+                              disabled={locked}
                               onChange={(e) => handleScoreChange(student.id, e.target.value)}
                               className="w-24 p-2 font-bold text-center border border-slate-200 rounded-lg focus:ring-2 focus:ring-amber-500 bg-white"
                             />
@@ -433,6 +467,7 @@ export const GradesPage: React.FC = () => {
                             type="text"
                             placeholder={t("Example: Careful work, good reasoning…")}
                             value={remarksVal}
+                            disabled={locked}
                             onChange={(e) => handleRemarksChange(student.id, e.target.value)}
                             className="w-full p-2 border border-slate-200 rounded-lg focus:ring-2 focus:ring-amber-500 bg-white text-xs"
                           />

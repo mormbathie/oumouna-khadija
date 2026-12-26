@@ -5578,5 +5578,30 @@
     "fr": "Un seul reçu regroupe tous les mois réglés. Vous pourrez le retrouver plus tard depuis le reçu de chaque paiement.",
     "en": "A single receipt groups all the months settled. You can find it later from the receipt of each payment.",
     "ar": "إيصال واحد يجمع كل الأشهر المسددة. يمكنكم العثور عليه لاحقًا من إيصال كل دفعة."
+  },
+  "Verrouiller les notes": {
+    "fr": "Verrouiller les notes",
+    "en": "Lock the marks",
+    "ar": "قفل النقاط"
+  },
+  "Déverrouiller les notes": {
+    "fr": "Déverrouiller les notes",
+    "en": "Unlock the marks",
+    "ar": "فتح النقاط"
+  },
+  "Verrouiller les notes de cette classe pour ce trimestre ? Plus personne ne pourra les modifier avant le déverrouillage. Les bulletins restent possibles.": {
+    "fr": "Verrouiller les notes de cette classe pour ce trimestre ? Plus personne ne pourra les modifier avant le déverrouillage. Les bulletins restent possibles.",
+    "en": "Lock the marks of this class for this term? Nobody will be able to change them until they are unlocked. Report cards remain possible.",
+    "ar": "قفل نقاط هذا القسم لهذا الفصل؟ لن يتمكن أحد من تعديلها قبل فتحها. تبقى الكشوف ممكنة."
+  },
+  "Déverrouiller les notes de cette classe pour ce trimestre ? Les enseignants pourront de nouveau les modifier.": {
+    "fr": "Déverrouiller les notes de cette classe pour ce trimestre ? Les enseignants pourront de nouveau les modifier.",
+    "en": "Unlock the marks of this class for this term? Teachers will be able to change them again.",
+    "ar": "فتح نقاط هذا القسم لهذا الفصل؟ سيتمكن المعلمون من تعديلها مجددًا."
+  },
+  "Notes du trimestre verrouillées par {0} le {1} : plus aucune modification possible avant le déverrouillage par la direction.": {
+    "fr": "Notes du trimestre verrouillées par {0} le {1} : plus aucune modification possible avant le déverrouillage par la direction.",
+    "en": "Marks of the term locked by {0} on {1}: no change possible until the direction unlocks them.",
+    "ar": "نقاط الفصل مقفلة من طرف {0} في {1}: لا يمكن أي تعديل قبل فتحها من طرف الإدارة."
   }
 }

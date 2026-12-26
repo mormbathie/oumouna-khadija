@@ -108,9 +108,30 @@ const { GradesService } = require('../dist/src/grades/grades.service');
     assert.equal(await db.grade.count({ where: { subjectId: sport.id } }), 0);
     assert.equal(await db.businessAudit.count({ where: { action: 'SUBJECT_DELETED', entityId: { in: [reading.id, sport.id] } } }), 2);
     await assert.rejects(classes.deleteSubject(sport.id, true, admin), /introuvable/);
+    // Marks locked by the direction for a class and term: nobody changes them until unlocked.
+    const term2 = { classroomId: room.id, term: 'TRIMESTRE_2' };
+    assert.deepEqual(await grades.lockState(term2, director), { locked: false });
+    await grades.recordBatchGrades({ ...term2, subjectId: resources.id, examType: 'COMPOSITION_1', grades: [{ studentId: awa.id, score: 30 }] }, director);
+    const head = { ...director, username: 'qa-dir', firstName: 'Fatou', lastName: 'Direction' };
+    const closed = await grades.setLock({ ...term2, locked: true }, head);
+    assert.equal(closed.locked, true); assert.match(closed.lockedByName, /Fatou/);
+    await grades.setLock({ ...term2, locked: true }, head); // twice: still one lock
+    assert.equal(await db.gradeLock.count({ where: { classroomId: room.id, term: 'TRIMESTRE_2' } }), 1);
+    await assert.rejects(grades.recordBatchGrades({ ...term2, subjectId: resources.id, examType: 'COMPOSITION_1', grades: [{ studentId: awa.id, score: 12 }] }, director), /verrouillées/);
+    await assert.rejects(grades.recordGrade({ studentId: binta.id, subjectId: resources.id, ...term2, examType: 'DEVOIR_1', score: 10 }, director), /verrouillées/);
+    assert.equal((await db.grade.findFirst({ where: { studentId: awa.id, classroomId: room.id, term: 'TRIMESTRE_2' } })).score, 30, 'the locked mark is unchanged');
+    await grades.recordGrade({ studentId: binta.id, subjectId: resources.id, classroomId: room.id, term: 'TRIMESTRE_3', examType: 'DEVOIR_1', score: 10 }, director); // another term stays open
+    await grades.generateClassReportCards(room.id, 'TRIMESTRE_2'); // report cards still made
+    await assert.rejects(grades.lockState({ classroomId: room.id, term: 'TRIMESTRE_9' }, director), /Trimestre invalide/);
+    await assert.rejects(grades.lockState(term2, { userId: 'qa-t', email: 'nobody@qa.invalid', roles: ['ENSEIGNANT'] }), /pas affectée/);
+    assert.equal((await grades.setLock({ ...term2, locked: false }, head)).locked, false);
+    await grades.recordBatchGrades({ ...term2, subjectId: resources.id, examType: 'COMPOSITION_1', grades: [{ studentId: awa.id, score: 12 }] }, director);
+    assert.deepEqual((await db.businessAudit.findMany({ where: { action: { in: ['GRADES_LOCKED', 'GRADES_UNLOCKED'] }, entityId: { contains: room.id } }, orderBy: { createdAt: 'asc' } })).map(row => row.action), ['GRADES_LOCKED', 'GRADES_LOCKED', 'GRADES_UNLOCKED']);
     console.log('grading: OK');
   } finally {
     await db.businessAudit.deleteMany({ where: { action: 'SUBJECT_DELETED', entityId: { in: ids.subjects } } });
+    await db.businessAudit.deleteMany({ where: { action: { in: ['GRADES_LOCKED', 'GRADES_UNLOCKED'] }, OR: ids.classes.map(id => ({ entityId: { contains: id } })) } });
+    await db.gradeLock.deleteMany({ where: { classroomId: { in: ids.classes } } });
     await db.reportCard.deleteMany({ where: { classroomId: { in: ids.classes } } });
     await db.grade.deleteMany({ where: { classroomId: { in: ids.classes } } });
     await db.student.deleteMany({ where: { id: { in: ids.students } } });

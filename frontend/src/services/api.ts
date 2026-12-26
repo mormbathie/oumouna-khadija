@@ -457,6 +457,8 @@ export const gradesApi = {
     api.get('/grades/report-cards/details', { params }).then((r) => r.data),
   getClassReportCards: (params: { classroomId: string; term: string }) =>
     api.get('/grades/report-cards/class', { params }).then((r) => r.data),
+  lockState: (params: { classroomId: string; term: string }) => api.get('/grades/lock', { params }).then((r) => r.data),
+  setLock: (data: { classroomId: string; term: string; locked: boolean }) => api.post('/grades/lock', data).then((r) => r.data),
 };
 
 export const attendanceApi = {

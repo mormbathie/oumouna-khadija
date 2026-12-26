@@ -381,6 +381,19 @@ model Grade {
   createdAt      DateTime     @default(now())
 }
 
+// Marks of a class for a term closed by the direction: nobody changes them until unlocked.
+model GradeLock {
+  // "FR:<classroomId>:<academicYearId>:<term>" (one row per class and term).
+  key            String   @id
+  track          String   @default("FR")
+  classroomId    String?
+  academicYearId String
+  term           Term
+  lockedById     String
+  lockedByName   String
+  lockedAt       DateTime @default(now())
+}
+
 model ReportCard {
   id              String       @id @default(uuid())
   studentId       String

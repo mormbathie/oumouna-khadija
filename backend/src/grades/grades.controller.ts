@@ -57,6 +57,20 @@ export class GradesController {
     return this.gradesService.recordGrade(body, user);
   }
 
+  @Get('lock')
+  @Roles('ADMIN', 'DIRECTEUR', 'ENSEIGNANT')
+  @ApiOperation({ summary: 'Notes d’une classe verrouillées ou non pour un trimestre' })
+  async lockState(@Query('classroomId') classroomId: string, @Query('term') term: Term, @CurrentUser() user?: any) {
+    return this.gradesService.lockState({ classroomId, term }, user);
+  }
+
+  @Post('lock')
+  @Roles('ADMIN', 'DIRECTEUR')
+  @ApiOperation({ summary: 'Verrouiller ou déverrouiller les notes d’une classe pour un trimestre' })
+  async setLock(@Body() body: { classroomId: string; term: Term; locked: boolean }, @CurrentUser() user: any) {
+    return this.gradesService.setLock({ classroomId: body?.classroomId, term: body?.term, locked: body?.locked }, user);
+  }
+
   @Post('batch')
   @Roles('ADMIN', 'DIRECTEUR', 'ENSEIGNANT')
   @ApiOperation({ summary: 'Saisie rapide collective des notes pour toute une classe' })
