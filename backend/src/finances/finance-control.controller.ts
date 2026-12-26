@@ -12,6 +12,8 @@ export class FinanceControlController {
   correctPayment(@Param('id') id: string, @Body() body: { amount: number; expectedAmount: number; expectedPaidAmount: number; reason: string }, @CurrentUser() user: any) { return this.service.correctPayment(id, body, user); }
   @Get('invoices/:id/corrections') @Roles('ADMIN')
   correctionHistory(@Param('id') id: string) { return this.service.correctionHistory(id); }
+  @Post('batches/:batchId/cancel') @Roles('ADMIN','DIRECTEUR','COMPTABLE')
+  cancelBatch(@Param('batchId') batchId: string, @Body() body: any, @CurrentUser() user: any) { return this.service.cancelBatch(batchId, body?.reason, user); }
   @Post('payments/:id/cancel') @Roles('ADMIN','DIRECTEUR','COMPTABLE')
   cancelPayment(@Param('id') id: string, @Body() body: { reason: string }, @CurrentUser() user: any) { return this.service.cancelPayment(id, body.reason, user); }
   @Post('invoices/:id/cancel') @Roles('ADMIN','DIRECTEUR','COMPTABLE')

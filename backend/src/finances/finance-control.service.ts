@@ -58,22 +58,72 @@ export class FinanceControlService {
     const reason = this.reason(input), author = actorStamp(actor);
     return this.prisma.$transaction(async tx => {
       await openCashDay(tx, cashDay(new Date()));
-      const payment = await tx.payment.findUnique({ where: { id } });
-      if (!payment) throw new NotFoundException('Paiement introuvable.');
-      await openCashDay(tx, cashDay(payment.paymentDate));
-      await tx.$queryRaw(Prisma.sql`SELECT id FROM "Invoice" WHERE id = ${payment.invoiceId} FOR UPDATE`);
-      const current = await tx.payment.findUniqueOrThrow({ where: { id } });
-      if (await tx.refund.count({ where: { paymentId: id } })) throw new BadRequestException('Ce paiement a un remboursement et ne peut pas être annulé.');
-      if (current.cancelledAt) return current;
-      const invoice = await tx.invoice.findUniqueOrThrow({ where: { id: current.invoiceId } });
-      if (invoice.cancelledAt) throw new BadRequestException('Facture déjà annulée.');
-      const paidAmount = invoice.paidAmount - current.amount;
-      if (paidAmount < 0) throw new BadRequestException('Solde incohérent : faites vérifier la facture.');
-      await tx.invoice.update({ where: { id: invoice.id }, data: { paidAmount, balance: invoice.amount - paidAmount, status: paidAmount === 0 ? 'UNPAID' : 'PARTIAL' } });
-      const result = await tx.payment.update({ where: { id }, data: { cancelledAt: new Date(), cancellationReason: reason, cancelledById: author.id, cancelledByName: author.name, cancelledByRole: author.role } });
-      await tx.businessAudit.create({ data: { action: 'PAYMENT_CANCELLED', entityId: id, actorId: author.id, actorName: author.name, actorRole: author.role, reason, details: JSON.stringify({ invoiceId: invoice.id, amount: current.amount, paymentNumber: current.paymentNumber }) } });
-      return result;
+      return this.cancelOne(tx, id, reason, author);
     });
+  }
+
+  /** Cancels one payment (its invoice goes back to unpaid or partly paid); the original entry is kept. */
+  private async cancelOne(tx: Prisma.TransactionClient, id: string, reason: string, author: ReturnType<typeof actorStamp>, batchId?: string) {
+    const payment = await tx.payment.findUnique({ where: { id } });
+    if (!payment) throw new NotFoundException('Paiement introuvable.');
+    await openCashDay(tx, cashDay(payment.paymentDate));
+    await tx.$queryRaw(Prisma.sql`SELECT id FROM "Invoice" WHERE id = ${payment.invoiceId} FOR UPDATE`);
+    const current = await tx.payment.findUniqueOrThrow({ where: { id } });
+    if (await tx.refund.count({ where: { paymentId: id } })) throw new BadRequestException(`Le paiement ${current.paymentNumber} a un remboursement et ne peut pas être annulé.`);
+    if (current.cancelledAt) return Object.assign(current, { removedMonth: null as string | null });
+    const invoice = await tx.invoice.findUniqueOrThrow({ where: { id: current.invoiceId } });
+    if (invoice.cancelledAt) throw new BadRequestException('Facture déjà annulée.');
+    const paidAmount = invoice.paidAmount - current.amount;
+    if (paidAmount < 0) throw new BadRequestException('Solde incohérent : faites vérifier la facture.');
+    await tx.invoice.update({ where: { id: invoice.id }, data: { paidAmount, balance: invoice.amount - paidAmount, status: paidAmount === 0 ? 'UNPAID' : 'PARTIAL' } });
+    const result = await tx.payment.update({ where: { id }, data: { cancelledAt: new Date(), cancellationReason: reason, cancelledById: author.id, cancelledByName: author.name, cancelledByRole: author.role } });
+    const removedMonth = paidAmount === 0 ? await this.dropAdvanceMonth(tx, invoice, reason, author) : null;
+    // Inside a grouped cancellation, `groupCancel` lets the notification be sent once for the whole receipt.
+    await tx.businessAudit.create({ data: { action: 'PAYMENT_CANCELLED', entityId: id, actorId: author.id, actorName: author.name, actorRole: author.role, reason, details: JSON.stringify({ invoiceId: invoice.id, amount: current.amount, paymentNumber: current.paymentNumber, ...(batchId ? { groupCancel: batchId } : {}), ...(removedMonth ? { removedMonth } : {}) }) } });
+    return Object.assign(result, { removedMonth: removedMonth as string | null });
+  }
+
+  /**
+   * A monthly invoice of a month still to come, created in advance by "Payer plusieurs mois / l'année", is
+   * cancelled with its last payment: the monthly generation would not have created it yet. Months already
+   * started stay (they are due anyway), and so does any invoice still holding a payment.
+   */
+  private async dropAdvanceMonth(tx: Prisma.TransactionClient, invoice: { id: string; studentId: string; type: string; billingMonth: string | null }, reason: string, author: ReturnType<typeof actorStamp>) {
+    const month = invoice.billingMonth;
+    const now = new Date(), current = `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, '0')}`;
+    if (invoice.type !== 'TUITION' || !month || !/^\d{4}-\d{2}$/.test(month) || month <= current) return null;
+    if (await tx.payment.count({ where: { invoiceId: invoice.id, cancelledAt: null } })) return null;
+    const settlements = await tx.businessAudit.findMany({ where: { entityId: invoice.studentId, action: { in: ['TUITION_YEAR_PAID', 'TUITION_MONTHS_PAID'] } }, select: { details: true } });
+    const createdInAdvance = settlements.some(row => { try { const created = JSON.parse(row.details || '{}').createdMonths; return Array.isArray(created) && created.includes(month); } catch { return false; } });
+    if (!createdInAdvance) return null;
+    const fresh = await tx.invoice.findUniqueOrThrow({ where: { id: invoice.id } });
+    if (fresh.cancelledAt || fresh.paidAmount !== 0) return null;
+    await tx.invoice.update({ where: { id: invoice.id }, data: { cancelledAt: new Date(), cancellationReason: `Mois à venir créé par le règlement annulé : ${reason}`.slice(0, 1000), cancelledById: author.id, cancelledByName: author.name, cancelledByRole: author.role, billingKey: null, tuitionPeriodKey: null, balance: 0 } });
+    await tx.businessAudit.create({ data: { action: 'INVOICE_CANCELLED', entityId: invoice.id, actorId: author.id, actorName: author.name, actorRole: author.role, reason, details: JSON.stringify({ amount: fresh.amount, invoiceNumber: fresh.invoiceNumber, billingKey: fresh.billingKey, billingMonth: month, advanceMonth: true }) } });
+    return month;
+  }
+
+  /**
+   * Cancels every payment of a grouped receipt (RG-…: selection, family invoice, several months, year) at
+   * once, with one reason: all or nothing. Refused if one of them has a refund or falls on a closed day.
+   */
+  async cancelBatch(batchId: string, input: unknown, actor: ActingUser) {
+    const reason = this.reason(input), author = actorStamp(actor);
+    if (!/^[0-9a-f-]{36}$/i.test(String(batchId || ''))) throw new BadRequestException('Règlement groupé introuvable.');
+    return this.prisma.$transaction(async tx => {
+      await openCashDay(tx, cashDay(new Date()));
+      await tx.$executeRaw(Prisma.sql`SELECT pg_advisory_xact_lock(hashtext(${'PAYMENT-BATCH:' + batchId}))`);
+      const payments = await tx.payment.findMany({ where: { batchId, cancelledAt: null }, orderBy: { createdAt: 'asc' }, select: { id: true, amount: true, paymentNumber: true, invoice: { select: { studentId: true } } } });
+      if (!payments.length) throw new BadRequestException('Aucun paiement à annuler dans ce règlement groupé (déjà annulé ?).');
+      const removedMonths: string[] = [];
+      for (const payment of payments) { const done = await this.cancelOne(tx, payment.id, reason, author, batchId); if (done.removedMonth) removedMonths.push(done.removedMonth); }
+      removedMonths.sort();
+      const total = payments.reduce((sum, row) => sum + row.amount, 0);
+      const reference = `RG-${batchId.slice(0, 8).toUpperCase()}`;
+      await tx.businessAudit.create({ data: { action: 'PAYMENT_BATCH_CANCELLED', entityId: batchId, actorId: author.id, actorName: author.name, actorRole: author.role, reason,
+        details: JSON.stringify({ reference, count: payments.length, total, removedMonths, paymentNumbers: payments.map(row => row.paymentNumber), studentIds: [...new Set(payments.map(row => row.invoice.studentId))] }) } });
+      return { batchId, reference, count: payments.length, total, removedMonths };
+    }, { timeout: 30000 });
   }
   async cancelInvoice(id: string, input: unknown, actor: ActingUser) {
     const reason = this.reason(input), author = actorStamp(actor);

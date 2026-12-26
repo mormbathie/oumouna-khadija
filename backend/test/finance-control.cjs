@@ -4,6 +4,7 @@ const { PrismaClient } = require('@prisma/client');
 const { FinanceControlService } = require('../dist/src/finances/finance-control.service');
 const { FinancesService } = require('../dist/src/finances/finances.service');
 const { StudentsService } = require('../dist/src/students/students.service');
+const { auditEvent } = require('../dist/src/inbox/audit-events');
 (async () => {
   if (!process.env.DATABASE_URL?.includes('_test')) throw Error('Isolated test database required');
   const db = new PrismaClient(), deliveries=[], control = new FinanceControlService(db, {send:async(...args)=>{deliveries.push(args);}}), finances = new FinancesService(db), students = new StudentsService(db, {});
@@ -65,6 +66,31 @@ const { StudentsService } = require('../dist/src/students/students.service');
       assert.equal(paid.balance,0); assert.equal(paid.paidAmount,paid.amount); assert.equal(paid.status,'PAID');
       assert.equal(paid.payments.at(-1).receivedById,'qa');
     }
+    // Search: grouped receipt RG-…, receipt number, several words of the name.
+    const found = async search => (await finances.getInvoices({search})).map(row=>row.id);
+    assert.deepEqual((await found(`RG-${batch.batchId.slice(0,8).toUpperCase()}`)).sort(),[bulkA.id,bulkB.id].sort(),'RG reference finds the invoices of the grouped receipt');
+    assert.ok((await found(batch.payments[0].paymentNumber)).includes(batch.payments[0].invoiceId),'receipt number finds its invoice');
+    assert.ok((await found(`Duplication ${tag}`)).includes(bulkB.id),'every word of the name matches');
+    assert.equal((await found(`Duplication ${tag} introuvable`)).length,0,'a word that matches nothing excludes');
+    // Grouped cancellation: every payment of the receipt at once, one reason, all or nothing.
+    await assert.rejects(control.cancelBatch(batch.batchId,'Court',actor),/motif/);
+    await assert.rejects(control.cancelBatch('pas-un-id','Règlement saisi deux fois par erreur',actor),/introuvable/);
+    const cancels=await Promise.allSettled([control.cancelBatch(batch.batchId,'Règlement saisi deux fois par erreur',actor),control.cancelBatch(batch.batchId,'Règlement saisi deux fois par erreur',actor)]);
+    assert.equal(cancels.filter(x=>x.status==='fulfilled').length,1,'concurrent grouped cancellations: one only');
+    const groupCancel=cancels.find(x=>x.status==='fulfilled').value;
+    assert.equal(groupCancel.count,2); assert.equal(groupCancel.total,1800); assert.equal(groupCancel.reference,`RG-${batch.batchId.slice(0,8).toUpperCase()}`);
+    const backA=await db.invoice.findUniqueOrThrow({where:{id:bulkA.id}}), backB=await db.invoice.findUniqueOrThrow({where:{id:bulkB.id}});
+    assert.equal(backA.paidAmount,200,'the payment made before the grouped receipt stays'); assert.equal(backA.balance,1000); assert.equal(backA.status,'PARTIAL');
+    assert.equal(backB.paidAmount,0); assert.equal(backB.status,'UNPAID');
+    assert.equal(await db.payment.count({where:{batchId:batch.batchId,cancelledAt:null}}),0);
+    assert.equal(await db.payment.count({where:{batchId:batch.batchId}}),2,'original entries kept');
+    await assert.rejects(control.cancelBatch(batch.batchId,'Règlement saisi deux fois par erreur',actor),/Aucun paiement/);
+    const lineAudits=await db.businessAudit.findMany({where:{action:'PAYMENT_CANCELLED',entityId:{in:batch.payments.map(x=>x.paymentId)}}});
+    assert.equal(lineAudits.length,2); assert.ok(lineAudits.every(row=>JSON.parse(row.details).groupCancel===batch.batchId));
+    assert.equal(await auditEvent(db,lineAudits[0]),null,'no notification per payment');
+    const batchAudit=await db.businessAudit.findFirstOrThrow({where:{action:'PAYMENT_BATCH_CANCELLED',entityId:batch.batchId}});
+    const notice=await auditEvent(db,batchAudit);
+    assert.match(notice.title,/Règlement groupé annulé/); assert.deepEqual(notice.studentIds,[a.id]);
     await assert.rejects(finances.settleBatch({...batchInput,invoices:[{id:invoice.id,balance:1000}]},actor));
     const correctionInvoice=await finances.createInvoice({studentId:a.id,title:tag,type:'OTHER',amount:50000,dueDate:new Date()},actor);
     const originalReceipt=(await finances.recordPayment({invoiceId:correctionInvoice.id,amount:50000,paymentMethod:'WAVE',paymentDate:day,reference:'TEST-CORRECTION'},actor)).createdPayment;
@@ -96,7 +122,7 @@ const { StudentsService } = require('../dist/src/students/students.service');
     await db.cashClosing.create({data:{day:today,expectedCash:0,countedCash:0,difference:0,summary:'{}',actorId:'qa',actorName:'QA',actorRole:'ADMIN'}});
     try { await assert.rejects(finances.settleBatch({invoices:[{id:second.id,balance:400}],paymentMethod:'CASH'},actor)); }
     finally { await db.cashClosing.delete({where:{day:today}}); }
-    console.log('PASS: duplicate rollback, audited homonym override, concurrent cancellation idempotency, payment preservation, closed-day locks');
+    console.log('PASS: duplicate rollback, audited homonym override, concurrent cancellation idempotency, grouped cancellation, invoice search, payment preservation, closed-day locks');
   } finally {
     const invoices=await db.invoice.findMany({where:{studentId:{in:ids}},select:{id:true}});
     const invIds=invoices.map(x=>x.id);

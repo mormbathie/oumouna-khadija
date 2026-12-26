@@ -1,10 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useLiveReload } from '../live/LiveContext';
 import api, { financesApi, notificationsApi } from '../services/api';
 import { useAuth } from '../auth/AuthContext';
 import { WhatsAppModal } from '../components/WhatsAppLinks';
 import { useFeatures } from '../auth/FeaturesContext';
 
+const PAGE = 40;
 const money = (value: number) => `${Number(value || 0).toLocaleString('fr-FR')} F CFA`;
 export function FinanceControlPage() {
   const { hasRole } = useAuth();
@@ -22,13 +23,23 @@ export function FinanceControlPage() {
   const [whatsappReminder, setWhatsappReminder] = useState<any>(null);
   const [cancelled, setCancelled] = useState<any[]>([]);
   const [busy, setBusy] = useState(false);
+  // Search: a name ("Elhadji LEYE"), a matricule, an invoice or receipt number, or a grouped receipt RG-….
+  const [search, setSearch] = useState('');
+  const [shown, setShown] = useState(PAGE);
+  const searchRef = useRef('');
   const load = async () => {
     try {
-      const [preview, list, closings, archive] = await Promise.all([api.get('/finance-control/cash', { params: { day } }), financesApi.getInvoices(), api.get('/finance-control/cash/history'), api.get('/finance-control/invoices/cancelled')]);
+      const term = searchRef.current;
+      const [preview, list, closings, archive] = await Promise.all([api.get('/finance-control/cash', { params: { day } }), financesApi.getInvoices(term ? { search: term } : undefined), api.get('/finance-control/cash/history'), api.get('/finance-control/invoices/cancelled')]);
+      if (term !== searchRef.current) return;
       setCash(preview.data); setInvoices(list); setHistory(closings.data); setCancelled(archive.data); setError('');
     } catch (e: any) { setError(e.response?.data?.message || 'Chargement impossible.'); }
   };
   useEffect(() => { void load(); }, [day]);
+  useEffect(() => {
+    const timer = window.setTimeout(() => { searchRef.current = search.trim(); setShown(PAGE); void load(); }, 350);
+    return () => window.clearTimeout(timer);
+  }, [search]); // eslint-disable-line react-hooks/exhaustive-deps
   useLiveReload(() => load());
   const act = async (fn: () => Promise<any>) => {
     setBusy(true); setError('');
@@ -36,10 +47,22 @@ export function FinanceControlPage() {
     finally { setBusy(false); }
   };
   const cancel = (kind: string, id: string) => {
-    const reason = window.prompt('Motif de l’annulation (10 caractères minimum). L’écriture restera dans l’historique.');
+    const reason = window.prompt('Motif de l’annulation (10 caractères minimum). L’écriture restera dans l’historique.' + (kind === 'payments' ? '\n\nUne mensualité d’un mois à venir créée en avance (payer plusieurs mois / l’année) et qui n’a plus aucun paiement est supprimée aussi.' : ''));
     if (!reason) return;
-    void act(() => api.post(`/finance-control/${kind}/${id}/cancel`, { reason }));
+    void act(async () => {
+      const done = (await api.post(`/finance-control/${kind}/${id}/cancel`, { reason })).data;
+      if (done?.removedMonth) window.alert(`Paiement annulé. La mensualité à venir (${done.removedMonth}) créée en avance a été supprimée.`);
+    });
   };
+  // Every payment of a grouped receipt, cancelled at once with one reason (all or nothing).
+  const cancelBatch = (payment: any) => void act(async () => {
+    const receipt = await financesApi.batchReceipt(payment.batchId);
+    const pupils = [...new Set((receipt.lines || []).map((line: any) => `${line.student.firstName} ${line.student.lastName}`))].join(', ');
+    const reason = window.prompt(`Annuler tout le règlement groupé ${receipt.reference} : ${receipt.lines.length} paiement(s), ${money(receipt.total)} (${pupils}).\n\nLes mensualités des mois à venir créées en avance par ce règlement seront supprimées. Les mois déjà commencés restent à payer.\n\nMotif de l’annulation (10 caractères minimum). Les écritures resteront dans l’historique.`);
+    if (!reason) return;
+    const done = (await api.post(`/finance-control/batches/${payment.batchId}/cancel`, { reason })).data;
+    window.alert(`Règlement ${done.reference} annulé : ${done.count} paiement(s), ${money(done.total)}.${done.removedMonths?.length ? `\n${done.removedMonths.length} mensualité(s) à venir supprimée(s) : ${done.removedMonths.join(', ')}.` : ''}`);
+  });
   const openPlan = (invoice: any) => void act(async () => {
     const rows = (await api.get(`/finance-control/invoices/${invoice.id}/installments`)).data;
     setPlanInvoice(invoice);
@@ -85,8 +108,10 @@ export function FinanceControlPage() {
     </section>
 
     <section className={`${card} space-y-3`}>
-      <div><h3 className="text-base font-bold text-stone-900">Factures, annulations et relances</h3><p className="text-stone-500">Annulez d’abord les paiements d’une facture. Une annulation exige un motif et conserve l’écriture originale.</p></div>
-      <ul className="divide-y divide-stone-100">{invoices.map(invoice => <li key={invoice.id} className="space-y-2 py-3">
+      <div><h3 className="text-base font-bold text-stone-900">Factures, annulations et relances</h3><p className="text-stone-500">Annulez d’abord les paiements d’une facture. Une annulation exige un motif et conserve l’écriture originale. Un paiement fait avec d’autres (reçu groupé RG-…) peut être annulé seul ou avec tout son règlement.</p></div>
+      <input type="search" value={search} onChange={e => setSearch(e.target.value)} aria-label="Rechercher une facture" placeholder="Rechercher : nom de l’élève, matricule, n° de facture, n° de reçu ou RG-…" className="w-full rounded-lg border border-stone-200 px-3 py-2" />
+      {invoices.length > 0 && <p className="text-xs text-stone-500">{invoices.length} facture(s){search.trim() ? ` pour « ${search.trim()} »` : ''}{invoices.length > shown ? ` · ${shown} affichées` : ''}</p>}
+      <ul className="divide-y divide-stone-100">{invoices.slice(0, shown).map(invoice => <li key={invoice.id} className="space-y-2 py-3">
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div className="min-w-0"><p className="font-semibold text-stone-900">{invoice.student?.firstName} {invoice.student?.lastName} <span className="font-normal text-stone-500">· {invoice.title}</span></p><p className="truncate font-mono text-xs text-stone-400">{invoice.invoiceNumber}</p></div>
           <div className="text-right"><p className="font-bold text-stone-900">{money(invoice.amount)}</p>{invoice.balance > 0 ? <p className="text-xs font-semibold text-amber-700">Reste {money(invoice.balance)}</p> : <p className="text-xs font-semibold text-emerald-700">Soldée</p>}</div>
@@ -97,10 +122,14 @@ export function FinanceControlPage() {
         </div>
         {invoice.payments?.length > 0 && <ul className="space-y-1 rounded-xl bg-stone-50 p-2">{invoice.payments.map((payment: any) => <li key={payment.id} className="flex flex-wrap items-center justify-between gap-2 px-1 text-xs">
           <span className={payment.cancelledAt ? 'text-stone-400 line-through' : 'text-stone-700'}>{payment.paymentNumber} · <b>{money(payment.amount)}</b> · {payment.receivedBy}</span>
-          {payment.cancelledAt ? <span className="text-stone-500">Annulé par {payment.cancelledByName} : {payment.cancellationReason}</span> : <button disabled={busy} onClick={() => cancel('payments', payment.id)} className={danger}>Annuler ce paiement</button>}
+          {payment.cancelledAt ? <span className="text-stone-500">Annulé par {payment.cancelledByName} : {payment.cancellationReason}</span> : <span className="flex flex-wrap gap-2">
+            <button disabled={busy} onClick={() => cancel('payments', payment.id)} className={danger}>Annuler ce paiement</button>
+            {payment.batchId && <button disabled={busy} onClick={() => cancelBatch(payment)} className={`${danger} border-rose-300 bg-rose-50`}>Annuler tout le règlement RG-{String(payment.batchId).slice(0, 8).toUpperCase()}</button>}
+          </span>}
         </li>)}</ul>}
       </li>)}</ul>
-      {!invoices.length && <p className="text-stone-400">Aucune facture.</p>}
+      {invoices.length > shown && <button type="button" onClick={() => setShown(shown + PAGE)} className={`${btn} w-full py-2`}>Afficher plus ({invoices.length - shown} restantes)</button>}
+      {!invoices.length && <p className="text-stone-400">{search.trim() ? 'Aucune facture trouvée.' : 'Aucune facture.'}</p>}
     </section>
 
     <div className="grid gap-5 lg:grid-cols-2">

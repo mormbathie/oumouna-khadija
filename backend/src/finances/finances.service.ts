@@ -88,15 +88,20 @@ export class FinancesService {
     const search = String(params.search || '').trim();
     const studentFilters: any = {};
     if (classroomId) studentFilters.enrollments = { some: { classroomId, ...(academicYearId ? { academicYearId } : {}) } };
-    if (search) where.OR = [
-      { invoiceNumber: { contains: search, mode: 'insensitive' } }, { title: { contains: search, mode: 'insensitive' } },
+    // Every word must match ("Elhadji LEYE" finds the pupil); a receipt number or a grouped receipt (RG-…) finds its invoices.
+    const grouped = /^RG-([0-9A-F]{8})$/i.exec(search);
+    const words = search.split(/\s+/).filter(Boolean).slice(0, 6);
+    if (grouped) where.payments = { some: { batchId: { startsWith: grouped[1].toLowerCase() } } };
+    else if (search) where.AND = words.map(word => ({ OR: [
+      { invoiceNumber: { contains: word, mode: 'insensitive' } }, { title: { contains: word, mode: 'insensitive' } },
+      { payments: { some: { paymentNumber: { contains: word, mode: 'insensitive' } } } },
       { student: { is: { ...studentFilters, OR: [
-        { firstName: { contains: search, mode: 'insensitive' } },
-        { lastName: { contains: search, mode: 'insensitive' } },
-        { matricule: { contains: search, mode: 'insensitive' } },
-        { schoolMatricule: { contains: search, mode: 'insensitive' } },
+        { firstName: { contains: word, mode: 'insensitive' } },
+        { lastName: { contains: word, mode: 'insensitive' } },
+        { matricule: { contains: word, mode: 'insensitive' } },
+        { schoolMatricule: { contains: word, mode: 'insensitive' } },
       ] } } },
-    ];
+    ] }));
 
     if (classroomId && !search) where.student = { is: studentFilters };
 
