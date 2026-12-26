@@ -7,6 +7,8 @@ import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { ArabicClassesService } from './arabic-classes.service';
 import type { ArabicClassInput } from './arabic-classes.service';
+import { ArabicClassGroupsService } from './arabic-class-groups.service';
+import type { GroupInput } from '../classes/class-groups.service';
 
 const DIRECTION = ['ADMIN', 'DIRECTEUR'];
 const TEACHERS = [...DIRECTION, 'ENSEIGNANT', 'OUSTAZ'];
@@ -16,7 +18,7 @@ const TEACHERS = [...DIRECTION, 'ENSEIGNANT', 'OUSTAZ'];
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Controller('arabic-classes')
 export class ArabicClassesController {
-  constructor(private readonly service: ArabicClassesService) {}
+  constructor(private readonly service: ArabicClassesService, private readonly groups: ArabicClassGroupsService) {}
 
   @Get() @Roles(...TEACHERS)
   list(@CurrentUser() user: any) { return this.service.list(user); }
@@ -38,6 +40,19 @@ export class ArabicClassesController {
 
   @Put(':id/students') @Roles(...DIRECTION)
   setStudents(@Param('id') id: string, @Body() body: { studentIds?: string[] }, @CurrentUser() user: any) { return this.service.setStudents(id, body?.studentIds || [], user); }
+
+  // Groups inside an Arabic class (girls / boys…), each led by its own teacher: set by the direction.
+  @Get(':id/groups') @Roles(...DIRECTION)
+  groupsOf(@Param('id') id: string) { return this.groups.overview(id); }
+
+  @Put(':id/groups') @Roles(...DIRECTION)
+  saveGroups(@Param('id') id: string, @Body() body: { groups?: GroupInput[] }, @CurrentUser() user: any) { return this.groups.save(id, body, user); }
+
+  @Post(':id/groups/split-by-gender') @Roles(...DIRECTION)
+  splitGroups(@Param('id') id: string, @CurrentUser() user: any) { return this.groups.splitByGender(id, user); }
+
+  @Put(':id/groups/assign') @Roles(...DIRECTION)
+  assignGroup(@Param('id') id: string, @Body() body: { enrollmentIds?: string[]; groupId?: string | null }, @CurrentUser() user: any) { return this.groups.assign(id, body, user); }
 
   @Get(':id') @Roles(...TEACHERS)
   get(@Param('id') id: string, @CurrentUser() user: any) { return this.service.get(id, user); }

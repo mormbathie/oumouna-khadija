@@ -7,7 +7,7 @@ import { PrismaService } from '../prisma/prisma.service';
 
 // Parent tables precede dependent tables so an entire workbook can be inserted atomically.
 export const BUSINESS_MODELS = [
-  'AcademicYear', 'Parent', 'Subject', 'ArabicClass', 'Student', 'Classroom', 'ClassGroup', 'TimetableSlot', 'Enrollment',
+  'AcademicYear', 'Parent', 'Subject', 'ArabicClass', 'ArabicClassGroup', 'Student', 'Classroom', 'ClassGroup', 'TimetableSlot', 'Enrollment',
   'Grade', 'GradeLock', 'ReportCard', 'ArabicGrade', 'ArabicReportCard', 'ArabicAttendance', 'Invoice', 'Payment', 'Attendance', 'StaffAttendance',
   'SchoolHoliday', 'SchoolCalendarSettings', 'StudentDocument', 'ParentDocument',
 ] as const;

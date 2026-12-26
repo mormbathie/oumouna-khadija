@@ -119,17 +119,18 @@ model User {
   createdAt          DateTime        @default(now())
   updatedAt          DateTime        @updatedAt
 
-  classrooms       Classroom[]          @relation("TeacherClasses")
-  coTaughtClasses  ClassroomTeacher[]
-  classGroups      ClassGroup[]         @relation("ClassGroupTeacher")
-  timetableSlots   TimetableSlot[]      @relation("TimetableTeacher")
-  arabicClasses    ArabicClass[]        @relation("ArabicClassTeacher")
-  quranCircles     QuranCircleTeacher[]
-  staffAttendances StaffAttendance[]
-  staffCard        StaffQrCard?
+  classrooms        Classroom[]          @relation("TeacherClasses")
+  coTaughtClasses   ClassroomTeacher[]
+  classGroups       ClassGroup[]         @relation("ClassGroupTeacher")
+  timetableSlots    TimetableSlot[]      @relation("TimetableTeacher")
+  arabicClasses     ArabicClass[]        @relation("ArabicClassTeacher")
+  arabicClassGroups ArabicClassGroup[]   @relation("ArabicClassGroupTeacher")
+  quranCircles      QuranCircleTeacher[]
+  staffAttendances  StaffAttendance[]
+  staffCard         StaffQrCard?
   // Timetable chosen by the direction for a staff member who clocks in (ELEMENTARY, PRESCHOOL, HALKHA);
   // null = from his classes (or the Quran circles for an oustaz).
-  workSchedule     String?
+  workSchedule      String?
 
   @@index([parentId])
 }
@@ -301,6 +302,8 @@ model Student {
   // Arabic class of the pupil (CI arabe…), may differ from the French level; never billed.
   arabicClassId           String?
   arabicClass             ArabicClass?      @relation(fields: [arabicClassId], references: [id], onDelete: SetNull)
+  arabicGroupId           String? // group inside the Arabic class (girls / boys…), led by its own teacher
+  arabicGroup             ArabicClassGroup? @relation(fields: [arabicGroupId], references: [id], onDelete: SetNull)
   createdAt               DateTime          @default(now())
   updatedAt               DateTime          @updatedAt
 
@@ -411,8 +414,27 @@ model ArabicClass {
   reportCards    ArabicReportCard[]
   attendances    ArabicAttendance[]
   timetableSlots TimetableSlot[]
+  groups         ArabicClassGroup[]
 
   @@index([academicYearId])
+}
+
+// Group inside an Arabic class shared by several teachers (girls / boys…): its teacher sees only its pupils.
+model ArabicClassGroup {
+  id            String      @id @default(uuid())
+  arabicClassId String
+  arabicClass   ArabicClass @relation(fields: [arabicClassId], references: [id], onDelete: Cascade)
+  name          String
+  gender        String? // FEMALE / MALE: new pupils of this sex join the group
+  teacherId     String?
+  teacher       User?       @relation("ArabicClassGroupTeacher", fields: [teacherId], references: [id], onDelete: SetNull)
+  sortOrder     Int         @default(0)
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+  students      Student[]
+
+  @@unique([arabicClassId, name])
+  @@index([teacherId])
 }
 
 // A mark given in an Arabic class (Arabic subjects only); French and Arabic marks never mix.

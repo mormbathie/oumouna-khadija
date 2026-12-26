@@ -9,7 +9,7 @@ import { downloadSchoolDocuments, printSchoolDocumentsLater } from '../utils/sch
 import { REPORT_CSS, reportCardHtml } from './GradesPage';
 
 type ArabicClass = { id: string; name: string; level: string; teacherId: string | null; teacherName: string | null; pupils: number };
-type Pupil = { id: string; firstName: string; lastName: string; matricule: string; frenchClass: string | null };
+type Pupil = { id: string; firstName: string; lastName: string; matricule: string; frenchClass: string | null; groupName?: string | null };
 type Tab = 'pupils' | 'attendance' | 'marks' | 'cards';
 
 const TERMS = [{ value: 'TRIMESTRE_1', label: '1er trimestre' }, { value: 'TRIMESTRE_2', label: '2e trimestre' }, { value: 'TRIMESTRE_3', label: '3e trimestre' }];
@@ -142,7 +142,7 @@ function PupilsTab({ classId, detail, direction, busy, run, reload }: { classId:
       {direction && !choosing && <button onClick={() => void open()} className="rounded-lg border border-emerald-600 px-3 py-2 text-sm font-semibold text-emerald-800">{t('Choisir les élèves')}</button>}
     </div>
     {!choosing && <ul className="mt-3 divide-y divide-slate-100 rounded-xl border border-slate-200">
-      {detail.students.map(s => <li key={s.id} className="flex items-center justify-between gap-2 px-3 py-2 text-sm"><span className="font-medium">{s.lastName} {s.firstName}</span><span className="text-xs text-slate-500">{s.frenchClass || '—'} · {s.matricule}</span></li>)}
+      {detail.students.map(s => <li key={s.id} className="flex items-center justify-between gap-2 px-3 py-2 text-sm"><span className="font-medium">{s.lastName} {s.firstName}</span><span className="text-xs text-slate-500">{s.groupName && <span className="me-1 rounded bg-violet-50 px-1.5 py-0.5 font-medium text-violet-800">{s.groupName}</span>}{s.frenchClass || '—'} · {s.matricule}</span></li>)}
       {!detail.students.length && <li className="p-4 text-center text-sm text-slate-500">{t('Aucun élève dans cette classe d’arabe.')}</li>}
     </ul>}
     {choosing && <div className="mt-3">

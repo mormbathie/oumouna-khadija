@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Plus, Trash2, Users, X } from 'lucide-react';
 import { t } from '../i18n/index';
-import { classesApi } from '../services/api';
+import { arabicGroupsApi, classesApi } from '../services/api';
 
 type Group = { id?: string; key: string; name: string; gender: string | null; teacherId: string | null; count?: number };
 type Overview = {
@@ -19,14 +19,15 @@ const keyed = (data: Overview): Group[] => data.groups.map(group => ({ ...group,
  * A class shared by several teachers: groups (girls / boys…), each with its teacher. A teacher leading a group
  * sees only that group's pupils; fees, invoices and statistics stay those of the class.
  */
-export const ClassGroupsModal: React.FC<{ classroomId: string; onClose: () => void; onSaved?: () => void }> = ({ classroomId, onClose, onSaved }) => {
+export const ClassGroupsModal: React.FC<{ classroomId: string; arabic?: boolean; onClose: () => void; onSaved?: () => void }> = ({ classroomId, arabic = false, onClose, onSaved }) => {
+  const groupsApi = arabic ? arabicGroupsApi : classesApi;
   const [data, setData] = useState<Overview | null>(null);
   const [groups, setGroups] = useState<Group[]>([]);
   const [busy, setBusy] = useState(false), [error, setError] = useState(''), [notice, setNotice] = useState('');
   const [search, setSearch] = useState('');
 
   const show = (next: Overview) => { setData(next); setGroups(keyed(next)); };
-  useEffect(() => { classesApi.groups(classroomId).then(show).catch(e => setError(errorText(e, 'Chargement impossible.'))); }, [classroomId]);
+  useEffect(() => { groupsApi.groups(classroomId).then(show).catch(e => setError(errorText(e, 'Chargement impossible.'))); }, [classroomId, arabic]);
 
   const dirty = useMemo(() => JSON.stringify(groups.map(({ id, name, gender, teacherId }) => ({ id, name, gender, teacherId }))) !== JSON.stringify((data?.groups || []).map(({ id, name, gender, teacherId }) => ({ id, name, gender, teacherId }))), [groups, data]);
   const run = async (action: () => Promise<Overview>, done: string) => {
@@ -35,12 +36,12 @@ export const ClassGroupsModal: React.FC<{ classroomId: string; onClose: () => vo
     catch (e) { setError(errorText(e, 'Action impossible.')); }
     finally { setBusy(false); }
   };
-  const save = () => run(() => classesApi.saveGroups(classroomId, groups.map(({ id, name, gender, teacherId }) => ({ id, name, gender, teacherId }))), 'Groupes enregistrés.');
+  const save = () => run(() => groupsApi.saveGroups(classroomId, groups.map(({ id, name, gender, teacherId }) => ({ id, name, gender, teacherId }))), 'Groupes enregistrés.');
   const split = () => {
     if (dirty && !window.confirm(t('Les modifications non enregistrées seront perdues. Continuer ?'))) return;
-    void run(() => classesApi.splitGroupsByGender(classroomId), 'Élèves répartis : les filles d’un côté, les garçons de l’autre.');
+    void run(() => groupsApi.splitGroupsByGender(classroomId), 'Élèves répartis : les filles d’un côté, les garçons de l’autre.');
   };
-  const move = (enrollmentId: string, groupId: string) => run(() => classesApi.assignGroup(classroomId, [enrollmentId], groupId || null), 'Élève déplacé.');
+  const move = (enrollmentId: string, groupId: string) => run(() => groupsApi.assignGroup(classroomId, [enrollmentId], groupId || null), 'Élève déplacé.');
   const update = (key: string, patch: Partial<Group>) => setGroups(list => list.map(group => group.key === key ? { ...group, ...patch } : group));
 
   const pupils = (data?.pupils || []).filter(pupil => !search || `${pupil.firstName} ${pupil.lastName} ${pupil.matricule}`.toLowerCase().includes(search.toLowerCase()));
@@ -53,7 +54,7 @@ export const ClassGroupsModal: React.FC<{ classroomId: string; onClose: () => vo
         <div className="flex items-start justify-between gap-3 border-b border-slate-100 p-5">
           <div className="min-w-0">
             <h3 className="flex items-center gap-2 text-base font-bold text-slate-800"><Users className="h-5 w-5 text-emerald-700" />{t('Groupes de {0}', [data?.classroom.name || '…'])}</h3>
-            <p className="mt-1 text-xs text-slate-500">{t('Chaque enseignant d’un groupe ne voit que les élèves de son groupe : liste, appel, notes, bulletins (classés dans le groupe) et listes. Frais et factures restent ceux de la classe.')}</p>
+            <p className="mt-1 text-xs text-slate-500">{arabic ? t('Chaque enseignant d’un groupe ne voit que les élèves de son groupe : liste, appel, notes et bulletins d’arabe (classés dans le groupe). Tout enseignant ou oustaz peut mener un groupe.') : t('Chaque enseignant d’un groupe ne voit que les élèves de son groupe : liste, appel, notes, bulletins (classés dans le groupe) et listes. Frais et factures restent ceux de la classe.')}</p>
           </div>
           <button type="button" onClick={onClose} aria-label={t('Fermer')} className="rounded-lg p-1 text-slate-400 hover:bg-slate-100"><X className="h-5 w-5" /></button>
         </div>
@@ -62,7 +63,7 @@ export const ClassGroupsModal: React.FC<{ classroomId: string; onClose: () => vo
           {notice && <p role="status" className="mb-3 rounded-lg bg-emerald-50 p-3 text-emerald-800">{notice}</p>}
           {!data && !error && <p className="py-8 text-center text-slate-400">{t('Chargement…')}</p>}
           {data && <>
-            {data.teachers.length < 2 && <p className="mb-3 rounded-lg bg-amber-50 p-3 text-xs text-amber-800">{t('Ajoutez d’abord le deuxième enseignant à la classe (« Autres professeurs de la classe ») pour pouvoir le choisir pour un groupe.')}</p>}
+            {!arabic && data.teachers.length < 2 && <p className="mb-3 rounded-lg bg-amber-50 p-3 text-xs text-amber-800">{t('Ajoutez d’abord le deuxième enseignant à la classe (« Autres professeurs de la classe ») pour pouvoir le choisir pour un groupe.')}</p>}
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h4 className="font-semibold text-slate-800">{t('Groupes et enseignants')}</h4>
               <button type="button" disabled={busy || !data.pupils.length} onClick={split} className="rounded-lg border border-emerald-600 px-3 py-2 text-xs font-semibold text-emerald-800 hover:bg-emerald-50 disabled:opacity-50">{t('Répartir filles / garçons')}</button>

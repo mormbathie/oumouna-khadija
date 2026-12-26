@@ -6923,5 +6923,10 @@
     "fr": "français",
     "en": "French",
     "ar": "الفرنسية"
+  },
+  "Chaque enseignant d’un groupe ne voit que les élèves de son groupe : liste, appel, notes et bulletins d’arabe (classés dans le groupe). Tout enseignant ou oustaz peut mener un groupe.": {
+    "fr": "Chaque enseignant d’un groupe ne voit que les élèves de son groupe : liste, appel, notes et bulletins d’arabe (classés dans le groupe). Tout enseignant ou oustaz peut mener un groupe.",
+    "en": "Each group's teacher sees only the pupils of their group: list, roll call, Arabic marks and report cards (ranked within the group). Any teacher or oustaz can lead a group.",
+    "ar": "لا يرى معلم كل فوج إلا تلاميذ فوجه: القائمة والحضور ونقاط وكشوف العربية (الترتيب داخل الفوج). يمكن لأي معلم أو أستاذ أن يقود فوجا."
   }
 }

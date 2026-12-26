@@ -2,6 +2,7 @@ import { BadRequestException, ForbiddenException, Injectable, NotFoundException 
 import { AttendanceStatus, Prisma, Term } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { ActingUser, actorStamp } from '../audit/actor';
+import { placeInArabicGroup } from './arabic-class-groups.service';
 import { MAX_EXAM_NUMBER, classStatistics, computeReport, examLabel, isComposition, parseExamType, round2 } from '../grades/grading';
 
 export type ArabicClassInput = { name?: string; level?: string; teacherId?: string | null };
@@ -35,13 +36,31 @@ export class ArabicClassesService {
     return year;
   }
 
-  async assertCanTeach(arabicClassId: string, requester: any) {
-    const room = await this.prisma.arabicClass.findUnique({ where: { id: String(arabicClassId || '') }, include: { teacher: { select: { ...teacherSelect, email: true } } } });
+  /**
+   * Who sees what in an Arabic class: the direction and the class's teacher see the whole class; the teacher of
+   * a group (girls / boys…) only the pupils of their group(s) (`groupIds`); anyone else is refused.
+   */
+  async access(arabicClassId: string, requester: any) {
+    const room = await this.prisma.arabicClass.findUnique({
+      where: { id: String(arabicClassId || '') },
+      include: { teacher: { select: { ...teacherSelect, email: true } }, groups: { orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }], select: { id: true, name: true, teacher: { select: { ...teacherSelect, email: true } } } } },
+    });
     if (!room) throw new NotFoundException('Classe d’arabe introuvable.');
-    if (!ArabicClassesService.direction(requester) && (!requester?.email || String(room.teacher?.email || '').toLowerCase() !== String(requester.email).toLowerCase())) {
-      throw new ForbiddenException('Cette classe d’arabe ne vous est pas affectée.');
-    }
-    return room;
+    if (ArabicClassesService.direction(requester)) return { room, groupIds: null as string[] | null };
+    const email = String(requester?.email || '').toLowerCase();
+    if (email && String(room.teacher?.email || '').toLowerCase() === email) return { room, groupIds: null as string[] | null };
+    const mine = room.groups.filter(group => email && String(group.teacher?.email || '').toLowerCase() === email).map(group => group.id);
+    if (!mine.length) throw new ForbiddenException('Cette classe d’arabe ne vous est pas affectée.');
+    return { room, groupIds: mine as string[] | null };
+  }
+
+  async assertCanTeach(arabicClassId: string, requester: any) {
+    return (await this.access(arabicClassId, requester)).room;
+  }
+
+  /** The active pupils of the class a requester may see (their group only for a group's teacher). */
+  private pupilWhere(arabicClassId: string, groupIds: string[] | null): Prisma.StudentWhereInput {
+    return { arabicClassId, status: 'ACTIVE', ...(groupIds ? { arabicGroupId: { in: groupIds } } : {}) };
   }
 
   private audit(tx: Tx, action: string, entityId: string, actor: ActingUser, details: object) {
@@ -56,13 +75,19 @@ export class ArabicClassesService {
     const where: Prisma.ArabicClassWhereInput = { academicYearId: year.id };
     if (!ArabicClassesService.direction(requester)) {
       if (!requester?.email) return [];
-      where.teacher = { is: sameEmail(requester.email) };
+      where.OR = [{ teacher: { is: sameEmail(requester.email) } }, { groups: { some: { teacher: { is: sameEmail(requester.email) } } } }];
     }
     const rows = await this.prisma.arabicClass.findMany({
       where, orderBy: [{ level: 'asc' }, { name: 'asc' }],
-      include: { teacher: { select: teacherSelect }, _count: { select: { students: { where: { status: 'ACTIVE' } } } } },
+      include: {
+        teacher: { select: teacherSelect }, _count: { select: { students: { where: { status: 'ACTIVE' } } } },
+        groups: { orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }], select: { id: true, name: true, teacher: { select: teacherSelect }, _count: { select: { students: { where: { status: 'ACTIVE' } } } } } },
+      },
     });
-    return rows.map(row => ({ id: row.id, name: row.name, level: row.level, teacherId: row.teacherId, teacherName: fullName(row.teacher), pupils: row._count.students }));
+    return rows.map(row => ({
+      id: row.id, name: row.name, level: row.level, teacherId: row.teacherId, teacherName: fullName(row.teacher), pupils: row._count.students,
+      groups: row.groups.map(group => ({ id: group.id, name: group.name, teacherName: fullName(group.teacher), pupils: group._count.students })),
+    }));
   }
 
   /** Teachers and oustaz who can lead an Arabic class. */
@@ -122,7 +147,7 @@ export class ArabicClassesService {
     if (!room) throw new NotFoundException('Classe d’arabe introuvable.');
     if (room._count.grades || room._count.reportCards) throw new BadRequestException('Cette classe d’arabe a déjà des notes : elle ne peut pas être supprimée.');
     await this.prisma.$transaction(async tx => {
-      await tx.student.updateMany({ where: { arabicClassId: id }, data: { arabicClassId: null } });
+      await tx.student.updateMany({ where: { arabicClassId: id }, data: { arabicClassId: null, arabicGroupId: null } });
       await tx.arabicClass.delete({ where: { id } });
       await this.audit(tx, 'ARABIC_CLASS_DELETED', id, actor, { name: room.name });
     });
@@ -131,18 +156,20 @@ export class ArabicClassesService {
 
   /** The class with its pupils and, for each, the French class they are enrolled in this year. */
   async get(id: string, requester: any) {
-    const room = await this.assertCanTeach(id, requester);
+    const { room, groupIds } = await this.access(id, requester);
     const students = await this.prisma.student.findMany({
-      where: { arabicClassId: id, status: 'ACTIVE' },
+      where: this.pupilWhere(id, groupIds),
       select: {
-        id: true, matricule: true, firstName: true, lastName: true, gender: true,
+        id: true, matricule: true, firstName: true, lastName: true, gender: true, arabicGroupId: true, arabicGroup: { select: { name: true } },
         enrollments: { where: { status: 'REGISTERED', academicYearId: room.academicYearId }, select: { classroom: { select: { name: true } } } },
       },
       orderBy: [{ lastName: 'asc' }, { firstName: 'asc' }],
     });
     return {
       id: room.id, name: room.name, level: room.level, academicYearId: room.academicYearId, teacherId: room.teacherId, teacherName: fullName(room.teacher),
-      students: students.map(({ enrollments, ...student }) => ({ ...student, frenchClass: enrollments[0]?.classroom?.name || null })),
+      groups: room.groups.filter(group => !groupIds || groupIds.includes(group.id)).map(group => ({ id: group.id, name: group.name, teacherName: fullName(group.teacher) })),
+      groupOnly: Boolean(groupIds),
+      students: students.map(({ enrollments, arabicGroup, ...student }) => ({ ...student, groupName: arabicGroup?.name || null, frenchClass: enrollments[0]?.classroom?.name || null })),
     };
   }
 
@@ -177,8 +204,10 @@ export class ArabicClassesService {
     const enrolled = await this.prisma.enrollment.count({ where: { studentId: { in: ids }, academicYearId: room.academicYearId, status: 'REGISTERED', student: { status: 'ACTIVE' } } });
     if (enrolled !== ids.length) throw new BadRequestException('Un des élèves choisis n’est pas inscrit cette année.');
     return this.prisma.$transaction(async tx => {
-      const left = await tx.student.updateMany({ where: { arabicClassId: id, id: { notIn: ids } }, data: { arabicClassId: null } });
+      const left = await tx.student.updateMany({ where: { arabicClassId: id, id: { notIn: ids } }, data: { arabicClassId: null, arabicGroupId: null } });
       const joined = await tx.student.updateMany({ where: { id: { in: ids }, OR: [{ arabicClassId: null }, { arabicClassId: { not: id } }] }, data: { arabicClassId: id } });
+      // Each pupil joins the class's group of their sex (a group of their former Arabic class is dropped).
+      for (const studentId of ids) await placeInArabicGroup(tx, studentId);
       await this.audit(tx, 'ARABIC_CLASS_PUPILS_SET', id, actor, { name: room.name, pupils: ids.length, joined: joined.count, left: left.count });
       return { count: ids.length, left: left.count, joined: joined.count };
     });
@@ -206,15 +235,15 @@ export class ArabicClassesService {
 
   /** Kept apart from the French class's roll call: a pupil may miss one and not the other. */
   async saveAttendance(id: string, body: { date?: string; records?: { studentId: string; status: string; remarks?: string | null }[] }, actor: ActingUser & { email?: string; roles?: string[] }) {
-    const room = await this.assertCanTeach(id, actor);
+    const { room, groupIds } = await this.access(id, actor);
     const day = this.schoolDay(body?.date);
     const records = Array.isArray(body?.records) ? body.records : [];
     if (!records.length) throw new BadRequestException('La feuille d’appel est vide.');
     if (records.some(row => !STATUSES.includes(String(row.status)))) throw new BadRequestException('Statut de présence invalide.');
     const ids = [...new Set(records.map(row => String(row.studentId)))];
     if (ids.length !== records.length) throw new BadRequestException('Un élève apparaît deux fois dans la feuille.');
-    const members = await this.prisma.student.count({ where: { id: { in: ids }, arabicClassId: id, status: 'ACTIVE' } });
-    if (members !== ids.length) throw new BadRequestException('La feuille contient un élève qui n’est pas dans cette classe d’arabe.');
+    const members = await this.prisma.student.count({ where: { id: { in: ids }, ...this.pupilWhere(id, groupIds) } });
+    if (members !== ids.length) throw new BadRequestException(groupIds ? 'La feuille contient un élève qui n’est pas dans votre groupe.' : 'La feuille contient un élève qui n’est pas dans cette classe d’arabe.');
     const author = actorStamp(actor);
     await this.prisma.$transaction(async tx => {
       for (const row of records) {
@@ -275,9 +304,9 @@ export class ArabicClassesService {
 
   /** The marks of one evaluation for the whole class (to fill the entry sheet) and the evaluations already entered. */
   async markSheet(id: string, query: { subjectId?: string; term?: string; examType?: string }, requester: any) {
-    await this.assertCanTeach(id, requester);
+    const { groupIds } = await this.access(id, requester);
     const term = this.checkTerm(query.term), yearId = await this.yearOf(id);
-    const where = { arabicClassId: id, academicYearId: yearId, term, ...(query.subjectId ? { subjectId: String(query.subjectId) } : {}) };
+    const where: Prisma.ArabicGradeWhereInput = { arabicClassId: id, academicYearId: yearId, term, ...(query.subjectId ? { subjectId: String(query.subjectId) } : {}), ...(groupIds ? { student: { arabicGroupId: { in: groupIds } } } : {}) };
     const [marks, groups] = await Promise.all([
       query.examType ? this.prisma.arabicGrade.findMany({ where: { ...where, examType: String(query.examType).toUpperCase() }, select: { studentId: true, score: true, remarks: true } }) : Promise.resolve([]),
       this.prisma.arabicGrade.groupBy({ by: ['examType'], where, _count: { _all: true } }),
@@ -291,7 +320,7 @@ export class ArabicClassesService {
 
   /** Whole class at once for one evaluation: a filled box saves (or replaces) the mark, an emptied one deletes it. */
   async recordMarks(id: string, data: { subjectId?: string; term?: string; examType?: string; date?: string; grades?: { studentId: string; score: number | string | null; remarks?: string }[] }, actor: ActingUser & { email?: string; roles?: string[] }) {
-    const room = await this.assertCanTeach(id, actor);
+    const { room, groupIds } = await this.access(id, actor);
     const term = this.checkTerm(data?.term);
     const examType = String(data?.examType ?? '').trim().toUpperCase();
     if (!parseExamType(examType)) throw new BadRequestException(`Type d’évaluation « ${data?.examType ?? ''} » inconnu : choisissez Composition, Devoir, Exercice ou Interrogation suivi d’un numéro de 1 à ${MAX_EXAM_NUMBER}.`);
@@ -308,8 +337,8 @@ export class ArabicClassesService {
     const cleared = [...new Set(data.grades.filter(row => empty(row.score)).map(row => String(row.studentId)))];
     const ids = [...new Set([...filled.map(row => row.studentId), ...cleared])];
     if (new Set(filled.map(row => row.studentId)).size !== filled.length) throw new BadRequestException('Un élève apparaît deux fois dans la saisie.');
-    const members = await this.prisma.student.count({ where: { id: { in: ids }, arabicClassId: id } });
-    if (members !== ids.length) throw new BadRequestException('La saisie contient un élève qui n’est pas dans cette classe d’arabe.');
+    const members = await this.prisma.student.count({ where: { id: { in: ids }, arabicClassId: id, ...(groupIds ? { arabicGroupId: { in: groupIds } } : {}) } });
+    if (members !== ids.length) throw new BadRequestException(groupIds ? 'La saisie contient un élève qui n’est pas dans votre groupe.' : 'La saisie contient un élève qui n’est pas dans cette classe d’arabe.');
     const academicYearId = room.academicYearId, date = data.date ? new Date(data.date) : new Date();
     const evaluation = { arabicClassId: id, subjectId: subject.id, academicYearId, term, examType };
     const result = await this.prisma.$transaction(async tx => {
@@ -339,7 +368,7 @@ export class ArabicClassesService {
   async generateReportCards(id: string, termValue: string, actor: any) {
     await this.assertCanTeach(id, actor);
     const term = this.checkTerm(termValue), academicYearId = await this.yearOf(id);
-    const pupils = await this.prisma.student.findMany({ where: { arabicClassId: id, status: 'ACTIVE' }, select: { id: true } });
+    const pupils = await this.prisma.student.findMany({ where: { arabicClassId: id, status: 'ACTIVE' }, select: { id: true, arabicGroupId: true } });
     let made = 0;
     for (const pupil of pupils) {
       const { report } = await this.computeFor(pupil.id, id, term, academicYearId);
@@ -351,19 +380,27 @@ export class ArabicClassesService {
     }
     // Pupils who left the class keep no card in it.
     await this.prisma.arabicReportCard.deleteMany({ where: { arabicClassId: id, academicYearId, term, studentId: { notIn: pupils.map(p => p.id) } } });
+    // Ranked within each group when the class has groups (girls / boys…), else within the class.
     const cards = await this.prisma.arabicReportCard.findMany({ where: { arabicClassId: id, academicYearId, term } });
-    const stats = classStatistics(cards.map(card => ({ id: card.id, average: card.totalMaxScore ? ((card.totalScore || 0) / card.totalMaxScore) * 10 : card.overallAverage })));
-    await this.prisma.$transaction(cards.map(card => this.prisma.arabicReportCard.update({ where: { id: card.id }, data: { rank: stats.ranks.get(card.id), classAverage: stats.classAverage, minAverage: stats.minAverage, maxAverage: stats.maxAverage } })));
+    const groupOf = new Map(pupils.map(pupil => [pupil.id, pupil.arabicGroupId || '']));
+    const pools = new Map<string, typeof cards>();
+    for (const card of cards) { const key = groupOf.get(card.studentId) || ''; pools.set(key, [...(pools.get(key) || []), card]); }
+    const updates: Prisma.PrismaPromise<unknown>[] = [];
+    for (const pool of pools.values()) {
+      const stats = classStatistics(pool.map(card => ({ id: card.id, average: card.totalMaxScore ? ((card.totalScore || 0) / card.totalMaxScore) * 10 : card.overallAverage })));
+      for (const card of pool) updates.push(this.prisma.arabicReportCard.update({ where: { id: card.id }, data: { rank: stats.ranks.get(card.id), classAverage: stats.classAverage, minAverage: stats.minAverage, maxAverage: stats.maxAverage } }));
+    }
+    await this.prisma.$transaction(updates);
     if (!made) throw new BadRequestException('Aucune composition saisie dans cette classe d’arabe ce trimestre : aucun bulletin ne peut être généré.');
     const missing = pupils.length - made;
     return { message: `${made} bulletin(s) d’arabe généré(s)${missing ? ` ; ${missing} élève(s) sans composition` : ''}.`, count: made, withoutComposition: missing };
   }
 
   async reportCards(id: string, termValue: string, requester: any) {
-    await this.assertCanTeach(id, requester);
+    const { groupIds } = await this.access(id, requester);
     const term = this.checkTerm(termValue), academicYearId = await this.yearOf(id);
     return this.prisma.arabicReportCard.findMany({
-      where: { arabicClassId: id, academicYearId, term },
+      where: { arabicClassId: id, academicYearId, term, ...(groupIds ? { student: { arabicGroupId: { in: groupIds } } } : {}) },
       include: { student: { select: { id: true, firstName: true, lastName: true, matricule: true } }, academicYear: { select: { name: true } } },
       orderBy: [{ rank: 'asc' }],
     });
@@ -371,7 +408,8 @@ export class ArabicClassesService {
 
   /** One pupil's Arabic report card, in the shape of the French one (so it prints the same way). */
   async reportCardDetails(id: string, studentId: string, termValue: string, requester: any) {
-    const room = await this.assertCanTeach(id, requester);
+    const { room, groupIds } = await this.access(id, requester);
+    if (groupIds && !(await this.prisma.student.count({ where: { id: studentId, arabicClassId: id, arabicGroupId: { in: groupIds } } }))) throw new ForbiddenException('Cet élève n’est pas dans votre groupe.');
     const term = this.checkTerm(termValue), academicYearId = room.academicYearId;
     const card = await this.prisma.arabicReportCard.findUnique({
       where: { studentId_arabicClassId_academicYearId_term: { studentId, arabicClassId: id, academicYearId, term } },

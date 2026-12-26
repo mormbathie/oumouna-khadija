@@ -3,11 +3,11 @@
 const assert=require('node:assert/strict');const{randomUUID}=require('node:crypto');const{PrismaClient}=require('@prisma/client');
 const{ArabicClassesService}=require('../dist/src/arabic/arabic-classes.service');const{ClassesService}=require('../dist/src/classes/classes.service');
 const{GradesService}=require('../dist/src/grades/grades.service');const{StudentsService}=require('../dist/src/students/students.service');
-const{TimetableService}=require('../dist/src/timetable/timetable.service');
+const{TimetableService}=require('../dist/src/timetable/timetable.service');const{ArabicClassGroupsService}=require('../dist/src/arabic/arabic-class-groups.service');
 (async()=>{
  if(!process.env.DATABASE_URL?.includes('_test'))throw Error('Isolated test DB required');
  const db=new PrismaClient(),tag=randomUUID().slice(0,8).toUpperCase();
- const arabic=new ArabicClassesService(db),classes=new ClassesService(db,{findAll:async()=>[]}),grades=new GradesService(db),students=new StudentsService(db,{studentPhoto:async()=>({})}),timetable=new TimetableService(db);
+ const arabic=new ArabicClassesService(db),classes=new ClassesService(db,{findAll:async()=>[]}),grades=new GradesService(db),students=new StudentsService(db,{studentPhoto:async()=>({})}),timetable=new TimetableService(db),groups=new ArabicClassGroupsService(db);
  const director={userId:'qa-dir-'+tag,username:'qa-dir',roles:['DIRECTEUR'],firstName:'QA',lastName:'Directeur'};
  const active=await db.academicYear.findMany({where:{isCurrent:true},select:{id:true}});let year,users=[],pupils=[],subjects=[];
  try{
@@ -75,6 +75,40 @@ const{TimetableService}=require('../dist/src/timetable/timetable.service');
   assert.equal((await arabic.lockState(ci.id,'TRIMESTRE_1',asOustaz)).locked,true);
   await arabic.setLock(ci.id,'TRIMESTRE_1',false,director);await mark(coran,[{studentId:amadou.id,score:15}]);
 
+  // Groups: girls with one teacher, boys with the class's teacher. The girls' teacher sees, calls, marks and
+  // lists only her group; report cards are ranked within each group; a newcomer joins the group of their sex.
+  const oustaza=await mk('Oustaza',['OUSTAZ']);
+  const asOustaza={userId:oustaza.keycloakId,username:'oustaza',roles:['OUSTAZ'],email:oustaza.email,firstName:'Oustaza',lastName:tag};
+  await db.student.update({where:{id:bineta.id},data:{gender:'FEMALE'}});
+  await assert.rejects(arabic.get(ci.id,asOustaza),/pas affectée/);
+  const split=await groups.splitByGender(ci.id,director);
+  const girls=split.groups.find(g=>g.gender==='FEMALE'),boys=split.groups.find(g=>g.gender==='MALE');
+  assert.deepEqual([girls.count,boys.count],[1,2]);
+  await assert.rejects(groups.save(ci.id,{groups:[{id:girls.id,name:'Filles',gender:'FEMALE',teacherId:clerk.id}]},director),/Enseignant introuvable/);
+  await groups.save(ci.id,{groups:[{id:girls.id,name:'Filles',gender:'FEMALE',teacherId:oustaza.id},{id:boys.id,name:'Garçons',gender:'MALE',teacherId:oustaz.id}]},director);
+  assert.equal((await arabic.list(asOustaza)).length,1);
+  const girlsView=await arabic.get(ci.id,asOustaza);
+  assert.deepEqual([girlsView.groupOnly,girlsView.students.map(s=>s.firstName)],[true,['Bineta']]);
+  assert.equal((await arabic.get(ci.id,asOustaz)).students.length,3,'the class teacher still sees the whole class');
+  await assert.rejects(arabic.saveAttendance(ci.id,{date:'2044-10-06',records:[{studentId:amadou.id,status:'PRESENT'}]},asOustaza),/votre groupe/);
+  await arabic.saveAttendance(ci.id,{date:'2044-10-06',records:[{studentId:bineta.id,status:'LATE'}]},asOustaza);
+  await assert.rejects(arabic.recordMarks(ci.id,{subjectId:coran.id,term:'TRIMESTRE_1',examType:'COMPOSITION_1',grades:[{studentId:amadou.id,score:1}]},asOustaza),/votre groupe/);
+  await arabic.recordMarks(ci.id,{subjectId:coran.id,term:'TRIMESTRE_1',examType:'COMPOSITION_1',grades:[{studentId:bineta.id,score:18}]},asOustaza);
+  const girlsSheet=await arabic.markSheet(ci.id,{subjectId:coran.id,term:'TRIMESTRE_1',examType:'COMPOSITION_1'},asOustaza);
+  assert.deepEqual(girlsSheet.marks.map(m=>m.studentId),[bineta.id]);
+  assert.deepEqual((await students.findAll({},asOustaza)).map(s=>s.firstName),['Bineta']);
+  await arabic.generateReportCards(ci.id,'TRIMESTRE_1',director);
+  const ranked=await arabic.reportCards(ci.id,'TRIMESTRE_1',asOustaz);
+  assert.deepEqual(ranked.map(c=>[c.student.firstName,c.rank]).sort(),[['Amadou',1],['Bineta',1],['Cheikh',2]],'ranked within each group');
+  assert.deepEqual((await arabic.reportCards(ci.id,'TRIMESTRE_1',asOustaza)).map(c=>c.student.firstName),['Bineta']);
+  await assert.rejects(arabic.reportCardDetails(ci.id,amadou.id,'TRIMESTRE_1',asOustaza),/votre groupe/);
+  const newcomer=await add('Elhadji',ce1);
+  await arabic.setStudents(ci.id,[amadou.id,bineta.id,cheikh.id,newcomer.id],director);
+  assert.equal((await db.student.findUnique({where:{id:newcomer.id}})).arabicGroupId,boys.id,'a newcomer joins the group of his sex');
+  await groups.assign(ci.id,{enrollmentIds:[newcomer.id],groupId:null},director);
+  assert.equal((await db.student.findUnique({where:{id:newcomer.id}})).arabicGroupId,null);
+  await arabic.setStudents(ci.id,[amadou.id,bineta.id,cheikh.id],director);
+
   // The Arabic class has a timetable; its teacher cannot be in a French class at the same time.
   await timetable.createSlot({classKind:'AR',classId:ci.id,weekday:2,start:'15:00',end:'16:00',subject:'Coran',teacherId:oustaz.id},director);
   await assert.rejects(timetable.createSlot({classKind:'FR',classId:cp.id,weekday:2,start:'15:30',end:'16:30',subject:'Arabe',teacherId:oustaz.id},director),/a déjà cours le mardi de 15:00 à 16:00 \(CI arabe/);
@@ -83,16 +117,17 @@ const{TimetableService}=require('../dist/src/timetable/timetable.service');
   // A class with marks cannot be deleted; a pupil leaving the class keeps nothing in it next time.
   await assert.rejects(arabic.remove(ci.id,director),/déjà des notes/);
   const empty=await arabic.create({name:'CP arabe '+tag,level:'CP'},director);await arabic.setStudents(empty.id,[cheikh.id],director);
-  assert.equal((await db.student.findUnique({where:{id:cheikh.id}})).arabicClassId,empty.id,'joining a class leaves the former one');
+  const moved=await db.student.findUnique({where:{id:cheikh.id}});
+  assert.deepEqual([moved.arabicClassId,moved.arabicGroupId],[empty.id,null],'joining a class leaves the former one and its group');
   await arabic.remove(empty.id,director);assert.equal((await db.student.findUnique({where:{id:cheikh.id}})).arabicClassId,null);
-  console.log('PASS: Arabic classes — own teacher and pupils, never billed, own roll call, Arabic marks apart, ranked report cards, lock, timetable');
+  console.log('PASS: Arabic classes — own teacher and pupils, never billed, own roll call, Arabic marks apart, ranked report cards, lock, girls / boys groups, timetable');
  }finally{
   if(year)await db.academicYear.delete({where:{id:year.id}}).catch(e=>console.error(e));
   for(const p of pupils)await db.student.delete({where:{id:p.id}}).catch(()=>{});
   for(const s of subjects)await db.subject.delete({where:{id:s.id}}).catch(()=>{});
   for(const u of users)await db.user.delete({where:{id:u.id}}).catch(()=>{});
   await db.gradeLock.deleteMany({where:{key:{startsWith:'AR:'},academicYearId:year?.id}}).catch(()=>{});
-  await db.businessAudit.deleteMany({where:{actorId:{in:[director.userId,`kc-Oustaz-${tag}`]}}});
+  await db.businessAudit.deleteMany({where:{actorId:{in:[director.userId,`kc-Oustaz-${tag}`,`kc-Oustaza-${tag}`]}}});
   if(active.length)await db.academicYear.updateMany({where:{id:{in:active.map(a=>a.id)}},data:{isCurrent:true}});
   await db.$disconnect();
  }

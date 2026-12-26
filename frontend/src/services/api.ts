@@ -416,6 +416,14 @@ export const classesApi = {
   deleteSubject: (id: string, withGrades = false) => api.delete(`/classes/subjects/${id}`, { params: withGrades ? { withGrades: 'true' } : {} }).then((r) => r.data),
 };
 
+// Groups inside an Arabic class (girls / boys…): same calls as the French classes' groups.
+export const arabicGroupsApi = {
+  groups: (id: string) => api.get(`/arabic-classes/${id}/groups`).then((r) => r.data),
+  saveGroups: (id: string, groups: { id?: string; name: string; gender: string | null; teacherId: string | null }[]) => api.put(`/arabic-classes/${id}/groups`, { groups }).then((r) => r.data),
+  splitGroupsByGender: (id: string) => api.post(`/arabic-classes/${id}/groups/split-by-gender`).then((r) => r.data),
+  assignGroup: (id: string, enrollmentIds: string[], groupId: string | null) => api.put(`/arabic-classes/${id}/groups/assign`, { enrollmentIds, groupId }).then((r) => r.data),
+};
+
 export const financesApi = {
   classChange: (studentId: string, data: { classroomId: string; fromMonth: string; adjustRegistration: boolean; preview?: boolean; version?: string }) =>
     api.post(`/finances/students/${studentId}/class-change`, data).then((r) => r.data),

@@ -71,6 +71,8 @@ export class StudentsService {
       }
       // An Arabic teacher also sees the pupils of their Arabic classes, whatever their French class.
       if (requester.email && !classId) scopes.push({ arabicClass: { is: { academicYear: { isCurrent: true }, teacher: { is: { email: { equals: requester.email, mode: 'insensitive' } } } } } });
+      // …and the teacher of a group of an Arabic class (girls / boys…) the pupils of that group.
+      if (requester.email && !classId) scopes.push({ arabicGroup: { is: { arabicClass: { academicYear: { isCurrent: true } }, teacher: { is: { email: { equals: requester.email, mode: 'insensitive' } } } } } });
       if (isOustaz) {
         const circles = await oustazCircles(this.prisma, requester);
         // Pupils without a halkha too, so that the oustaz can bring them into his.
@@ -146,6 +148,7 @@ export class StudentsService {
           orderBy: [{ academicYear: { isCurrent: 'desc' } }, { academicYear: { startDate: 'desc' } }],
         },
         arabicClass: { select: { id: true, name: true, level: true, academicYear: { select: { isCurrent: true } }, teacher: { select: { email: true, firstName: true, lastName: true } } } },
+        arabicGroup: { select: { id: true, name: true, arabicClass: { select: { academicYear: { select: { isCurrent: true } } } }, teacher: { select: { email: true, firstName: true, lastName: true } } } },
         ...(!isTeacher && !isOustaz ? {
           invoices: { include: { payments: true }, orderBy: { createdAt: 'desc' } },
           tuitionDiscounts: { where: { academicYear: { isCurrent: true } } },
@@ -202,11 +205,14 @@ export class StudentsService {
   }
 
   /** A teacher reaches the pupils of their classes, an oustaz those of his halkhas, a parent their own children. */
-  private async staffReaches(student: { id: string; quranCircle?: string | null; enrollments: { classroom: any; classGroup?: any }[]; arabicClass?: { academicYear?: { isCurrent: boolean } | null; teacher?: { email?: string | null } | null } | null }, roles: string[], isOustaz: boolean, requester: any) {
+  private async staffReaches(student: { id: string; quranCircle?: string | null; enrollments: { classroom: any; classGroup?: any }[]; arabicClass?: { academicYear?: { isCurrent: boolean } | null; teacher?: { email?: string | null } | null } | null; arabicGroup?: { arabicClass?: { academicYear?: { isCurrent: boolean } | null } | null; teacher?: { email?: string | null } | null } | null }, roles: string[], isOustaz: boolean, requester: any) {
     if (roles.includes('ENSEIGNANT') && student.enrollments.some((item) => teachesPupil(item as any, requester.email))) return true;
     // The teacher of the pupil's Arabic class (this year).
     const arabicTeacher = String(student.arabicClass?.teacher?.email || '').toLowerCase();
     if (student.arabicClass?.academicYear?.isCurrent && arabicTeacher && arabicTeacher === String(requester.email || '').toLowerCase()) return true;
+    // The teacher of the pupil's group in that Arabic class.
+    const groupTeacher = String(student.arabicGroup?.teacher?.email || '').toLowerCase();
+    if (student.arabicGroup?.arabicClass?.academicYear?.isCurrent && groupTeacher && groupTeacher === String(requester.email || '').toLowerCase()) return true;
     if (isOustaz && student.quranCircle && (await oustazCircles(this.prisma, requester)).includes(student.quranCircle)) return true;
     return roles.includes('PARENT') && await this.ownChild(student.id, requester);
   }
@@ -234,6 +240,7 @@ export class StudentsService {
           select: pupilTeacherEmails,
         },
         arabicClass: { select: { academicYear: { select: { isCurrent: true } }, teacher: { select: { email: true } } } },
+        arabicGroup: { select: { arabicClass: { select: { academicYear: { select: { isCurrent: true } } } }, teacher: { select: { email: true } } } },
       },
     });
     if (!student) throw new NotFoundException('Élève introuvable.');
