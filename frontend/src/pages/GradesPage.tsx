@@ -1,4 +1,4 @@
-import { downloadSchoolDocument, escapeHtml, printSchoolDocumentLater } from '../utils/schoolDocuments';
+import { downloadSchoolDocument, downloadSchoolDocuments, escapeHtml, printSchoolDocumentLater, printSchoolDocumentsLater } from '../utils/schoolDocuments';
 import { MARKS_CSS, marksHtml, schoolMarks } from '../utils/schoolMarks';
 import type { ReceiptStamp } from '../services/api';
 import { quranBulletinSection } from '../utils/quranBulletin';
@@ -31,7 +31,7 @@ function reportCardHtml(card: any, quranSheet: any, marks?: ReceiptStamp | null)
   const rows = (card.subjectBreakdown || []).map((sub: any) => {
     const domainRow = sub.domain && sub.domain !== previousDomain ? `<tr><td colspan="4"><b>${e(sub.domain)}</b></td></tr>` : '';
     previousDomain = sub.domain || '';
-    return `${domainRow}<tr><td>${e(sub.subjectName)}${Number(sub.coefficient) !== 1 ? ` (${e(t("Coeff"))} ${e(fmt(sub.coefficient))})` : ''}</td><td>${e(fmt(sub.maxScore))}</td><td><b>${e(fmt(sub.score))}</b></td><td>${e(t(sub.appreciation))}</td></tr>`;
+    return `${domainRow}<tr><td>${e(sub.subjectName)}${Number(sub.coefficient) !== 1 ? ` (${e(t("Coeff"))} ${e(fmt(sub.coefficient))})` : ''}</td><td><b>${e(fmt(sub.score))}</b></td><td>${e(fmt(sub.maxScore))}</td><td>${e(t(sub.appreciation))}</td></tr>`;
   }).join('');
   const others = (card.otherEvaluations || []).length
     ? `<h4>${e(t("Exercices, devoirs et interrogations"))} — <i>${e(t("ne comptent pas dans la moyenne"))}</i></h4><table><thead><tr><th>${e(t("Subject"))}</th><th>${e(t("Évaluation"))}</th><th>${e(t("Note"))}</th></tr></thead><tbody>${card.otherEvaluations.map((item: any) => `<tr><td>${e(item.subjectName)}</td><td>${e(examTypeLabel(item.examType))}</td><td>${e(fmt(item.score))} / ${e(fmt(item.maxScore))}</td></tr>`).join('')}</tbody></table>`
@@ -39,8 +39,8 @@ function reportCardHtml(card: any, quranSheet: any, marks?: ReceiptStamp | null)
   const stat = (value: unknown) => value != null ? `${e(fmt(value))} / 10` : '—';
   return `<h3>${e(card.student?.firstName)} ${e(card.student?.lastName)}</h3>`
     + `<p>${e(t("Matricule"))}: ${e(card.student?.matricule)} · ${e(t("Class"))}: ${e(card.classroom?.name)}</p>`
-    + `<table><thead><tr><th>${e(t("Subject"))}</th><th>${e(t("Barème"))}</th><th>${e(t("Note"))}</th><th>${e(t("Appreciation"))}</th></tr></thead><tbody>${rows}</tbody>`
-    + `<tfoot><tr><th>${e(t("Total"))}</th><th>${e(fmt(card.totalMaxScore))}</th><th>${e(fmt(card.totalScore))}</th><th>${e(fmt(card.totalScore))} / ${e(fmt(card.totalMaxScore))}</th></tr></tfoot></table>`
+    + `<table><thead><tr><th>${e(t("Subject"))}</th><th>${e(t("Note"))}</th><th>${e(t("Barème"))}</th><th>${e(t("Appreciation"))}</th></tr></thead><tbody>${rows}</tbody>`
+    + `<tfoot><tr><th>${e(t("Total"))}</th><th>${e(fmt(card.totalScore))}</th><th>${e(fmt(card.totalMaxScore))}</th><th>${e(fmt(card.totalScore))} / ${e(fmt(card.totalMaxScore))}</th></tr></tfoot></table>`
     + `<p style="font-size:15px"><b>${e(t("Moyenne : {0} / 10", [fmt(card.overallAverage)]))}</b> — ${e(t(card.appreciation || ''))}</p>`
     + `<p>${e(t("Student Rank"))}: ${e(card.rank ?? '-')} · ${e(t("Class Average"))}: ${stat(card.classAverage)} · ${e(t("Plus Forte Moyenne"))}: ${stat(card.maxAverage)} · ${e(t("Plus Faible Moyenne"))}: ${stat(card.minAverage)}</p>`
     + others + quranBulletinSection(quranSheet)
@@ -256,6 +256,39 @@ export const GradesPage: React.FC = () => {
 
   const { isEnabled } = useFeatures();
   const [quranSheet, setQuranSheet] = useState<any>(null);
+
+  // Whole class at once: every pupil's report card, in alphabetical order, one A4 page each, with the stamp and signature.
+  const [bulkBusy, setBulkBusy] = useState<'' | 'print' | 'pdf'>('');
+  const [bulkProgress, setBulkProgress] = useState('');
+  const classCardPages = async () => {
+    const pupils = [...classReportCards].sort((a, b) => `${a.student?.lastName} ${a.student?.firstName}`.localeCompare(`${b.student?.lastName} ${b.student?.firstName}`, 'fr'));
+    const marks = await schoolMarks();
+    const pages: string[] = new Array(pupils.length);
+    let done = 0, next = 0;
+    // A few at a time: a class of 40 is ready in seconds without loading the server.
+    const worker = async () => {
+      while (next < pupils.length) {
+        const index = next++;
+        const card = await gradesApi.getReportCardDetails({ studentId: pupils[index].studentId, classroomId: selectedClass, term: selectedTerm });
+        const sheet = isEnabled('quranMemorization') ? await quranMemorizationApi.student(pupils[index].studentId).catch(() => null) : null;
+        pages[index] = reportCardHtml(card, sheet, marks);
+        setBulkProgress(t('{0} / {1} bulletins', [++done, pupils.length]));
+      }
+    };
+    await Promise.all(Array.from({ length: Math.min(4, pupils.length) }, worker));
+    return pages;
+  };
+  const handleBulk = async (action: 'print' | 'pdf') => {
+    if (bulkBusy || !classReportCards.length) return;
+    setBulkBusy(action); setBulkProgress('');
+    const year = classReportCards[0]?.academicYear?.name || '2026/2027';
+    try {
+      if (action === 'print') await printSchoolDocumentsLater(t('BULLETIN DE NOTES'), classCardPages, year, REPORT_CSS);
+      else await downloadSchoolDocuments(t('BULLETIN DE NOTES'), await classCardPages(), `bulletins-${String(classDetails?.name || 'classe').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9-]+/g, '-')}-${selectedTerm}.pdf`, year, REPORT_CSS);
+    } catch (err: any) {
+      alert(t('Téléchargement impossible : {0}', [err?.response?.data?.message || err?.message || '']));
+    } finally { setBulkBusy(''); setBulkProgress(''); }
+  };
 
   const handleViewBulletin = async (studentId: string) => {
     try {
@@ -493,6 +526,16 @@ export const GradesPage: React.FC = () => {
               <p className="text-[11px] text-slate-500">
                 {t("Automatically calculate ranks, class averages, and official comments")}</p>
             </div>
+            <div className="flex flex-wrap items-center justify-end gap-2">
+            {bulkProgress && <span className="text-[11px] text-slate-500">{bulkProgress}</span>}
+            <button onClick={() => void handleBulk('print')} disabled={!!bulkBusy || !classReportCards.length}
+              className="inline-flex items-center gap-1.5 px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-bold shadow-md transition disabled:opacity-50">
+              <Printer className="w-3.5 h-3.5" /><span>{bulkBusy === 'print' ? t('Préparation…') : t('Imprimer tous les bulletins')}</span>
+            </button>
+            <button onClick={() => void handleBulk('pdf')} disabled={!!bulkBusy || !classReportCards.length}
+              className="inline-flex items-center gap-1.5 px-4 py-2 border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 rounded-xl text-xs font-bold transition disabled:opacity-50">
+              <FileText className="w-3.5 h-3.5" /><span>{bulkBusy === 'pdf' ? t('Préparation…') : t('Tous les bulletins en PDF')}</span>
+            </button>
             <button
               onClick={handleGenerateClassBulletins}
               className="inline-flex items-center space-x-1.5 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold shadow-md transition"
@@ -500,6 +543,7 @@ export const GradesPage: React.FC = () => {
               <Sparkles className="w-3.5 h-3.5" />
               <span>{t("Generate / Recalculate Report Cards")}</span>
             </button>
+            </div>
           </div>
 
           <div className="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
@@ -601,8 +645,8 @@ export const GradesPage: React.FC = () => {
                   <thead className="bg-slate-100 border-b border-slate-200 text-slate-700 font-bold uppercase text-[11px]">
                     <tr>
                       <th className="px-4 py-2.5">{t("Subject")}</th>
-                      <th className="px-3 py-2.5 text-center">{t("Barème")}</th>
                       <th className="px-3 py-2.5 text-center">{t("Note")}</th>
+                      <th className="px-3 py-2.5 text-center">{t("Barème")}</th>
                       <th className="px-4 py-2.5">{t("Appreciation")}</th>
                     </tr>
                   </thead>
@@ -612,8 +656,8 @@ export const GradesPage: React.FC = () => {
                         {sub.domain && sub.domain !== all[i - 1]?.domain && <tr className="bg-slate-50"><td colSpan={4} className="px-4 py-1.5 text-[11px] font-bold uppercase text-slate-500">{sub.domain}</td></tr>}
                         <tr className="hover:bg-slate-50">
                           <td className={`px-4 py-2.5 font-semibold text-slate-800 ${sub.domain ? 'pl-7' : ''}`}>{sub.subjectName}{Number(sub.coefficient) !== 1 && <span className="ml-1 text-[10px] font-normal text-slate-500">({t("Coeff")} {fmt(sub.coefficient)})</span>}</td>
-                          <td className="px-3 py-2.5 text-center font-mono">{fmt(sub.maxScore)}</td>
                           <td className="px-3 py-2.5 text-center font-bold text-amber-700">{fmt(sub.score)}</td>
+                          <td className="px-3 py-2.5 text-center font-mono">{fmt(sub.maxScore)}</td>
                           <td className="px-4 py-2.5 text-slate-600 italic text-[11px]">{t(sub.appreciation)}</td>
                         </tr>
                       </React.Fragment>
@@ -622,8 +666,8 @@ export const GradesPage: React.FC = () => {
                   <tfoot className="bg-slate-100 font-bold text-slate-800 border-t border-slate-200">
                     <tr>
                       <td className="px-4 py-2.5 uppercase">{t("Total")}</td>
-                      <td className="px-3 py-2.5 text-center font-mono">{fmt(selectedReportCard.totalMaxScore)}</td>
                       <td className="px-3 py-2.5 text-center font-mono">{fmt(selectedReportCard.totalScore)}</td>
+                      <td className="px-3 py-2.5 text-center font-mono">{fmt(selectedReportCard.totalMaxScore)}</td>
                       <td className="px-4 py-2.5">{fmt(selectedReportCard.totalScore)} / {fmt(selectedReportCard.totalMaxScore)}</td>
                     </tr>
                   </tfoot>

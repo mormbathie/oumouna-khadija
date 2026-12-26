@@ -26,6 +26,44 @@ export async function printSchoolDocumentLater(title:string,body:()=>Promise<str
   try { const html=schoolDocumentHtml(title,await body(),year,true,extraCss); w.document.open(); w.document.write(html); w.document.close(); }
   catch { w.close(); window.alert(t('An error occurred.')); }
 }
+/** Several documents in one (e.g. every report card of a class): each one on its own A4 page, with the letterhead. */
+export function schoolDocumentsHtml(title:string,pages:string[],year=school.year,autoPrint=true,extraCss='') {
+  const footer=`<footer>${escapeHtml(school.phones.join(' / '))} · ${escapeHtml(school.email)}</footer>`;
+  const body=pages.map(page=>`<section class="school-page">${letterhead(title,year)}${page}${footer}</section>`).join('');
+  return `<!doctype html><html lang="${getLanguage()}" dir="${getLanguage()==='ar'?'rtl':'ltr'}"><head><meta charset="utf-8"><title>${escapeHtml(title)}</title><style>${DOCUMENT_CSS}${extraCss}.school-page{break-after:page;page-break-after:always}.school-page:last-child{break-after:auto;page-break-after:auto}</style></head><body>${body}${autoPrint?`<script>window.addEventListener('load',()=>{window.focus();window.print()})</script>`:''}</body></html>`;
+}
+/** Prints several documents at once: the window opens at the click, then is filled once `pages` are loaded. */
+export async function printSchoolDocumentsLater(title:string,pages:()=>Promise<string[]>,year=school.year,extraCss='') {
+  const w=window.open('','_blank','width=900,height=850');if(!w){window.alert(t('Allow pop-ups to print the receipt.'));return;}w.opener=null;
+  w.document.write(`<p style="font:14px Arial;padding:2em">${escapeHtml(t('Préparation du document…'))}</p>`);
+  try { const html=schoolDocumentsHtml(title,await pages(),year,true,extraCss); w.document.open(); w.document.write(html); w.document.close(); }
+  catch (error) { w.close(); throw error; }
+}
+/** Several documents in one PDF file: each one starts on a new A4 page (a long one continues on the next pages). */
+export async function downloadSchoolDocuments(title:string,pages:string[],fileName:string,year=school.year,extraCss='') {
+  const [{ default: html2canvas }, { jsPDF }] = await Promise.all([import('html2canvas'), import('jspdf')]);
+  const frame=document.createElement('iframe');frame.setAttribute('aria-hidden','true');
+  Object.assign(frame.style,{position:'fixed',left:'-10000px',top:'0',width:'180mm',height:'297mm',border:'0'});
+  document.body.appendChild(frame);
+  try {
+    const doc=frame.contentDocument!;doc.open();doc.write(schoolDocumentsHtml(title,pages,year,false,extraCss));doc.close();
+    doc.body.style.background='#fff';
+    await Promise.all(Array.from(doc.images).map(image=>image.complete?Promise.resolve():new Promise(done=>{image.onload=image.onerror=()=>done(null);})));
+    const pdf=new jsPDF({orientation:'portrait',unit:'mm',format:'a4'});
+    let first=true;
+    for (const section of Array.from(doc.querySelectorAll<HTMLElement>('.school-page'))) {
+      const canvas=await html2canvas(section,{scale:2,backgroundColor:'#ffffff',useCORS:true,logging:false,windowWidth:doc.body.scrollWidth});
+      const width=180,pageHeight=277,pxPerMm=canvas.width/width,slice=Math.floor(pageHeight*pxPerMm);
+      for(let top=0;top<canvas.height;top+=slice){
+        const part=document.createElement('canvas');part.width=canvas.width;part.height=Math.min(slice,canvas.height-top);
+        part.getContext('2d')!.drawImage(canvas,0,top,canvas.width,part.height,0,0,canvas.width,part.height);
+        if(!first)pdf.addPage(); first=false;
+        pdf.addImage(part.toDataURL('image/jpeg',0.9),'JPEG',15,10,width,part.height/pxPerMm);
+      }
+    }
+    pdf.save(fileName);
+  } finally { frame.remove(); }
+}
 /** The document as a PDF file (A4 pages), images loaded first. */
 export async function downloadSchoolDocument(title:string,body:string,fileName:string,year=school.year,extraCss='') {
   const [{ default: html2canvas }, { jsPDF }] = await Promise.all([import('html2canvas'), import('jspdf')]);
