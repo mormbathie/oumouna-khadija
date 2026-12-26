@@ -25,7 +25,7 @@ import { EXAM_KINDS, examTypeLabel } from '../utils/grading';
 
 const fmt = (value: unknown) => Number(value ?? 0).toLocaleString(locale(), { maximumFractionDigits: 2 });
 /** Printable report card: Subject | Scale | Mark | Appreciation, total, average on 10, other evaluations apart. */
-function reportCardHtml(card: any, quranSheet: any, marks?: ReceiptStamp | null) {
+export function reportCardHtml(card: any, quranSheet: any, marks?: ReceiptStamp | null) {
   const e = (value: unknown) => escapeHtml(value as any);
   let previousDomain = '';
   const rows = (card.subjectBreakdown || []).map((sub: any) => {
@@ -48,7 +48,7 @@ function reportCardHtml(card: any, quranSheet: any, marks?: ReceiptStamp | null)
 }
 
 /** Report card boxes: teacher, director (stamp and signature placed automatically), parent. */
-const REPORT_CSS = `${MARKS_CSS}.report-signatures{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-top:24px;break-inside:avoid}.report-signatures>div{min-height:120px;border:1px solid #d1ddd5;border-radius:6px;padding:8px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:6px}`;
+export const REPORT_CSS = `${MARKS_CSS}.report-signatures{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-top:24px;break-inside:avoid}.report-signatures>div{min-height:120px;border:1px solid #d1ddd5;border-radius:6px;padding:8px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:6px}`;
 const reportFileName = (card: any) => `bulletin-${String(`${card.student?.firstName || ''}-${card.student?.lastName || ''}`).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9-]+/g, '-')}-${card.term || ''}.pdf`;
 
 const errorText = (err: any) => {
@@ -113,7 +113,8 @@ export const GradesPage: React.FC = () => {
 
   const currentClass = classes.find((c) => c.id === selectedClass);
   const classLevel = String(currentClass?.level || '').trim().toUpperCase();
-  const levelSubjects = subjects.filter((s) => !s.level || String(s.level).trim().toUpperCase() === classLevel);
+  // Arabic subjects are marked in the Arabic classes, never here.
+  const levelSubjects = subjects.filter((s) => s.track !== 'AR' && (!s.level || String(s.level).trim().toUpperCase() === classLevel));
   const currentSubject = levelSubjects.find((s) => s.id === selectedSubject);
   const scale = Number(currentSubject?.maxScore ?? 20);
 

@@ -19,6 +19,8 @@ import { FeaturesProvider, useFeatures } from './auth/FeaturesContext';
 import { FeaturesPage } from './pages/FeaturesPage';
 import { ClassListsPage } from './pages/ClassListsPage';
 import { TimetablePage } from './pages/TimetablePage';
+import { ArabicClassesPage } from './pages/ArabicClassesPage';
+import { PlanetePage } from './pages/PlanetePage';
 import { CashbookPage } from './pages/CashbookPage';
 import { ApePage } from './pages/ApePage';
 import { RequestsPage } from './pages/RequestsPage';
@@ -90,6 +92,8 @@ export const App: React.FC = () => (
         <Route path="/" element={<RequireAuth><Layout /></RequireAuth>}>
           <Route index element={<HomeRoute />} />
           <Route path="students" element={<RequireRoles roles={['ADMIN', 'DIRECTEUR', 'COMPTABLE', 'ENSEIGNANT', 'PARENT']}><StudentsPage /></RequireRoles>} />
+          <Route path="planete" element={<RequireRoles roles={['ADMIN', 'DIRECTEUR']}><PlanetePage /></RequireRoles>} />
+          <Route path="arabic-classes" element={<RequireRoles roles={['ADMIN', 'DIRECTEUR', 'ENSEIGNANT', 'OUSTAZ']}><ArabicClassesPage /></RequireRoles>} />
           <Route path="timetable" element={<RequireRoles roles={['ADMIN', 'DIRECTEUR', 'CONTROLEUR_PRESENCE', 'ENSEIGNANT', 'OUSTAZ']}><TimetablePage /></RequireRoles>} />
           <Route path="class-lists" element={<RequireFeature feature="classLists"><RequireRoles roles={['ADMIN', 'DIRECTEUR', 'COMPTABLE', 'ENSEIGNANT']}><ClassListsPage /></RequireRoles></RequireFeature>} />
           <Route path="quran-memorization" element={<RequireFeature feature="quranMemorization"><RequireRoles roles={['ADMIN', 'DIRECTEUR', 'ENSEIGNANT', 'OUSTAZ']}><QuranMemorizationPage /></RequireRoles></RequireFeature>} />

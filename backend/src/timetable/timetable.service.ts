@@ -7,7 +7,7 @@ const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 const TEACHING_ROLES = ['ENSEIGNANT', 'OUSTAZ'];
 const DAY_NAMES = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
 /** Courses of the classes of the current school year. */
-export const CURRENT_SLOTS: Prisma.TimetableSlotWhereInput = { classroom: { academicYear: { isCurrent: true } } };
+export const CURRENT_SLOTS: Prisma.TimetableSlotWhereInput = { OR: [{ classroom: { academicYear: { isCurrent: true } } }, { arabicClass: { academicYear: { isCurrent: true } } }] };
 
 export type SlotInput = { classKind?: string; classId?: string; weekday?: number; start?: string; end?: string; subject?: string; teacherId?: string | null; room?: string | null; groupName?: string | null };
 type SlotLike = { id?: string; weekday: number; start: string; end: string; groupName?: string | null };
@@ -39,20 +39,20 @@ export function normaliseSlot(input: SlotInput) {
 
 const fullName = (user?: { firstName: string; lastName: string } | null) => user ? `${user.firstName} ${user.lastName}`.trim() : null;
 const SLOT_SELECT = {
-  id: true, weekday: true, start: true, end: true, subject: true, room: true, groupName: true, teacherId: true, classroomId: true, updatedByName: true,
+  id: true, weekday: true, start: true, end: true, subject: true, room: true, groupName: true, teacherId: true, classroomId: true, arabicClassId: true, updatedByName: true,
   teacher: { select: { id: true, firstName: true, lastName: true } },
-  classroom: { select: { id: true, name: true } },
+  classroom: { select: { id: true, name: true } }, arabicClass: { select: { id: true, name: true } },
 } satisfies Prisma.TimetableSlotSelect;
 const shape = (slot: Prisma.TimetableSlotGetPayload<{ select: typeof SLOT_SELECT }>) => ({
   id: slot.id, weekday: slot.weekday, start: slot.start, end: slot.end, subject: slot.subject, room: slot.room, groupName: slot.groupName, updatedByName: slot.updatedByName,
   teacherId: slot.teacherId, teacherName: fullName(slot.teacher),
-  classKind: 'FR', classId: slot.classroomId, className: slot.classroom?.name || '',
+  classKind: slot.classroomId ? 'FR' : 'AR', classId: slot.classroomId || slot.arabicClassId, className: slot.classroom?.name || slot.arabicClass?.name || '',
 });
 const order = (a: { weekday: number; start: string }, b: { weekday: number; start: string }) => ((a.weekday || 7) - (b.weekday || 7)) || a.start.localeCompare(b.start);
 const minutesOf = (slot: { start: string; end: string }) => (Number(slot.end.slice(0, 2)) * 60 + Number(slot.end.slice(3))) - (Number(slot.start.slice(0, 2)) * 60 + Number(slot.start.slice(3)));
 
 /**
- * Class timetables of the current year (the direction places each course: day, hours, subject, teacher, room,
+ * Class timetables of the current year, French and Arabic classes (the direction places each course: day, hours, subject, teacher, room,
  * group) and each teacher's week read from them. A teacher is never placed in two classes at once; two groups
  * of one class (girls / boys…) may have a course at the same time.
  */
@@ -60,21 +60,23 @@ const minutesOf = (slot: { start: string; end: string }) => (Number(slot.end.sli
 export class TimetableService {
   constructor(private readonly prisma: PrismaService) {}
 
-  private classWhere(kind: string, id: string): { classroomId: string } {
+  private classWhere(kind: string, id: string): { classroomId?: string; arabicClassId?: string } {
     if (kind === 'FR' && id) return { classroomId: id };
+    if (kind === 'AR' && id) return { arabicClassId: id };
     throw new BadRequestException('Classe invalide.');
   }
 
   /** Classes of the current year, the teachers and the subjects already used, for the forms. */
   async options() {
-    const [classes, teachers, subjects, used] = await Promise.all([
+    const [classes, arabic, teachers, subjects, used] = await Promise.all([
       this.prisma.classroom.findMany({ where: { academicYear: { isCurrent: true } }, orderBy: [{ level: 'asc' }, { name: 'asc' }], select: { id: true, name: true, level: true } }),
+      this.prisma.arabicClass.findMany({ where: { academicYear: { isCurrent: true } }, orderBy: [{ level: 'asc' }, { name: 'asc' }], select: { id: true, name: true, level: true } }),
       this.prisma.user.findMany({ where: { OR: [{ role: { in: TEACHING_ROLES as any } }, { roles: { hasSome: TEACHING_ROLES } }] }, orderBy: [{ lastName: 'asc' }, { firstName: 'asc' }], select: { id: true, firstName: true, lastName: true } }),
       this.prisma.subject.findMany({ select: { name: true }, orderBy: { name: 'asc' } }),
       this.prisma.timetableSlot.findMany({ where: CURRENT_SLOTS, select: { subject: true }, distinct: ['subject'] }),
     ]);
     return {
-      classes: classes.map(c => ({ kind: 'FR', ...c })),
+      classes: [...classes.map(c => ({ kind: 'FR', ...c })), ...arabic.map(c => ({ kind: 'AR', ...c }))],
       teachers: teachers.map(t => ({ id: t.id, name: fullName(t) })),
       subjects: [...new Set([...subjects.map(s => s.name), ...used.map(s => s.subject)])].sort((a, b) => a.localeCompare(b, 'fr')),
     };
@@ -99,8 +101,10 @@ export class TimetableService {
   }
 
   /** The class must belong to the current year; the teacher must teach; no teacher in two places at once. */
-  private async check(tx: Prisma.TransactionClient, classWhere: { classroomId: string }, slot: ReturnType<typeof normaliseSlot>, ignoreId?: string) {
-    const room = await tx.classroom.findFirst({ where: { id: classWhere.classroomId, academicYear: { isCurrent: true } }, select: { name: true } });
+  private async check(tx: Prisma.TransactionClient, classWhere: { classroomId?: string; arabicClassId?: string }, slot: ReturnType<typeof normaliseSlot>, ignoreId?: string) {
+    const room = classWhere.classroomId
+      ? await tx.classroom.findFirst({ where: { id: classWhere.classroomId, academicYear: { isCurrent: true } }, select: { name: true } })
+      : await tx.arabicClass.findFirst({ where: { id: classWhere.arabicClassId, academicYear: { isCurrent: true } }, select: { name: true } });
     if (!room) throw new BadRequestException('Classe introuvable dans l’année en cours.');
     const others = ignoreId ? { id: { not: ignoreId } } : {};
     if (slot.teacherId) {
@@ -108,7 +112,7 @@ export class TimetableService {
       if (!teacher || !TEACHING_ROLES.some(role => teacher.role === role || teacher.roles.includes(role))) throw new BadRequestException('Choisissez un enseignant ou un oustaz.');
       const busy = (await tx.timetableSlot.findMany({ where: { teacherId: slot.teacherId, weekday: slot.weekday, ...CURRENT_SLOTS, ...others }, select: SLOT_SELECT }))
         .find(other => overlaps(slot, other));
-      if (busy) throw new ConflictException(`${fullName(teacher)} a déjà cours le ${DAY_NAMES[busy.weekday].toLowerCase()} de ${busy.start} à ${busy.end} (${busy.classroom?.name}, ${busy.subject}).`);
+      if (busy) throw new ConflictException(`${fullName(teacher)} a déjà cours le ${DAY_NAMES[busy.weekday].toLowerCase()} de ${busy.start} à ${busy.end} (${busy.classroom?.name || busy.arabicClass?.name}, ${busy.subject}).`);
     }
     const clash = (await tx.timetableSlot.findMany({ where: { ...classWhere, weekday: slot.weekday, ...others }, select: SLOT_SELECT }))
       .find(other => classClash(slot, other));
@@ -136,8 +140,8 @@ export class TimetableService {
     return this.prisma.$transaction(async tx => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(20261220)`;
       const current = await tx.timetableSlot.findUnique({ where: { id } });
-      if (!current?.classroomId) throw new NotFoundException('Cours introuvable.');
-      await this.check(tx, { classroomId: current.classroomId }, slot, id);
+      if (!current) throw new NotFoundException('Cours introuvable.');
+      await this.check(tx, current.classroomId ? { classroomId: current.classroomId } : { arabicClassId: current.arabicClassId! }, slot, id);
       const updated = shape(await tx.timetableSlot.update({ where: { id }, data: { ...slot, updatedByName: author.name }, select: SLOT_SELECT }));
       await this.audit(tx, 'TIMETABLE_SLOT_UPDATED', id, author, { className: updated.className, day: DAY_NAMES[updated.weekday], hours: `${updated.start}-${updated.end}`, subject: updated.subject, teacher: updated.teacherName });
       return updated;
@@ -150,7 +154,7 @@ export class TimetableService {
       const slot = await tx.timetableSlot.findUnique({ where: { id }, select: SLOT_SELECT });
       if (!slot) throw new NotFoundException('Cours introuvable.');
       await tx.timetableSlot.delete({ where: { id } });
-      await this.audit(tx, 'TIMETABLE_SLOT_DELETED', id, author, { className: slot.classroom?.name, day: DAY_NAMES[slot.weekday], hours: `${slot.start}-${slot.end}`, subject: slot.subject });
+      await this.audit(tx, 'TIMETABLE_SLOT_DELETED', id, author, { className: slot.classroom?.name || slot.arabicClass?.name, day: DAY_NAMES[slot.weekday], hours: `${slot.start}-${slot.end}`, subject: slot.subject });
       return { deleted: true };
     });
   }

@@ -1,6 +1,7 @@
 import { oustazCircles, oustazOnly } from '../auth/halkha-scope';
 import { pupilTeacherEmails, pupilsTaughtBy, seesFamilies, seesWholeSchool, taughtBy, teacherEmails, teachesPupil, withoutFamily } from '../auth/teacher-scope';
 import { placeInGroup } from '../classes/class-groups.service';
+import { planeteFields } from './planete-fields';
 import { findOrCreateParent } from '../parents/parent-identity';
 import { syncOpenTuition } from '../finances/tuition-sync';
 import { createMissingTuition } from '../finances/tuition-rules';
@@ -68,6 +69,8 @@ export class StudentsService {
         // A teacher leading a group of the class (girls / boys…) sees only that group.
         if (classroomIds.length) scopes.push({ enrollments: { some: { ...pupilsTaughtBy(requester.email), classroomId: { in: classroomIds } } } });
       }
+      // An Arabic teacher also sees the pupils of their Arabic classes, whatever their French class.
+      if (requester.email && !classId) scopes.push({ arabicClass: { is: { academicYear: { isCurrent: true }, teacher: { is: { email: { equals: requester.email, mode: 'insensitive' } } } } } });
       if (isOustaz) {
         const circles = await oustazCircles(this.prisma, requester);
         // Pupils without a halkha too, so that the oustaz can bring them into his.
@@ -142,6 +145,7 @@ export class StudentsService {
           include: { classroom: { include: { ...teacherEmails, groups: { select: { teacher: { select: { email: true } } } } } }, classGroup: { select: { id: true, name: true, teacher: { select: { email: true } } } }, academicYear: true },
           orderBy: [{ academicYear: { isCurrent: 'desc' } }, { academicYear: { startDate: 'desc' } }],
         },
+        arabicClass: { select: { id: true, name: true, level: true, academicYear: { select: { isCurrent: true } }, teacher: { select: { email: true, firstName: true, lastName: true } } } },
         ...(!isTeacher && !isOustaz ? {
           invoices: { include: { payments: true }, orderBy: { createdAt: 'desc' } },
           tuitionDiscounts: { where: { academicYear: { isCurrent: true } } },
@@ -198,8 +202,11 @@ export class StudentsService {
   }
 
   /** A teacher reaches the pupils of their classes, an oustaz those of his halkhas, a parent their own children. */
-  private async staffReaches(student: { id: string; quranCircle?: string | null; enrollments: { classroom: any; classGroup?: any }[] }, roles: string[], isOustaz: boolean, requester: any) {
+  private async staffReaches(student: { id: string; quranCircle?: string | null; enrollments: { classroom: any; classGroup?: any }[]; arabicClass?: { academicYear?: { isCurrent: boolean } | null; teacher?: { email?: string | null } | null } | null }, roles: string[], isOustaz: boolean, requester: any) {
     if (roles.includes('ENSEIGNANT') && student.enrollments.some((item) => teachesPupil(item as any, requester.email))) return true;
+    // The teacher of the pupil's Arabic class (this year).
+    const arabicTeacher = String(student.arabicClass?.teacher?.email || '').toLowerCase();
+    if (student.arabicClass?.academicYear?.isCurrent && arabicTeacher && arabicTeacher === String(requester.email || '').toLowerCase()) return true;
     if (isOustaz && student.quranCircle && (await oustazCircles(this.prisma, requester)).includes(student.quranCircle)) return true;
     return roles.includes('PARENT') && await this.ownChild(student.id, requester);
   }
@@ -226,6 +233,7 @@ export class StudentsService {
         enrollments: {
           select: pupilTeacherEmails,
         },
+        arabicClass: { select: { academicYear: { select: { isCurrent: true } }, teacher: { select: { email: true } } } },
       },
     });
     if (!student) throw new NotFoundException('Élève introuvable.');
@@ -260,6 +268,9 @@ export class StudentsService {
   }
 
   async create(data: {
+    ien?: string | null;
+    birthCertificate?: boolean;
+    repeating?: boolean;
     firstName: string;
     lastName: string;
     gender: Gender;
@@ -395,6 +406,7 @@ export class StudentsService {
         gender: data.gender,
         dateOfBirth: new Date(data.dateOfBirth),
         placeOfBirth: data.placeOfBirth,
+        ...planeteFields(data),
         originClass: data.originClass?.trim() || null,
         quranLevel: data.quranLevel?.trim() || null,
         quranCircle: quranCircle ?? null,
@@ -717,6 +729,8 @@ export class StudentsService {
       studentData.schoolMatricule = value || null;
     }
     if (data.dateOfBirth !== undefined) studentData.dateOfBirth = new Date(data.dateOfBirth);
+    // PLANETE 3: IEN, birth certificate provided, repeating this year.
+    Object.assign(studentData, planeteFields(data));
     if (data.schoolEntryDate !== undefined) studentData.schoolEntryDate = this.schoolEntryDate(data.schoolEntryDate, data.dateOfBirth || existing.dateOfBirth);
 
     if (Object.keys(studentData).length > 0) {

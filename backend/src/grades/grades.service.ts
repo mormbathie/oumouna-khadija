@@ -133,6 +133,7 @@ export class GradesService {
     if (!parseExamType(examType)) throw new BadRequestException(`Type d’évaluation « ${data.examType ?? ''} » inconnu : choisissez Composition, Devoir, Exercice ou Interrogation suivi d’un numéro de 1 à ${MAX_EXAM_NUMBER} (ex. COMPOSITION_1, DEVOIR_2).`);
     const subject = await this.prisma.subject.findUnique({ where: { id: data.subjectId } });
     if (!subject) throw new BadRequestException('Matière introuvable.');
+    if (subject.track === 'AR') throw new BadRequestException(`${subject.name} est une matière d’arabe : elle se note dans la classe d’arabe de l’élève.`);
     const classroom = await this.prisma.classroom.findUnique({ where: { id: data.classroomId }, select: { id: true, level: true, academicYearId: true } });
     if (!classroom) throw new BadRequestException('Classe introuvable.');
     if (subject.level && classroom.level && subject.level.trim().toUpperCase() !== classroom.level.trim().toUpperCase()) {

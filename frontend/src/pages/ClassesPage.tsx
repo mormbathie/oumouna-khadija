@@ -56,11 +56,13 @@ export const ClassesPage: React.FC = () => {
   const [subMax, setSubMax] = useState('20');
   const [subLevel, setSubLevel] = useState('');
   const [subDomain, setSubDomain] = useState('');
+  // FR: marked in the French class; AR: marked in the pupil's Arabic class.
+  const [subTrack, setSubTrack] = useState('FR');
   const [subOrder, setSubOrder] = useState('0');
   const SCHOOL_LEVELS = ['PS', 'MS', 'GS', 'TAHFIZ', 'CI', 'CP', 'CE1', 'CE2', 'CM1', 'CM2'];
   const classLevels = [...new Set(classes.map((c) => String(c.level || '').trim()).filter(Boolean))]
     .sort((a, b) => (SCHOOL_LEVELS.indexOf(a) + 1 || 99) - (SCHOOL_LEVELS.indexOf(b) + 1 || 99) || a.localeCompare(b));
-  const resetSubjectForm = () => { setSubName(''); setSubCode(''); setSubCoeff(1.0); setSubMax('20'); setSubLevel(''); setSubDomain(''); setSubOrder('0'); };
+  const resetSubjectForm = () => { setSubName(''); setSubCode(''); setSubCoeff(1.0); setSubMax('20'); setSubLevel(''); setSubDomain(''); setSubOrder('0'); setSubTrack('FR'); };
 
   const loadData = async (background = false) => {
     try {
@@ -113,6 +115,7 @@ export const ClassesPage: React.FC = () => {
         maxScore: Number(subMax),
         level: subLevel || null,
         domain: subDomain.trim() || null,
+        track: subTrack,
         sortOrder: Number(subOrder || 0),
       };
       if (editingSubjectId) await classesApi.updateSubject(editingSubjectId, payload);
@@ -187,6 +190,7 @@ export const ClassesPage: React.FC = () => {
     setSubCoeff(subject.coefficient);
     setSubMax(String(subject.maxScore ?? 20));
     setSubLevel(subject.level || '');
+    setSubTrack(subject.track || 'FR');
     setSubDomain(subject.domain || '');
     setSubOrder(String(subject.sortOrder ?? 0));
     setShowSubjectModal(true);
@@ -305,7 +309,7 @@ export const ClassesPage: React.FC = () => {
             {subjects.map((sub) => (
               <tr key={sub.id} className="hover:bg-slate-50">
                 <td className="px-5 py-3 font-mono font-bold text-amber-800">{sub.code}</td>
-                <td className="px-4 py-3 font-semibold text-slate-800">{sub.name}{sub.domain && <span className="block text-[10px] font-normal text-slate-500">{t("Domaine")} : {sub.domain}{sub.sortOrder ? ` · ${t("ordre")} ${sub.sortOrder}` : ''}</span>}{!sub.domain && sub.sortOrder ? <span className="block text-[10px] font-normal text-slate-500">{t("ordre")} {sub.sortOrder}</span> : null}</td>
+                <td className="px-4 py-3 font-semibold text-slate-800">{sub.name}{sub.track === 'AR' && <span className="ms-1.5 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-800">{t("Arabe")}</span>}{sub.domain && <span className="block text-[10px] font-normal text-slate-500">{t("Domaine")} : {sub.domain}{sub.sortOrder ? ` · ${t("ordre")} ${sub.sortOrder}` : ''}</span>}{!sub.domain && sub.sortOrder ? <span className="block text-[10px] font-normal text-slate-500">{t("ordre")} {sub.sortOrder}</span> : null}</td>
                 <td className="px-4 py-3 text-slate-700">{sub.level || <span className="text-slate-400">{t("Tous niveaux")}</span>}</td>
                 <td className="px-4 py-3 text-center font-bold text-indigo-700">{t("sur {0}", [sub.maxScore ?? 20])}</td>
                 <td className="px-4 py-3 text-center font-bold text-slate-700">{sub.coefficient}</td>
@@ -485,6 +489,13 @@ export const ClassesPage: React.FC = () => {
                   <select value={subLevel} onChange={(e) => setSubLevel(e.target.value)} className="w-full p-2.5 border border-slate-200 rounded-lg focus:ring-2 focus:ring-amber-500 bg-white">
                     <option value="">{t("Tous niveaux")}</option>
                     {[...new Set([...classLevels, ...(subLevel ? [subLevel] : [])])].map((level) => <option key={level} value={level}>{level}</option>)}
+                  </select>
+                </div>
+                <div>
+                  <label className="font-medium text-slate-700 block mb-1">{t("Notée dans")}</label>
+                  <select value={subTrack} onChange={(e) => setSubTrack(e.target.value)} className="w-full p-2.5 border border-slate-200 rounded-lg focus:ring-2 focus:ring-amber-500 bg-white">
+                    <option value="FR">{t("La classe (français)")}</option>
+                    <option value="AR">{t("La classe d’arabe")}</option>
                   </select>
                 </div>
                 <div>

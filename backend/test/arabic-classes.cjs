@@ -1,0 +1,99 @@
+// Arabic classes: own teacher and pupils (independent of the French class), never billed, own roll call,
+// Arabic subjects marked in the Arabic class only, report cards ranked within it, lockable; French marks untouched.
+const assert=require('node:assert/strict');const{randomUUID}=require('node:crypto');const{PrismaClient}=require('@prisma/client');
+const{ArabicClassesService}=require('../dist/src/arabic/arabic-classes.service');const{ClassesService}=require('../dist/src/classes/classes.service');
+const{GradesService}=require('../dist/src/grades/grades.service');const{StudentsService}=require('../dist/src/students/students.service');
+const{TimetableService}=require('../dist/src/timetable/timetable.service');
+(async()=>{
+ if(!process.env.DATABASE_URL?.includes('_test'))throw Error('Isolated test DB required');
+ const db=new PrismaClient(),tag=randomUUID().slice(0,8).toUpperCase();
+ const arabic=new ArabicClassesService(db),classes=new ClassesService(db,{findAll:async()=>[]}),grades=new GradesService(db),students=new StudentsService(db,{studentPhoto:async()=>({})}),timetable=new TimetableService(db);
+ const director={userId:'qa-dir-'+tag,username:'qa-dir',roles:['DIRECTEUR'],firstName:'QA',lastName:'Directeur'};
+ const active=await db.academicYear.findMany({where:{isCurrent:true},select:{id:true}});let year,users=[],pupils=[],subjects=[];
+ try{
+  await db.academicYear.updateMany({where:{isCurrent:true},data:{isCurrent:false}});
+  year=await db.academicYear.create({data:{name:'QA-AR-'+tag,startDate:new Date('2044-09-01'),endDate:new Date('2045-07-31'),isCurrent:true}});
+  const mk=async(first,roles)=>{const u=await db.user.create({data:{keycloakId:`kc-${first}-${tag}`,email:`${first}-${tag}@sans-email.invalid`,firstName:first,lastName:tag,role:roles[0],roles}});users.push(u);return u;};
+  const oustaz=await mk('Oustaz',['ENSEIGNANT']),french=await mk('Francais',['ENSEIGNANT']),clerk=await mk('Clerk',['COMPTABLE']);
+  const cp=await db.classroom.create({data:{name:'CP '+tag,level:'CP',academicYearId:year.id,teacherId:french.id}});
+  const ce1=await db.classroom.create({data:{name:'CE1 '+tag,level:'CE1',academicYearId:year.id}});
+  const add=async(name,room)=>{const p=await db.student.create({data:{matricule:`QA-AR-${name}-${tag}`,firstName:name,lastName:tag,gender:'MALE',dateOfBirth:new Date('2038-01-01')}});pupils.push(p);await db.enrollment.create({data:{studentId:p.id,classroomId:room.id,academicYearId:year.id}});return p;};
+  const amadou=await add('Amadou',cp),bineta=await add('Bineta',cp),cheikh=await add('Cheikh',ce1);
+  const asOustaz={userId:oustaz.keycloakId,username:'oustaz',roles:['ENSEIGNANT'],email:oustaz.email,firstName:'Oustaz',lastName:tag};
+  const asFrench={roles:['ENSEIGNANT'],email:french.email};
+  const invoicesBefore=await db.invoice.count();
+
+  // The direction creates the class (teacher must teach) and chooses its pupils, from two French classes.
+  await assert.rejects(arabic.create({name:'CI arabe',level:'CI',teacherId:clerk.id},director),/enseignant ou un oustaz/);
+  const ci=await arabic.create({name:'CI arabe '+tag,level:'CI',teacherId:oustaz.id},director);
+  await assert.rejects(arabic.create({name:'ci ARABE '+tag,level:'CI'},director),/existe déjà/);
+  await arabic.setStudents(ci.id,[amadou.id,bineta.id,cheikh.id],director);
+  const view=await arabic.get(ci.id,asOustaz);
+  assert.deepEqual(view.students.map(s=>[s.firstName,s.frenchClass]),[['Amadou',cp.name],['Bineta',cp.name],['Cheikh',ce1.name]]);
+  assert.equal(await db.invoice.count(),invoicesBefore,'an Arabic class is never billed');
+  await assert.rejects(arabic.get(ci.id,asFrench),/pas affectée/);
+  assert.equal((await arabic.list(asOustaz)).length,1);assert.equal((await arabic.list(asFrench)).length,0);
+
+  // The Arabic teacher sees their Arabic pupils in the pupil list and files, without teaching their French class.
+  const seen=(await students.findAll({},asOustaz)).map(s=>s.firstName).sort();
+  assert.deepEqual(seen,['Amadou','Bineta','Cheikh']);
+  assert.equal((await students.findOne(cheikh.id,asOustaz)).id,cheikh.id);
+
+  // Roll call apart from the French one; a pupil outside the class is refused.
+  const sheet=await arabic.saveAttendance(ci.id,{date:'2044-10-05',records:[{studentId:amadou.id,status:'PRESENT'},{studentId:bineta.id,status:'ABSENT'}]},asOustaz);
+  assert.deepEqual(sheet.students.map(s=>s.status),['PRESENT','ABSENT',null]);
+  const other=await add('Dieynaba',ce1);
+  await assert.rejects(arabic.saveAttendance(ci.id,{date:'2044-10-05',records:[{studentId:other.id,status:'PRESENT'}]},asOustaz),/pas dans cette classe d’arabe/);
+  assert.equal(await db.attendance.count({where:{studentId:bineta.id}}),0,'the French roll call is untouched');
+
+  // Arabic subjects are marked in the Arabic class only, never in the French class.
+  const coran=await classes.createSubject({name:'Coran '+tag,code:`COR-${tag}`,maxScore:20,level:'CI',track:'AR'});subjects.push(coran);
+  const lecture=await classes.createSubject({name:'Lecture arabe '+tag,code:`LAR-${tag}`,maxScore:10,track:'AR'});subjects.push(lecture);
+  const maths=await classes.createSubject({name:'Maths '+tag,code:`MAT-${tag}`,maxScore:20,level:'CP'});subjects.push(maths);
+  assert.deepEqual((await arabic.subjects(ci.id,asOustaz)).map(s=>s.code).sort(),[`COR-${tag}`,`LAR-${tag}`]);
+  await assert.rejects(grades.recordBatchGrades({classroomId:cp.id,subjectId:coran.id,term:'TRIMESTRE_1',examType:'COMPOSITION_1',grades:[{studentId:amadou.id,score:10}]},{roles:['DIRECTEUR']}),/matière d’arabe/);
+  await assert.rejects(arabic.recordMarks(ci.id,{subjectId:maths.id,term:'TRIMESTRE_1',examType:'COMPOSITION_1',grades:[]},asOustaz),/matière d’arabe/);
+  await assert.rejects(arabic.recordMarks(ci.id,{subjectId:coran.id,term:'TRIMESTRE_1',examType:'COMPOSITION_1',grades:[{studentId:amadou.id,score:25}]},asOustaz),/hors du barème/);
+  const mark=(subject,list)=>arabic.recordMarks(ci.id,{subjectId:subject.id,term:'TRIMESTRE_1',examType:'COMPOSITION_1',grades:list},asOustaz);
+  await mark(coran,[{studentId:amadou.id,score:12},{studentId:bineta.id,score:18},{studentId:cheikh.id,score:12}]);
+  await mark(lecture,[{studentId:amadou.id,score:6},{studentId:bineta.id,score:9},{studentId:cheikh.id,score:6}]);
+  await mark(coran,[{studentId:amadou.id,score:14},{studentId:bineta.id,score:18},{studentId:cheikh.id,score:''}]); // corrected; Cheikh's mark removed
+  assert.equal(await db.arabicGrade.count({where:{arabicClassId:ci.id,subjectId:coran.id}}),2);
+  await mark(coran,[{studentId:cheikh.id,score:12}]);
+  assert.equal(await db.grade.count({where:{studentId:{in:[amadou.id,bineta.id,cheikh.id]}}}),0,'French marks untouched');
+
+  // Report cards ranked within the Arabic class (Bineta 9 / Amadou 6.67 / Cheikh 6 on 10).
+  const made=await arabic.generateReportCards(ci.id,'TRIMESTRE_1',director);assert.equal(made.count,3);
+  const cards=await arabic.reportCards(ci.id,'TRIMESTRE_1',asOustaz);
+  assert.deepEqual(cards.map(c=>[c.student.firstName,c.rank]),[['Bineta',1],['Amadou',2],['Cheikh',3]]);
+  const card=await arabic.reportCardDetails(ci.id,bineta.id,'TRIMESTRE_1',asOustaz);
+  assert.equal(card.classroom.name,ci.name);assert.equal(card.overallAverage,9);assert.equal(card.subjectBreakdown.length,2);
+
+  // The direction locks the term: no more marks until unlocked.
+  await arabic.setLock(ci.id,'TRIMESTRE_1',true,director);
+  await assert.rejects(mark(coran,[{studentId:amadou.id,score:15}]),/verrouillées/);
+  assert.equal((await arabic.lockState(ci.id,'TRIMESTRE_1',asOustaz)).locked,true);
+  await arabic.setLock(ci.id,'TRIMESTRE_1',false,director);await mark(coran,[{studentId:amadou.id,score:15}]);
+
+  // The Arabic class has a timetable; its teacher cannot be in a French class at the same time.
+  await timetable.createSlot({classKind:'AR',classId:ci.id,weekday:2,start:'15:00',end:'16:00',subject:'Coran',teacherId:oustaz.id},director);
+  await assert.rejects(timetable.createSlot({classKind:'FR',classId:cp.id,weekday:2,start:'15:30',end:'16:30',subject:'Arabe',teacherId:oustaz.id},director),/a déjà cours le mardi de 15:00 à 16:00 \(CI arabe/);
+  assert.equal((await timetable.teacherTimetable(oustaz.id)).slots[0].classKind,'AR');
+
+  // A class with marks cannot be deleted; a pupil leaving the class keeps nothing in it next time.
+  await assert.rejects(arabic.remove(ci.id,director),/déjà des notes/);
+  const empty=await arabic.create({name:'CP arabe '+tag,level:'CP'},director);await arabic.setStudents(empty.id,[cheikh.id],director);
+  assert.equal((await db.student.findUnique({where:{id:cheikh.id}})).arabicClassId,empty.id,'joining a class leaves the former one');
+  await arabic.remove(empty.id,director);assert.equal((await db.student.findUnique({where:{id:cheikh.id}})).arabicClassId,null);
+  console.log('PASS: Arabic classes — own teacher and pupils, never billed, own roll call, Arabic marks apart, ranked report cards, lock, timetable');
+ }finally{
+  if(year)await db.academicYear.delete({where:{id:year.id}}).catch(e=>console.error(e));
+  for(const p of pupils)await db.student.delete({where:{id:p.id}}).catch(()=>{});
+  for(const s of subjects)await db.subject.delete({where:{id:s.id}}).catch(()=>{});
+  for(const u of users)await db.user.delete({where:{id:u.id}}).catch(()=>{});
+  await db.gradeLock.deleteMany({where:{key:{startsWith:'AR:'},academicYearId:year?.id}}).catch(()=>{});
+  await db.businessAudit.deleteMany({where:{actorId:{in:[director.userId,`kc-Oustaz-${tag}`]}}});
+  if(active.length)await db.academicYear.updateMany({where:{id:{in:active.map(a=>a.id)}},data:{isCurrent:true}});
+  await db.$disconnect();
+ }
+})().catch(e=>{console.error(e);process.exitCode=1});

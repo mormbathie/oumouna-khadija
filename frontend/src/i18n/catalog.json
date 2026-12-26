@@ -5978,5 +5978,435 @@
     "fr": "Supprimer",
     "en": "Delete",
     "ar": "حذف"
+  },
+  "1er trimestre": {
+    "fr": "1er trimestre",
+    "en": "1st term",
+    "ar": "الثلاثي الأول"
+  },
+  "2e trimestre": {
+    "fr": "2e trimestre",
+    "en": "2nd term",
+    "ar": "الثلاثي الثاني"
+  },
+  "3e trimestre": {
+    "fr": "3e trimestre",
+    "en": "3rd term",
+    "ar": "الثلاثي الثالث"
+  },
+  "Appel": {
+    "fr": "Appel",
+    "en": "Roll call",
+    "ar": "النداء"
+  },
+  "Appel de la classe d’arabe, distinct de celui de la classe de français.": {
+    "fr": "Appel de la classe d’arabe, distinct de celui de la classe de français.",
+    "en": "Roll call of the Arabic class, separate from the French class’s.",
+    "ar": "نداء قسم العربية، منفصل عن نداء قسم الفرنسية."
+  },
+  "Appel enregistré.": {
+    "fr": "Appel enregistré.",
+    "en": "Roll call saved.",
+    "ar": "تم حفظ النداء."
+  },
+  "Appréciation": {
+    "fr": "Appréciation",
+    "en": "Appreciation",
+    "ar": "التقدير"
+  },
+  "Arabe": {
+    "fr": "Arabe",
+    "en": "Arabic",
+    "ar": "عربية"
+  },
+  "Aucun bulletin d’arabe pour ce trimestre.": {
+    "fr": "Aucun bulletin d’arabe pour ce trimestre.",
+    "en": "No Arabic report card for this term.",
+    "ar": "لا يوجد كشف عربية لهذا الثلاثي."
+  },
+  "Aucun élève dans cette classe d’arabe.": {
+    "fr": "Aucun élève dans cette classe d’arabe.",
+    "en": "No pupil in this Arabic class.",
+    "ar": "لا يوجد تلميذ في قسم العربية هذا."
+  },
+  "Aucune classe d’arabe : créez la première.": {
+    "fr": "Aucune classe d’arabe : créez la première.",
+    "en": "No Arabic class: create the first one.",
+    "ar": "لا يوجد قسم عربية: أنشئ القسم الأول."
+  },
+  "Aucune classe d’arabe ne vous est affectée.": {
+    "fr": "Aucune classe d’arabe ne vous est affectée.",
+    "en": "No Arabic class is assigned to you.",
+    "ar": "لم يُسند إليك أي قسم عربية."
+  },
+  "Aucune matière d’arabe pour ce niveau. La direction en crée dans Classes & matières, avec « Notée dans : la classe d’arabe ».": {
+    "fr": "Aucune matière d’arabe pour ce niveau. La direction en crée dans Classes & matières, avec « Notée dans : la classe d’arabe ».",
+    "en": "No Arabic subject for this level. The direction creates them in Classes & subjects, with \"Marked in: the Arabic class\".",
+    "ar": "لا توجد مادة عربية لهذا المستوى. تنشئها الإدارة في الأقسام والمواد، مع «تُنقط في: قسم العربية»."
+  },
+  "BULLETIN D’ARABE": {
+    "fr": "BULLETIN D’ARABE",
+    "en": "ARABIC REPORT CARD",
+    "ar": "كشف نقاط العربية"
+  },
+  "Chaque classe d’arabe a son enseignant et ses élèves, indépendamment de leur classe de français. Elle n’est jamais facturée : frais et factures restent ceux de la classe de français.": {
+    "fr": "Chaque classe d’arabe a son enseignant et ses élèves, indépendamment de leur classe de français. Elle n’est jamais facturée : frais et factures restent ceux de la classe de français.",
+    "en": "Each Arabic class has its own teacher and pupils, independent of their French class. It is never billed: fees and invoices stay those of the French class.",
+    "ar": "لكل قسم عربية معلمه وتلاميذه، بغض النظر عن قسمهم بالفرنسية. لا يُفوتر أبداً: الرسوم والفواتير تبقى رسوم قسم الفرنسية."
+  },
+  "Choisir les élèves": {
+    "fr": "Choisir les élèves",
+    "en": "Choose the pupils",
+    "ar": "اختيار التلاميذ"
+  },
+  "Classe d’arabe": {
+    "fr": "Classe d’arabe",
+    "en": "Arabic class",
+    "ar": "قسم العربية"
+  },
+  "Classe d’arabe enregistrée.": {
+    "fr": "Classe d’arabe enregistrée.",
+    "en": "Arabic class saved.",
+    "ar": "تم حفظ قسم العربية."
+  },
+  "Classe d’arabe supprimée.": {
+    "fr": "Classe d’arabe supprimée.",
+    "en": "Arabic class deleted.",
+    "ar": "تم حذف قسم العربية."
+  },
+  "Classes d’arabe": {
+    "fr": "Classes d’arabe",
+    "en": "Arabic classes",
+    "ar": "أقسام العربية"
+  },
+  "Cochez les élèves de la classe d’arabe. Un élève coché quitte son ancienne classe d’arabe ; ses notes restent dans la classe où elles ont été données.": {
+    "fr": "Cochez les élèves de la classe d’arabe. Un élève coché quitte son ancienne classe d’arabe ; ses notes restent dans la classe où elles ont été données.",
+    "en": "Tick the pupils of the Arabic class. A ticked pupil leaves their former Arabic class; their marks stay in the class where they were given.",
+    "ar": "اختر تلاميذ قسم العربية. التلميذ المختار يغادر قسمه السابق؛ وتبقى نقاطه في القسم الذي أُعطيت فيه."
+  },
+  "Déverrouiller": {
+    "fr": "Déverrouiller",
+    "en": "Unlock",
+    "ar": "فتح القفل"
+  },
+  "Déverrouiller les notes de ce trimestre ?": {
+    "fr": "Déverrouiller les notes de ce trimestre ?",
+    "en": "Unlock the marks of this term?",
+    "ar": "فتح قفل نقاط هذا الثلاثي؟"
+  },
+  "Enregistrer les notes": {
+    "fr": "Enregistrer les notes",
+    "en": "Save the marks",
+    "ar": "حفظ النقاط"
+  },
+  "Enregistrer l’appel": {
+    "fr": "Enregistrer l’appel",
+    "en": "Save the roll call",
+    "ar": "حفظ النداء"
+  },
+  "Ex. CI arabe": {
+    "fr": "Ex. CI arabe",
+    "en": "E.g. CI Arabic",
+    "ar": "مثال: CI عربية"
+  },
+  "Excusé": {
+    "fr": "Excusé",
+    "en": "Excused",
+    "ar": "معذور"
+  },
+  "Générer / recalculer les bulletins": {
+    "fr": "Générer / recalculer les bulletins",
+    "en": "Generate / recalculate report cards",
+    "ar": "إنشاء / إعادة حساب الكشوف"
+  },
+  "Imprimer": {
+    "fr": "Imprimer",
+    "en": "Print",
+    "ar": "طباعة"
+  },
+  "La classe (français)": {
+    "fr": "La classe (français)",
+    "en": "The class (French)",
+    "ar": "القسم (فرنسية)"
+  },
+  "La classe d’arabe": {
+    "fr": "La classe d’arabe",
+    "en": "The Arabic class",
+    "ar": "قسم العربية"
+  },
+  "Le bulletin d’arabe se calcule sur les compositions des matières d’arabe ; le rang est donné dans la classe d’arabe.": {
+    "fr": "Le bulletin d’arabe se calcule sur les compositions des matières d’arabe ; le rang est donné dans la classe d’arabe.",
+    "en": "The Arabic report card is computed from the Arabic subjects’ compositions; the rank is within the Arabic class.",
+    "ar": "يُحسب كشف العربية من فروض مواد العربية؛ والترتيب داخل قسم العربية."
+  },
+  "Modifier": {
+    "fr": "Modifier",
+    "en": "Edit",
+    "ar": "تعديل"
+  },
+  "Modifier la classe d’arabe": {
+    "fr": "Modifier la classe d’arabe",
+    "en": "Edit the Arabic class",
+    "ar": "تعديل قسم العربية"
+  },
+  "Moyenne": {
+    "fr": "Moyenne",
+    "en": "Average",
+    "ar": "المعدل"
+  },
+  "Nom": {
+    "fr": "Nom",
+    "en": "Name",
+    "ar": "الاسم"
+  },
+  "Notes du trimestre verrouillées par {0}. Demandez à la direction de les déverrouiller pour les modifier.": {
+    "fr": "Notes du trimestre verrouillées par {0}. Demandez à la direction de les déverrouiller pour les modifier.",
+    "en": "Marks of the term locked by {0}. Ask the direction to unlock them to change them.",
+    "ar": "نقاط الثلاثي مقفلة من طرف {0}. اطلب من الإدارة فتحها لتعديلها."
+  },
+  "Notes déverrouillées.": {
+    "fr": "Notes déverrouillées.",
+    "en": "Marks unlocked.",
+    "ar": "تم فتح قفل النقاط."
+  },
+  "Notes verrouillées.": {
+    "fr": "Notes verrouillées.",
+    "en": "Marks locked.",
+    "ar": "تم قفل النقاط."
+  },
+  "Notée dans": {
+    "fr": "Notée dans",
+    "en": "Marked in",
+    "ar": "تُنقط في"
+  },
+  "Nouvelle classe d’arabe": {
+    "fr": "Nouvelle classe d’arabe",
+    "en": "New Arabic class",
+    "ar": "قسم عربية جديد"
+  },
+  "Numéro": {
+    "fr": "Numéro",
+    "en": "Number",
+    "ar": "الرقم"
+  },
+  "Présent": {
+    "fr": "Présent",
+    "en": "Present",
+    "ar": "حاضر"
+  },
+  "Retard": {
+    "fr": "Retard",
+    "en": "Late",
+    "ar": "متأخر"
+  },
+  "Supprimer la classe d’arabe {0} ? Ses élèves la quittent (une classe qui a des notes ne peut pas être supprimée).": {
+    "fr": "Supprimer la classe d’arabe {0} ? Ses élèves la quittent (une classe qui a des notes ne peut pas être supprimée).",
+    "en": "Delete the Arabic class {0}? Its pupils leave it (a class with marks cannot be deleted).",
+    "ar": "حذف قسم العربية {0}؟ يغادره تلاميذه (لا يمكن حذف قسم فيه نقاط)."
+  },
+  "Toutes les classes": {
+    "fr": "Toutes les classes",
+    "en": "All classes",
+    "ar": "كل الأقسام"
+  },
+  "Trimestre": {
+    "fr": "Trimestre",
+    "en": "Term",
+    "ar": "الثلاثي"
+  },
+  "Verrouiller": {
+    "fr": "Verrouiller",
+    "en": "Lock",
+    "ar": "قفل"
+  },
+  "Verrouiller les notes de ce trimestre ? Plus personne ne pourra les modifier jusqu’au déverrouillage.": {
+    "fr": "Verrouiller les notes de ce trimestre ? Plus personne ne pourra les modifier jusqu’au déverrouillage.",
+    "en": "Lock the marks of this term? Nobody can change them until unlocked.",
+    "ar": "قفل نقاط هذا الثلاثي؟ لن يستطيع أحد تعديلها حتى فتح القفل."
+  },
+  "déjà en": {
+    "fr": "déjà en",
+    "en": "already in",
+    "ar": "موجود في"
+  },
+  "sur": {
+    "fr": "sur",
+    "en": "out of",
+    "ar": "من"
+  },
+  "{0} choisi(s)": {
+    "fr": "{0} choisi(s)",
+    "en": "{0} chosen",
+    "ar": "{0} مختار"
+  },
+  "Élève": {
+    "fr": "Élève",
+    "en": "Pupil",
+    "ar": "التلميذ"
+  },
+  "Élèves de la classe d’arabe enregistrés.": {
+    "fr": "Élèves de la classe d’arabe enregistrés.",
+    "en": "Pupils of the Arabic class saved.",
+    "ar": "تم حفظ تلاميذ قسم العربية."
+  },
+  "élèves": {
+    "fr": "élèves",
+    "en": "pupils",
+    "ar": "تلاميذ"
+  },
+  "Export vers PLANETE 3": {
+    "fr": "Export vers PLANETE 3",
+    "en": "Export to PLANETE 3",
+    "ar": "التصدير إلى PLANETE 3"
+  },
+  "Extrait de naissance fourni": {
+    "fr": "Extrait de naissance fourni",
+    "en": "Birth certificate provided",
+    "ar": "شهادة الميلاد مقدَّمة"
+  },
+  "IEN (attribué par PLANETE)": {
+    "fr": "IEN (attribué par PLANETE)",
+    "en": "IEN (given by PLANETE)",
+    "ar": "IEN (يمنحه PLANETE)"
+  },
+  "Pas encore": {
+    "fr": "Pas encore",
+    "en": "Not yet",
+    "ar": "ليس بعد"
+  },
+  "Redoublant cette année": {
+    "fr": "Redoublant cette année",
+    "en": "Repeating this year",
+    "ar": "معيد هذه السنة"
+  },
+  "Retirer": {
+    "fr": "Retirer",
+    "en": "Remove",
+    "ar": "إزالة"
+  },
+  "1. L’école dans PLANETE": {
+    "fr": "1. L’école dans PLANETE",
+    "en": "1. The school in PLANETE",
+    "ar": "1. المدرسة في PLANETE"
+  },
+  "2. Le modèle PLANETE": {
+    "fr": "2. Le modèle PLANETE",
+    "en": "2. The PLANETE template",
+    "ar": "2. نموذج PLANETE"
+  },
+  "3. Les classes à exporter": {
+    "fr": "3. Les classes à exporter",
+    "en": "3. Classes to export",
+    "ar": "3. الأقسام المراد تصديرها"
+  },
+  "Aucun modèle déposé : l’export utilise une copie du modèle montré dans le guide PLANETE. Pour être sûr que PLANETE accepte le fichier, téléchargez le « Template XLS » depuis PLANETE (Élèves > Template XLS) et déposez-le ici.": {
+    "fr": "Aucun modèle déposé : l’export utilise une copie du modèle montré dans le guide PLANETE. Pour être sûr que PLANETE accepte le fichier, téléchargez le « Template XLS » depuis PLANETE (Élèves > Template XLS) et déposez-le ici.",
+    "en": "No template uploaded: the export uses a copy of the model shown in the PLANETE guide. To be sure PLANETE accepts the file, download the \"Template XLS\" from PLANETE (Pupils > Template XLS) and upload it here.",
+    "ar": "لم يُرفع أي نموذج: يستعمل التصدير نسخة من النموذج المعروض في دليل PLANETE. للتأكد من قبول الملف، نزّل «Template XLS» من PLANETE ثم ارفعه هنا."
+  },
+  "Code école": {
+    "fr": "Code école",
+    "en": "School code",
+    "ar": "رمز المدرسة"
+  },
+  "Déjà avec IEN": {
+    "fr": "Déjà avec IEN",
+    "en": "Already with IEN",
+    "ar": "لديهم IEN"
+  },
+  "Export PLANETE 3": {
+    "fr": "Export PLANETE 3",
+    "en": "PLANETE 3 export",
+    "ar": "تصدير PLANETE 3"
+  },
+  "Fichiers prêts : importez-les classe par classe dans PLANETE (Élèves > Import élèves).": {
+    "fr": "Fichiers prêts : importez-les classe par classe dans PLANETE (Élèves > Import élèves).",
+    "en": "Files ready: import them class by class in PLANETE (Pupils > Import pupils).",
+    "ar": "الملفات جاهزة: استوردها قسماً قسماً في PLANETE."
+  },
+  "Le redoublement et l’existence de l’extrait de naissance se règlent dans la fiche de chaque élève (par défaut : passant, extrait « Oui »). Quand PLANETE a attribué les IEN, saisissez-les dans les fiches : ces élèves ne seront plus exportés.": {
+    "fr": "Le redoublement et l’existence de l’extrait de naissance se règlent dans la fiche de chaque élève (par défaut : passant, extrait « Oui »). Quand PLANETE a attribué les IEN, saisissez-les dans les fiches : ces élèves ne seront plus exportés.",
+    "en": "Repeating and the birth certificate are set in each pupil’s file (default: passing, certificate \"Yes\"). Once PLANETE has given the IENs, enter them in the files: those pupils will no longer be exported.",
+    "ar": "الإعادة ووجود شهادة الميلاد تُضبط في ملف كل تلميذ (افتراضياً: ناجح، الشهادة «نعم»). عندما يمنح PLANETE أرقام IEN، أدخلها في الملفات: لن يُصدَّر هؤلاء التلاميذ بعد ذلك."
+  },
+  "Lieu de naissance manquant ({0}) — à compléter dans la fiche de l’élève avant l’export :": {
+    "fr": "Lieu de naissance manquant ({0}) — à compléter dans la fiche de l’élève avant l’export :",
+    "en": "Missing place of birth ({0}) — complete it in the pupil’s file before exporting:",
+    "ar": "مكان الميلاد ناقص ({0}) — أكمله في ملف التلميذ قبل التصدير:"
+  },
+  "Modèle PLANETE enregistré : les exports l’utiliseront.": {
+    "fr": "Modèle PLANETE enregistré : les exports l’utiliseront.",
+    "en": "PLANETE template saved: exports will use it.",
+    "ar": "تم حفظ نموذج PLANETE: ستستعمله عمليات التصدير."
+  },
+  "Modèle déposé": {
+    "fr": "Modèle déposé",
+    "en": "Uploaded template",
+    "ar": "النموذج المرفوع"
+  },
+  "Niveau PLANETE": {
+    "fr": "Niveau PLANETE",
+    "en": "PLANETE level",
+    "ar": "مستوى PLANETE"
+  },
+  "Nom école": {
+    "fr": "Nom école",
+    "en": "School name",
+    "ar": "اسم المدرسة"
+  },
+  "Non exportées (PLANETE n’a pas ce niveau)": {
+    "fr": "Non exportées (PLANETE n’a pas ce niveau)",
+    "en": "Not exported (PLANETE has no such level)",
+    "ar": "غير مُصدَّرة (لا يوجد هذا المستوى في PLANETE)"
+  },
+  "Ouvrir les élèves": {
+    "fr": "Ouvrir les élèves",
+    "en": "Open the pupils",
+    "ar": "فتح التلاميذ"
+  },
+  "Prépare le fichier d’import des élèves de PLANETE 3 (premier enrôlement), une classe par fichier. Dans PLANETE : Élèves > Import élèves, choisissez le niveau et la classe, puis le fichier correspondant. Les élèves qui ont déjà un IEN ne sont pas repris.": {
+    "fr": "Prépare le fichier d’import des élèves de PLANETE 3 (premier enrôlement), une classe par fichier. Dans PLANETE : Élèves > Import élèves, choisissez le niveau et la classe, puis le fichier correspondant. Les élèves qui ont déjà un IEN ne sont pas repris.",
+    "en": "Prepares the PLANETE 3 pupil import file (first enrolment), one class per file. In PLANETE: Pupils > Import pupils, choose the level and class, then the matching file. Pupils who already have an IEN are left out.",
+    "ar": "يحضّر ملف استيراد التلاميذ إلى PLANETE 3 (التسجيل الأول)، قسم لكل ملف. في PLANETE: التلاميذ > استيراد التلاميذ، اختر المستوى والقسم ثم الملف المناسب. التلاميذ الذين لديهم IEN لا يُعاد تصديرهم."
+  },
+  "Redoublants": {
+    "fr": "Redoublants",
+    "en": "Repeaters",
+    "ar": "المعيدون"
+  },
+  "Retirer le modèle déposé ? L’export reprendra le modèle du guide.": {
+    "fr": "Retirer le modèle déposé ? L’export reprendra le modèle du guide.",
+    "en": "Remove the uploaded template? The export will use the guide’s model again.",
+    "ar": "حذف النموذج المرفوع؟ سيعود التصدير إلى نموذج الدليل."
+  },
+  "Sans extrait": {
+    "fr": "Sans extrait",
+    "en": "No certificate",
+    "ar": "بدون شهادة"
+  },
+  "Télécharger les fichiers PLANETE ({0} élèves)": {
+    "fr": "Télécharger les fichiers PLANETE ({0} élèves)",
+    "en": "Download the PLANETE files ({0} pupils)",
+    "ar": "تنزيل ملفات PLANETE ({0} تلميذ)"
+  },
+  "Voir le modèle utilisé": {
+    "fr": "Voir le modèle utilisé",
+    "en": "See the template in use",
+    "ar": "عرض النموذج المستعمل"
+  },
+  "À compléter": {
+    "fr": "À compléter",
+    "en": "To complete",
+    "ar": "للإكمال"
+  },
+  "À exporter": {
+    "fr": "À exporter",
+    "en": "To export",
+    "ar": "للتصدير"
+  },
+  "École enregistrée.": {
+    "fr": "École enregistrée.",
+    "en": "School saved.",
+    "ar": "تم حفظ المدرسة."
   }
 }

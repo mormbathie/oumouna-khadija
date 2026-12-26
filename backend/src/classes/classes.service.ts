@@ -331,6 +331,11 @@ export class ClassesService {
     }
     if (creating || data.level !== undefined) out.level = String(data.level ?? '').trim() || null;
     if (creating || data.domain !== undefined) out.domain = String(data.domain ?? '').trim() || null;
+    if (creating || data.track !== undefined) {
+      const track = String(data.track ?? 'FR').trim().toUpperCase() || 'FR';
+      if (!['FR', 'AR'].includes(track)) throw new BadRequestException('Type de matière invalide : français (FR) ou arabe (AR).');
+      out.track = track;
+    }
     return out;
   }
 
@@ -387,4 +392,6 @@ export class ClassesService {
 export interface SubjectInput {
   name?: string; code?: string; coefficient?: number; level?: string | null;
   maxScore?: number | null; domain?: string | null; sortOrder?: number;
+  /** FR (French class) or AR (marked in the pupil's Arabic class). */
+  track?: string;
 }
