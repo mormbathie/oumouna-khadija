@@ -1004,6 +1004,7 @@ model CashbookCategory {
   fields    Json            @default("[]") // [{ key, label, type: text|number|date|select, required, options[] }]
   archived  Boolean         @default(false)
   sortOrder Int             @default(0)
+  fundKey   String? // pot of the monthly report (MENSUALITES, CANTINE…); none = default pot
   createdAt DateTime        @default(now())
   updatedAt DateTime        @updatedAt
   entries   CashbookEntry[]
@@ -1031,6 +1032,7 @@ model CashbookEntry {
   editedAt           DateTime?
   editedByName       String?
   editCount          Int              @default(0)
+  fundKey            String? // pot of the monthly report; none = the category's, else the default pot
 
   @@index([date])
   @@index([categoryId])
@@ -1411,4 +1413,66 @@ model SchoolCertificate {
   @@unique([year, sequence])
   @@index([studentId])
   @@index([createdAt])
+}
+
+// Staff paid by the school (with or without an account) and their salaries, for the monthly report.
+model Employee {
+  id         String          @id @default(uuid())
+  firstName  String
+  lastName   String
+  job        String
+  phone      String?
+  fundKey    String          @default("MENSUALITES") // pot of the monthly report that pays this person
+  startMonth String // YYYY-MM, first month paid
+  endMonth   String? // YYYY-MM, last month paid (departure)
+  notes      String?
+  createdAt  DateTime        @default(now())
+  updatedAt  DateTime        @updatedAt
+  rates      SalaryRate[]
+  payments   SalaryPayment[]
+}
+
+model SalaryRate {
+  id         String   @id @default(uuid())
+  employeeId String
+  employee   Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  fromMonth  String // YYYY-MM
+  amount     Int
+  reason     String?
+  actorName  String
+  createdAt  DateTime @default(now())
+
+  @@unique([employeeId, fromMonth])
+}
+
+model SalaryPayment {
+  id                 String    @id @default(uuid())
+  number             String    @unique // SAL-2026-XXXXXX, same suffix as its cash book line
+  employeeId         String
+  employee           Employee  @relation(fields: [employeeId], references: [id])
+  month              String // YYYY-MM, month of the salary
+  amount             Int
+  paidOn             DateTime
+  paymentMethod      String
+  note               String?
+  cashbookEntryId    String    @unique
+  actorId            String
+  actorName          String
+  createdAt          DateTime  @default(now())
+  cancelledAt        DateTime?
+  cancellationReason String?
+  cancelledByName    String?
+
+  @@index([month])
+  @@index([employeeId, month])
+}
+
+// A closed month of the monthly report: its figures as they were when closed.
+model MonthlyReportClosing {
+  month     String   @id // YYYY-MM
+  snapshot  String
+  note      String?
+  actorId   String
+  actorName String
+  createdAt DateTime @default(now())
 }

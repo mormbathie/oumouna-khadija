@@ -6408,5 +6408,455 @@
     "fr": "École enregistrée.",
     "en": "School saved.",
     "ar": "تم حفظ المدرسة."
+  },
+  "Ajouter une personne": {
+    "fr": "Ajouter une personne",
+    "en": "Add a person",
+    "ar": "إضافة شخص"
+  },
+  "Argent reçu ce mois (remboursements déduits). Les retards paient un mois passé, les avances un mois à venir.": {
+    "fr": "Argent reçu ce mois (remboursements déduits). Les retards paient un mois passé, les avances un mois à venir.",
+    "en": "Money received this month (refunds deducted). Late payments pay a past month, advances a coming month.",
+    "ar": "المبالغ المحصلة هذا الشهر (بعد خصم المبالغ المستردة). المتأخرات تخص شهرا ماضيا والتسبيقات شهرا قادما."
+  },
+  "Aucun salaire ce mois. Ajoutez le personnel dans la page Salaires.": {
+    "fr": "Aucun salaire ce mois. Ajoutez le personnel dans la page Salaires.",
+    "en": "No salary this month. Add the staff on the Salaries page.",
+    "ar": "لا رواتب هذا الشهر. أضف الموظفين في صفحة الرواتب."
+  },
+  "Aucune personne enregistrée.": {
+    "fr": "Aucune personne enregistrée.",
+    "en": "Nobody recorded yet.",
+    "ar": "لا يوجد أي شخص مسجل."
+  },
+  "Autre": {
+    "fr": "Autre",
+    "en": "Other",
+    "ar": "آخر"
+  },
+  "Autres": {
+    "fr": "Autres",
+    "en": "Other",
+    "ar": "أخرى"
+  },
+  "Autres dépenses": {
+    "fr": "Autres dépenses",
+    "en": "Other expenses",
+    "ar": "مصاريف أخرى"
+  },
+  "Autres entrées": {
+    "fr": "Autres entrées",
+    "en": "Other income",
+    "ar": "مداخيل أخرى"
+  },
+  "Autres factures": {
+    "fr": "Autres factures",
+    "en": "Other invoices",
+    "ar": "فواتير أخرى"
+  },
+  "Bilan": {
+    "fr": "Bilan",
+    "en": "Report",
+    "ar": "الحصيلة"
+  },
+  "Bilan du mois": {
+    "fr": "Bilan du mois",
+    "en": "Monthly report",
+    "ar": "حصيلة الشهر"
+  },
+  "Caisse": {
+    "fr": "Caisse",
+    "en": "Fund",
+    "ar": "الصندوق"
+  },
+  "Caisses": {
+    "fr": "Caisses",
+    "en": "Funds",
+    "ar": "الصناديق"
+  },
+  "Cantine": {
+    "fr": "Cantine",
+    "en": "Canteen",
+    "ar": "المطعم"
+  },
+  "Changer le salaire": {
+    "fr": "Changer le salaire",
+    "en": "Change salary",
+    "ar": "تغيير الراتب"
+  },
+  "Charges": {
+    "fr": "Charges",
+    "en": "Charges",
+    "ar": "التكاليف"
+  },
+  "Charges du mois": {
+    "fr": "Charges du mois",
+    "en": "Charges of the month",
+    "ar": "تكاليف الشهر"
+  },
+  "Chèque": {
+    "fr": "Chèque",
+    "en": "Cheque",
+    "ar": "شيك"
+  },
+  "Clôturer ce mois ? Ses chiffres seront conservés tels quels. Note (facultative) :": {
+    "fr": "Clôturer ce mois ? Ses chiffres seront conservés tels quels. Note (facultative) :",
+    "en": "Close this month? Its figures will be kept as they are. Note (optional):",
+    "ar": "إقفال هذا الشهر؟ ستحفظ أرقامه كما هي. ملاحظة (اختيارية):"
+  },
+  "Clôturer le mois": {
+    "fr": "Clôturer le mois",
+    "en": "Close the month",
+    "ar": "إقفال الشهر"
+  },
+  "Cumul de l’année": {
+    "fr": "Cumul de l’année",
+    "en": "Year to date",
+    "ar": "المجموع منذ بداية السنة"
+  },
+  "Date du paiement": {
+    "fr": "Date du paiement",
+    "en": "Payment date",
+    "ar": "تاريخ الدفع"
+  },
+  "Dernier mois payé (départ)": {
+    "fr": "Dernier mois payé (départ)",
+    "en": "Last month paid (departure)",
+    "ar": "آخر شهر مدفوع (المغادرة)"
+  },
+  "Des opérations ont changé depuis la clôture": {
+    "fr": "Des opérations ont changé depuis la clôture",
+    "en": "Operations changed since closing",
+    "ar": "تغيرت عمليات منذ الإقفال"
+  },
+  "Dû": {
+    "fr": "Dû",
+    "en": "Due",
+    "ar": "المستحق"
+  },
+  "Employé": {
+    "fr": "Employé",
+    "en": "Employee",
+    "ar": "الموظف"
+  },
+  "Encaissements par classe": {
+    "fr": "Encaissements par classe",
+    "en": "Receipts by class",
+    "ar": "المداخيل حسب القسم"
+  },
+  "Encaissements par classe, caisses, salaires et dépenses, restant du mois et de l’année.": {
+    "fr": "Encaissements par classe, caisses, salaires et dépenses, restant du mois et de l’année.",
+    "en": "Receipts by class, funds, salaries and expenses, remainder of the month and of the year.",
+    "ar": "المداخيل حسب القسم، الصناديق، الرواتب والمصاريف، المتبقي للشهر وللسنة."
+  },
+  "Enregistrer le paiement": {
+    "fr": "Enregistrer le paiement",
+    "en": "Save the payment",
+    "ar": "تسجيل الدفع"
+  },
+  "Enseignant, chauffeur, cuisinière…": {
+    "fr": "Enseignant, chauffeur, cuisinière…",
+    "en": "Teacher, driver, cook…",
+    "ar": "معلم، سائق، طباخة…"
+  },
+  "Espèces": {
+    "fr": "Espèces",
+    "en": "Cash",
+    "ar": "نقدا"
+  },
+  "Familles": {
+    "fr": "Familles",
+    "en": "Families",
+    "ar": "الأسر"
+  },
+  "Fonction": {
+    "fr": "Fonction",
+    "en": "Job",
+    "ar": "الوظيفة"
+  },
+  "Le personnel payé par l’école et les salaires du mois. Chaque paiement est inscrit dans les dépenses.": {
+    "fr": "Le personnel payé par l’école et les salaires du mois. Chaque paiement est inscrit dans les dépenses.",
+    "en": "Staff paid by the school and the month's salaries. Each payment is written in the expenses.",
+    "ar": "الموظفون الذين تدفع لهم المدرسة ورواتب الشهر. يسجل كل دفع في المصاريف."
+  },
+  "Mensualités": {
+    "fr": "Mensualités",
+    "en": "Monthly fees",
+    "ar": "الأقساط الشهرية"
+  },
+  "Mensualités du mois": {
+    "fr": "Mensualités du mois",
+    "en": "Fees of the month",
+    "ar": "أقساط الشهر"
+  },
+  "Mode de paiement": {
+    "fr": "Mode de paiement",
+    "en": "Payment method",
+    "ar": "طريقة الدفع"
+  },
+  "Mois": {
+    "fr": "Mois",
+    "en": "Month",
+    "ar": "الشهر"
+  },
+  "Mois clôturé par": {
+    "fr": "Mois clôturé par",
+    "en": "Month closed by",
+    "ar": "أقفل الشهر من طرف"
+  },
+  "Mois ouvert : les chiffres suivent les opérations enregistrées.": {
+    "fr": "Mois ouvert : les chiffres suivent les opérations enregistrées.",
+    "en": "Open month: figures follow the recorded operations.",
+    "ar": "شهر مفتوح: الأرقام تتبع العمليات المسجلة."
+  },
+  "Montant (F CFA)": {
+    "fr": "Montant (F CFA)",
+    "en": "Amount (F CFA)",
+    "ar": "المبلغ (فرنك)"
+  },
+  "Motif (augmentation, ancienneté…) :": {
+    "fr": "Motif (augmentation, ancienneté…) :",
+    "en": "Reason (raise, seniority…):",
+    "ar": "السبب (زيادة، أقدمية…):"
+  },
+  "Motif de la réouverture :": {
+    "fr": "Motif de la réouverture :",
+    "en": "Reason for reopening:",
+    "ar": "سبب إعادة الفتح:"
+  },
+  "Motif de l’annulation (la ligne des dépenses sera annulée aussi) :": {
+    "fr": "Motif de l’annulation (la ligne des dépenses sera annulée aussi) :",
+    "en": "Reason for cancelling (the expense line is cancelled too):",
+    "ar": "سبب الإلغاء (سيلغى سطر المصاريف أيضا):"
+  },
+  "Note (obligatoire pour une prime)": {
+    "fr": "Note (obligatoire pour une prime)",
+    "en": "Note (required for a bonus)",
+    "ar": "ملاحظة (إلزامية للمكافأة)"
+  },
+  "Nouveau salaire mensuel (F CFA) :": {
+    "fr": "Nouveau salaire mensuel (F CFA) :",
+    "en": "New monthly salary (F CFA):",
+    "ar": "الراتب الشهري الجديد (فرنك):"
+  },
+  "Paiement annulé.": {
+    "fr": "Paiement annulé.",
+    "en": "Payment cancelled.",
+    "ar": "ألغي الدفع."
+  },
+  "Payer": {
+    "fr": "Payer",
+    "en": "Pay",
+    "ar": "دفع"
+  },
+  "Payé par la caisse": {
+    "fr": "Payé par la caisse",
+    "en": "Paid from fund",
+    "ar": "يدفع من صندوق"
+  },
+  "Personne n’est payé ce mois. Ajoutez le personnel ci-dessous.": {
+    "fr": "Personne n’est payé ce mois. Ajoutez le personnel ci-dessous.",
+    "en": "Nobody is paid this month. Add the staff below.",
+    "ar": "لا أحد يتقاضى راتبا هذا الشهر. أضف الموظفين أدناه."
+  },
+  "Personnel": {
+    "fr": "Personnel",
+    "en": "Staff",
+    "ar": "الموظفون"
+  },
+  "Personnel enregistré.": {
+    "fr": "Personnel enregistré.",
+    "en": "Staff saved.",
+    "ar": "تم حفظ الموظف."
+  },
+  "Premier mois payé": {
+    "fr": "Premier mois payé",
+    "en": "First month paid",
+    "ar": "أول شهر مدفوع"
+  },
+  "Prénom": {
+    "fr": "Prénom",
+    "en": "First name",
+    "ar": "الاسم"
+  },
+  "Recettes": {
+    "fr": "Recettes",
+    "en": "Income",
+    "ar": "المداخيل"
+  },
+  "Recettes du mois": {
+    "fr": "Recettes du mois",
+    "en": "Income of the month",
+    "ar": "مداخيل الشهر"
+  },
+  "Recettes et dépenses": {
+    "fr": "Recettes et dépenses",
+    "en": "Income and expenses",
+    "ar": "المداخيل والمصاريف"
+  },
+  "Restant": {
+    "fr": "Restant",
+    "en": "Remainder",
+    "ar": "المتبقي"
+  },
+  "Restant cumulé": {
+    "fr": "Restant cumulé",
+    "en": "Cumulative remainder",
+    "ar": "المتبقي التراكمي"
+  },
+  "Restant cumulé de l’année": {
+    "fr": "Restant cumulé de l’année",
+    "en": "Year's cumulative remainder",
+    "ar": "المتبقي التراكمي للسنة"
+  },
+  "Restant du mois": {
+    "fr": "Restant du mois",
+    "en": "Remainder of the month",
+    "ar": "متبقي الشهر"
+  },
+  "Reste": {
+    "fr": "Reste",
+    "en": "Remaining",
+    "ar": "الباقي"
+  },
+  "Reste à encaisser": {
+    "fr": "Reste à encaisser",
+    "en": "Still to collect",
+    "ar": "الباقي للتحصيل"
+  },
+  "Rouvrir le mois": {
+    "fr": "Rouvrir le mois",
+    "en": "Reopen the month",
+    "ar": "إعادة فتح الشهر"
+  },
+  "Salaire mensuel (F CFA)": {
+    "fr": "Salaire mensuel (F CFA)",
+    "en": "Monthly salary (F CFA)",
+    "ar": "الراتب الشهري (فرنك)"
+  },
+  "Salaire modifié.": {
+    "fr": "Salaire modifié.",
+    "en": "Salary changed.",
+    "ar": "تم تغيير الراتب."
+  },
+  "Salaire versé et inscrit dans les dépenses.": {
+    "fr": "Salaire versé et inscrit dans les dépenses.",
+    "en": "Salary paid and written in the expenses.",
+    "ar": "تم دفع الراتب وتسجيله في المصاريف."
+  },
+  "Salaires": {
+    "fr": "Salaires",
+    "en": "Salaries",
+    "ar": "الرواتب"
+  },
+  "Salaires de": {
+    "fr": "Salaires de",
+    "en": "Salaries of",
+    "ar": "رواتب"
+  },
+  "Salaires du mois": {
+    "fr": "Salaires du mois",
+    "en": "Salaries of the month",
+    "ar": "رواتب الشهر"
+  },
+  "Salaires dus": {
+    "fr": "Salaires dus",
+    "en": "Salaries due",
+    "ar": "الرواتب المستحقة"
+  },
+  "Salaires versés": {
+    "fr": "Salaires versés",
+    "en": "Salaries paid",
+    "ar": "الرواتب المدفوعة"
+  },
+  "Total encaissé": {
+    "fr": "Total encaissé",
+    "en": "Total received",
+    "ar": "مجموع المحصل"
+  },
+  "Transport": {
+    "fr": "Transport",
+    "en": "Transport",
+    "ar": "النقل"
+  },
+  "Télécharger en Excel": {
+    "fr": "Télécharger en Excel",
+    "en": "Download as Excel",
+    "ar": "تحميل بصيغة Excel"
+  },
+  "Téléphone": {
+    "fr": "Téléphone",
+    "en": "Phone",
+    "ar": "الهاتف"
+  },
+  "Un salaire dû compte même s’il n’est pas encore versé.": {
+    "fr": "Un salaire dû compte même s’il n’est pas encore versé.",
+    "en": "A salary due counts even if not yet paid.",
+    "ar": "يحتسب الراتب المستحق حتى وإن لم يدفع بعد."
+  },
+  "Uniformes": {
+    "fr": "Uniformes",
+    "en": "Uniforms",
+    "ar": "الزي المدرسي"
+  },
+  "Verser le salaire de": {
+    "fr": "Verser le salaire de",
+    "en": "Pay the salary of",
+    "ar": "دفع راتب"
+  },
+  "Versé": {
+    "fr": "Versé",
+    "en": "Paid",
+    "ar": "المدفوع"
+  },
+  "Virement / banque": {
+    "fr": "Virement / banque",
+    "en": "Transfer / bank",
+    "ar": "تحويل / بنك"
+  },
+  "depuis": {
+    "fr": "depuis",
+    "en": "since",
+    "ar": "منذ"
+  },
+  "dont avances": {
+    "fr": "dont avances",
+    "en": "of which advances",
+    "ar": "منها تسبيقات"
+  },
+  "dont retards": {
+    "fr": "dont retards",
+    "en": "of which late",
+    "ar": "منها متأخرات"
+  },
+  "le": {
+    "fr": "le",
+    "en": "on",
+    "ar": "في"
+  },
+  "mois": {
+    "fr": "mois",
+    "en": "month",
+    "ar": "شهر"
+  },
+  "parti après": {
+    "fr": "parti après",
+    "en": "left after",
+    "ar": "غادر بعد"
+  },
+  "restant clôturé": {
+    "fr": "restant clôturé",
+    "en": "closed remainder",
+    "ar": "المتبقي عند الإقفال"
+  },
+  "À partir du mois (AAAA-MM) :": {
+    "fr": "À partir du mois (AAAA-MM) :",
+    "en": "From month (YYYY-MM):",
+    "ar": "ابتداء من شهر (YYYY-MM):"
+  },
+  "Élèves à jour": {
+    "fr": "Élèves à jour",
+    "en": "Pupils up to date",
+    "ar": "تلاميذ مسددون"
   }
 }

@@ -21,6 +21,8 @@ import { ClassListsPage } from './pages/ClassListsPage';
 import { TimetablePage } from './pages/TimetablePage';
 import { ArabicClassesPage } from './pages/ArabicClassesPage';
 import { PlanetePage } from './pages/PlanetePage';
+import { MonthlyReportPage } from './pages/MonthlyReportPage';
+import { SalariesPage } from './pages/SalariesPage';
 import { CashbookPage } from './pages/CashbookPage';
 import { ApePage } from './pages/ApePage';
 import { RequestsPage } from './pages/RequestsPage';
@@ -93,6 +95,8 @@ export const App: React.FC = () => (
           <Route index element={<HomeRoute />} />
           <Route path="students" element={<RequireRoles roles={['ADMIN', 'DIRECTEUR', 'COMPTABLE', 'ENSEIGNANT', 'PARENT']}><StudentsPage /></RequireRoles>} />
           <Route path="planete" element={<RequireRoles roles={['ADMIN', 'DIRECTEUR']}><PlanetePage /></RequireRoles>} />
+          <Route path="monthly-report" element={<RequireRoles roles={['ADMIN', 'DIRECTEUR', 'COMPTABLE']}><MonthlyReportPage /></RequireRoles>} />
+          <Route path="salaries" element={<RequireRoles roles={['ADMIN', 'DIRECTEUR', 'COMPTABLE']}><SalariesPage /></RequireRoles>} />
           <Route path="arabic-classes" element={<RequireRoles roles={['ADMIN', 'DIRECTEUR', 'ENSEIGNANT', 'OUSTAZ']}><ArabicClassesPage /></RequireRoles>} />
           <Route path="timetable" element={<RequireRoles roles={['ADMIN', 'DIRECTEUR', 'CONTROLEUR_PRESENCE', 'ENSEIGNANT', 'OUSTAZ']}><TimetablePage /></RequireRoles>} />
           <Route path="class-lists" element={<RequireFeature feature="classLists"><RequireRoles roles={['ADMIN', 'DIRECTEUR', 'COMPTABLE', 'ENSEIGNANT']}><ClassListsPage /></RequireRoles></RequireFeature>} />

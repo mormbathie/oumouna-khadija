@@ -150,6 +150,9 @@ function Modal({ title, onClose, children, wide = false }: { title: string; onCl
   </div>;
 }
 
+// Pots of the monthly report (« Bilan du mois »); none = the default pot.
+const FUNDS: [string, string][] = [['MENSUALITES', 'Mensualités'], ['INSCRIPTIONS', 'Inscriptions'], ['CANTINE', 'Cantine'], ['UNIFORMES', 'Uniformes'], ['TRANSPORT', 'Transport'], ['AUTRES', 'Autres']];
+
 /** New entry, or correction of an existing one (`entry`): the number stays, the old values go to the history. */
 function EntryModal({ direction, categories, entry, onClose, onSaved }: { direction: 'IN' | 'OUT'; categories: CashCategory[]; entry?: CashEntry; onClose: () => void; onSaved: () => void }) {
   const [categoryId, setCategoryId] = useState(entry?.categoryId || categories[0]?.id || '');
@@ -157,6 +160,7 @@ function EntryModal({ direction, categories, entry, onClose, onSaved }: { direct
   const [date, setDate] = useState(entry ? entry.date.slice(0, 10) : today());
   const [label, setLabel] = useState(entry?.label || '');
   const [paymentMethod, setPaymentMethod] = useState(entry?.paymentMethod || 'CASH');
+  const [fundKey, setFundKey] = useState(entry?.fundKey || '');
   const [values, setValues] = useState<Record<string, string>>(() => Object.fromEntries((entry?.details || []).map(detail => [detail.key, detail.value])));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -166,8 +170,8 @@ function EntryModal({ direction, categories, entry, onClose, onSaved }: { direct
   const submit = async (event: React.FormEvent) => {
     event.preventDefault(); setBusy(true); setError('');
     try {
-      if (entry) await cashbookApi.updateEntry(entry.id, { categoryId, amount: amountValue, date, label, paymentMethod, values });
-      else await cashbookApi.createEntry({ categoryId, amount: amountValue, date, label, paymentMethod, values });
+      if (entry) await cashbookApi.updateEntry(entry.id, { categoryId, amount: amountValue, date, label, paymentMethod, values, fundKey: fundKey || null });
+      else await cashbookApi.createEntry({ categoryId, amount: amountValue, date, label, paymentMethod, values, fundKey: fundKey || null });
       onSaved();
     }
     catch (e: any) { setError(e.response?.data?.message || 'Enregistrement impossible.'); }
@@ -190,6 +194,7 @@ function EntryModal({ direction, categories, entry, onClose, onSaved }: { direct
         </div>
         <label className="block font-medium text-stone-700">Libellé<input value={label} onChange={e => setLabel(e.target.value)} maxLength={200} placeholder={category?.name || 'Description courte'} className={`${input} mt-1`}/></label>
         <label className="block font-medium text-stone-700">Mode de paiement<select value={paymentMethod} onChange={e => setPaymentMethod(e.target.value)} className={`${input} mt-1`}>{Object.entries(METHODS).map(([value, text]) => <option key={value} value={value}>{text}</option>)}</select></label>
+        <label className="block font-medium text-stone-700">Caisse du bilan mensuel<select value={fundKey} onChange={e => setFundKey(e.target.value)} className={`${input} mt-1`}><option value="">{direction === 'IN' ? 'Par défaut (celle de la catégorie, sinon Autres)' : 'Par défaut (celle de la catégorie, sinon Mensualités)'}</option>{FUNDS.map(([value, text]) => <option key={value} value={value}>{text}</option>)}</select></label>
         {category && category.fields.length > 0 && <fieldset className="space-y-3 rounded-xl border border-stone-200 bg-stone-50 p-3">
           <legend className="px-1 text-xs font-semibold uppercase tracking-wide text-stone-500">Précisions — {category.name}</legend>
           {category.fields.map(item => <label key={item.key} htmlFor={`f-${item.key}`} className="block font-medium text-stone-700">{item.label}{item.required ? ' *' : ''}{field(item)}</label>)}

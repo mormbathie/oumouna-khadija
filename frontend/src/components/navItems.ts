@@ -17,7 +17,7 @@ export const mobileShortNames: Record<string, string> = {
   '/quran-circles': 'Halkhas', '/boarding': 'Internat', '/ape': 'APE', '/ape/parents': 'Parents APE', '/requests': 'Demandes', '/messages': 'Messagerie',
   '/class-lists': 'Listes', '/islamic-life': 'Prières', '/preschool': 'Préscolaire', '/notifications': 'WhatsApp', '/academic-transition': 'Passage',
   '/parents': 'Parents', '/kimono': 'Kimonos', '/karate': 'Karaté', '/refunds': 'Départs', '/finance-control': 'Contrôle', '/certificates': 'Certificats',
-  '/reports': 'Rapports', '/registration-report': 'Inscriptions', '/cashbook': 'Dépenses', '/classes': 'Classes', '/users': 'Utilisateurs',
+  '/reports': 'Rapports', '/registration-report': 'Inscriptions', '/cashbook': 'Dépenses', '/monthly-report': 'Bilan', '/salaries': 'Salaires', '/classes': 'Classes', '/users': 'Utilisateurs',
   '/features': 'Modules', '/fee-settings': 'Tarifs', '/data-transfer': 'Import', '/backups': 'Sauvegardes', '/school-information': 'Infos école',
 };
 
@@ -59,6 +59,8 @@ export function useNavItems(): NavItem[] {
     { to: '/teacher-badge', feature: 'staffAttendance', label: t('Mon pointage'), icon: navigationVisuals['/teacher-badge'].icon, roles: ['ENSEIGNANT', 'OUSTAZ'] },
     { to: '/finances', label: t("Invoices & Payments"), icon: navigationVisuals['/finances'].icon, roles: ['ADMIN', 'DIRECTEUR', 'COMPTABLE'] },
     { to: '/cashbook', feature: 'cashbook', label: 'Dépenses et mouvements', icon: navigationVisuals['/cashbook'].icon, roles: ['ADMIN', 'DIRECTEUR', 'COMPTABLE'] },
+    { to: '/monthly-report', label: 'Bilan du mois', icon: navigationVisuals['/monthly-report'].icon, roles: ['ADMIN', 'DIRECTEUR', 'COMPTABLE'] },
+    { to: '/salaries', label: 'Salaires', icon: navigationVisuals['/salaries'].icon, roles: ['ADMIN', 'DIRECTEUR', 'COMPTABLE'] },
     { to: '/grades', feature: 'grades', label: t("Grades & Report Cards"), icon: navigationVisuals['/grades'].icon, roles: ['ADMIN', 'DIRECTEUR', 'ENSEIGNANT'] },
     { to: '/attendance', feature: 'attendance', label: t("Attendance & Absences"), icon: navigationVisuals['/attendance'].icon, roles: ['ADMIN', 'DIRECTEUR', 'ENSEIGNANT'] },
     { to: '/attendance/scan', feature: 'attendance', label: t("Scan Student QR Codes"), icon: navigationVisuals['/attendance/scan'].icon, roles: ['ADMIN', 'DIRECTEUR', 'CONTROLEUR_PRESENCE'] },

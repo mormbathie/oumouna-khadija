@@ -22,6 +22,7 @@ import { ClassListsModule } from './class-lists/class-lists.module';
 import { TimetableModule } from './timetable/timetable.module';
 import { ArabicClassesModule } from './arabic/arabic-classes.module';
 import { PlaneteModule } from './planete/planete.module';
+import { MonthlyReportModule } from './monthly-report/monthly-report.module';
 import { FeeGridModule } from './fee-grid/fee-grid.module';
 import { CashbookModule } from './cashbook/cashbook.module';
 import { ApeModule } from './ape/ape.module';
@@ -66,6 +67,7 @@ import { AppService } from './app.service';
     TimetableModule,
     ArabicClassesModule,
     PlaneteModule,
+    MonthlyReportModule,
     CashbookModule,
     ApeModule,
     PreschoolModule,
