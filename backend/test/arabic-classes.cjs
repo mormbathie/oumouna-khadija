@@ -120,6 +120,14 @@ const{TimetableService}=require('../dist/src/timetable/timetable.service');const
   const moved=await db.student.findUnique({where:{id:cheikh.id}});
   assert.deepEqual([moved.arabicClassId,moved.arabicGroupId],[empty.id,null],'joining a class leaves the former one and its group');
   await arabic.remove(empty.id,director);assert.equal((await db.student.findUnique({where:{id:cheikh.id}})).arabicClassId,null);
+  // An oustaz (role OUSTAZ only), other teacher of a French class, marks that class from the grades page, and only it.
+  const oustazFr=await mk('OustazFr',['OUSTAZ']);
+  await classes.update(cp.id,{coTeacherIds:[oustazFr.id]});
+  const asOustazFr={userId:oustazFr.keycloakId,username:'oustazfr',roles:['OUSTAZ'],email:oustazFr.email,firstName:'Oustaz',lastName:'Fr'};
+  assert.deepEqual((await classes.findAll(asOustazFr)).map(c=>c.id),[cp.id]);
+  await grades.recordBatchGrades({classroomId:cp.id,subjectId:maths.id,term:'TRIMESTRE_2',examType:'DEVOIR_1',grades:[{studentId:amadou.id,score:12}]},asOustazFr);
+  await assert.rejects(grades.recordBatchGrades({classroomId:ce1.id,subjectId:maths.id,term:'TRIMESTRE_2',examType:'DEVOIR_1',grades:[{studentId:cheikh.id,score:12}]},asOustazFr),/pas affectée/);
+  await db.grade.deleteMany({where:{studentId:amadou.id}});
   console.log('PASS: Arabic classes — own teacher and pupils, never billed, own roll call, Arabic marks apart, ranked report cards, lock, girls / boys groups, timetable');
  }finally{
   if(year)await db.academicYear.delete({where:{id:year.id}}).catch(e=>console.error(e));
@@ -127,7 +135,7 @@ const{TimetableService}=require('../dist/src/timetable/timetable.service');const
   for(const s of subjects)await db.subject.delete({where:{id:s.id}}).catch(()=>{});
   for(const u of users)await db.user.delete({where:{id:u.id}}).catch(()=>{});
   await db.gradeLock.deleteMany({where:{key:{startsWith:'AR:'},academicYearId:year?.id}}).catch(()=>{});
-  await db.businessAudit.deleteMany({where:{actorId:{in:[director.userId,`kc-Oustaz-${tag}`,`kc-Oustaza-${tag}`]}}});
+  await db.businessAudit.deleteMany({where:{actorId:{in:[director.userId,`kc-Oustaz-${tag}`,`kc-Oustaza-${tag}`,`kc-OustazFr-${tag}`]}}});
   if(active.length)await db.academicYear.updateMany({where:{id:{in:active.map(a=>a.id)}},data:{isCurrent:true}});
   await db.$disconnect();
  }

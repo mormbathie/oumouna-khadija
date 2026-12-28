@@ -61,8 +61,8 @@ export function AccountDossier({ isTeacher }: { isTeacher: boolean }) {
     <p className="mt-2 text-sm text-slate-600">{t('These details are optional. Your role and permissions cannot be changed here.')}</p>
     <div className="my-5 flex flex-wrap items-center gap-4">
       <div className="flex h-24 w-24 items-center justify-center overflow-hidden rounded-full bg-amber-50 text-2xl text-amber-800"><ProfileAvatar fallback={<UserRound className="h-10 w-10" aria-hidden="true" />} /></div>
-      <div className="space-y-2"><label className="block text-sm font-semibold" htmlFor="profile-photo">{t('Profile photo')}</label>
-        <input ref={input} id="profile-photo" type="file" accept="image/jpeg,image/png,image/webp" disabled={busy || !loaded} onChange={e => upload(e.target.files?.[0])} className="block max-w-full text-sm" />
+      <div className="min-w-0 max-w-full space-y-2"><label className="block text-sm font-semibold" htmlFor="profile-photo">{t('Profile photo')}</label>
+        <input ref={input} id="profile-photo" type="file" accept="image/jpeg,image/png,image/webp" disabled={busy || !loaded} onChange={e => upload(e.target.files?.[0])} className="block w-full max-w-full text-sm" />
         <p className="text-xs text-slate-500">{t('JPEG, PNG or WebP. Photos are resized automatically.')}</p>
         {hasPhoto && <button type="button" disabled={busy} onClick={() => void action(async () => { await usersApi.removeProfilePhoto(); setHasPhoto(false); })} className="text-sm text-rose-700 underline">{t('Remove photo')}</button>}
       </div>

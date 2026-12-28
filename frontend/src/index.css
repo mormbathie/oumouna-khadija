@@ -38,6 +38,8 @@
   input[type="checkbox"], input[type="radio"] { accent-color: #a2862f; }
   :focus-visible { outline-color: var(--color-brand-gold); }
   ::placeholder { color: var(--color-stone-400); }
+  /* A grid item never grows past the screen because of a wide table or a long word inside it (phones). */
+  .grid > * { min-width: 0; }
   table { border-collapse: collapse; }
   thead th { font-weight: 600; }
   tbody tr { transition: background-color .12s ease; }

@@ -98,7 +98,7 @@ export const StaffAttendancePage = () => {
     {message && <p role="status" className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">{message}</p>}
     {isManager && <DoorBadgeSettings />}
     <label className="block rounded-xl border bg-white p-3">{t('Action du contrôleur')}<select value={punchAction} onChange={e=>setPunchAction(e.target.value as 'arrival'|'departure')} className="ml-3 rounded-lg border p-2"><option value="arrival">{t('Arrivée')}</option><option value="departure">{t('Départ')}</option></select></label>
-    <div className="grid gap-5 lg:grid-cols-2">
+    <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
       <section className="rounded-2xl bg-white p-4 shadow-sm sm:p-5">
         <div className="mb-3 flex justify-between gap-3"><h3 className="font-bold">{t("Scanner")}</h3><button onClick={() => setCameraActive(!cameraActive)} className="text-sm text-amber-700">{cameraActive ? t("Stop") : t("Start")} {t("the camera")}</button></div>
         <div className="overflow-hidden rounded-xl bg-slate-950"><video ref={videoRef} muted playsInline className={`h-[min(42dvh,360px)] min-h-52 w-full object-contain ${cameraActive ? 'block' : 'hidden'}`} />{!cameraActive && <div className="grid min-h-52 place-items-center text-slate-400">{t("Camera off")}</div>}</div>{cameraActive && <ScannerControls scanner={scanner} />}

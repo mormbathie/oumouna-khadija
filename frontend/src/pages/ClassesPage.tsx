@@ -298,7 +298,8 @@ export const ClassesPage: React.FC = () => {
           <h3 className="font-bold text-sm text-slate-800">{t("Subjects and Coefficients")}</h3>
           <span className="text-xs text-slate-500">{subjects.length} {t("subjects configured")}</span>
         </div>
-        <table className="w-full text-left text-xs">
+        <div className="overflow-x-auto">
+        <table className="w-full min-w-[640px] text-left text-xs">
           <thead className="bg-slate-100/60 border-b border-slate-200 text-slate-600 font-semibold uppercase tracking-wider">
             <tr>
               <th className="px-5 py-3">{t("Code")}</th>
@@ -324,6 +325,7 @@ export const ClassesPage: React.FC = () => {
             ))}
           </tbody>
         </table>
+        </div>
       </div>
 
       {groupsOf && canManageGroups && <ClassGroupsModal classroomId={groupsOf} onClose={() => setGroupsOf(null)} onSaved={() => void loadData(true)} />}

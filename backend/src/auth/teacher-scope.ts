@@ -27,6 +27,11 @@ export const CLOCKING_ROLES = ['ENSEIGNANT', 'OUSTAZ'] as const;
 export const clocksIn = (user: { role?: string | null; roles?: string[] | null } | null | undefined) => CLOCKING_ROLES.some(role => holdsRole(user, role));
 export const clockingStaffWhere = { OR: [{ role: { in: ['ENSEIGNANT', 'OUSTAZ'] as ('ENSEIGNANT' | 'OUSTAZ')[] } }, { roles: { hasSome: ['ENSEIGNANT', 'OUSTAZ'] } }] };
 
+/** Roles that teach classes and mark them: teachers, and the oustaz who teach Arabic, Quran… in a class. */
+export const TEACHING_ROLES = ['ENSEIGNANT', 'OUSTAZ'];
+export const teachesClasses = (roles: string[] | null | undefined) => Boolean(roles?.some(role => TEACHING_ROLES.includes(String(role).toUpperCase())));
+export const teacherAccountWhere = { OR: [{ role: { in: ['ENSEIGNANT', 'OUSTAZ'] as ('ENSEIGNANT' | 'OUSTAZ')[] } }, { roles: { hasSome: ['ENSEIGNANT', 'OUSTAZ'] } }] };
+
 /** Roles that see every pupil of the school, with their family (administration). */
 export const SCHOOL_WIDE_ROLES = ['ADMIN', 'DIRECTEUR', 'COMPTABLE'];
 /**

@@ -1,5 +1,5 @@
 import { downloadSchoolDocument, downloadSchoolDocuments, escapeHtml, printSchoolDocumentLater, printSchoolDocumentsLater } from '../utils/schoolDocuments';
-import { MARKS_CSS, marksHtml, schoolMarks } from '../utils/schoolMarks';
+import { marksHtml, schoolMarks } from '../utils/schoolMarks';
 import type { ReceiptStamp } from '../services/api';
 import { quranBulletinSection } from '../utils/quranBulletin';
 import { useFeatures } from '../auth/FeaturesContext';
@@ -20,7 +20,8 @@ import {
   Lock,
   LockOpen
 } from 'lucide-react';
-import { gradesApi, classesApi, quranMemorizationApi } from '../services/api';
+import api, { gradesApi, classesApi, quranMemorizationApi } from '../services/api';
+import { ArabicGradesPanel } from './ArabicClassesPage';
 import { EXAM_KINDS, examTypeLabel } from '../utils/grading';
 
 const fmt = (value: unknown) => Number(value ?? 0).toLocaleString(locale(), { maximumFractionDigits: 2 });
@@ -48,7 +49,8 @@ export function reportCardHtml(card: any, quranSheet: any, marks?: ReceiptStamp 
 }
 
 /** Report card boxes: teacher, director (stamp and signature placed automatically), parent. */
-export const REPORT_CSS = `${MARKS_CSS}.report-signatures{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-top:24px;break-inside:avoid}.report-signatures>div{min-height:120px;border:1px solid #d1ddd5;border-radius:6px;padding:8px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:6px}`;
+export { REPORT_CSS } from '../utils/reportCss';
+import { REPORT_CSS } from '../utils/reportCss';
 const reportFileName = (card: any) => `bulletin-${String(`${card.student?.firstName || ''}-${card.student?.lastName || ''}`).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9-]+/g, '-')}-${card.term || ''}.pdf`;
 
 const errorText = (err: any) => {
@@ -103,12 +105,21 @@ export const GradesPage: React.FC = () => {
     finally { setLockBusy(false); }
   };
 
+  // Arabic classes (CI arabe…) are chosen in the same list: their marks and report cards open below.
+  const [arabicClasses, setArabicClasses] = useState<{ id: string; name: string; pupils: number; teacherName?: string | null }[]>([]);
+  const [arabicId, setArabicId] = useState('');
   useEffect(() => {
-    classesApi.getAll().then((cls) => {
+    Promise.all([
+      classesApi.getAll().catch(() => []),
+      api.get('/arabic-classes').then(r => r.data).catch(() => []),
+    ]).then(([cls, ar]) => {
       setClasses(cls);
+      setArabicClasses(ar);
       if (cls.length > 0) setSelectedClass(cls[0].id);
+      // A teacher who only teaches Arabic starts on their Arabic class.
+      else if (ar.length > 0) setArabicId(ar[0].id);
     });
-    classesApi.getSubjects().then(setSubjects);
+    classesApi.getSubjects().then(setSubjects).catch(() => setSubjects([]));
   }, []);
 
   const currentClass = classes.find((c) => c.id === selectedClass);
@@ -333,7 +344,7 @@ export const GradesPage: React.FC = () => {
               activeTab === 'report_cards' ? 'bg-white text-amber-800 shadow-xs' : 'text-slate-600 hover:text-slate-900'
             }`}
           >
-            {t("Bulletins Trimestriels (")}{classReportCards.length})
+            {arabicId ? t('Bulletins trimestriels') : <>{t("Bulletins Trimestriels (")}{classReportCards.length})</>}
           </button>
         </div>
       </div>
@@ -343,19 +354,29 @@ export const GradesPage: React.FC = () => {
         <div>
           <label className="font-semibold text-slate-600 block mb-1">{t("Class:")}</label>
           <select
-            value={selectedClass}
-            onChange={(e) => setSelectedClass(e.target.value)}
+            value={arabicId ? `ar:${arabicId}` : selectedClass}
+            onChange={(e) => {
+              const value = e.target.value;
+              if (value.startsWith('ar:')) setArabicId(value.slice(3));
+              else { setArabicId(''); setSelectedClass(value); }
+            }}
             className="w-full bg-slate-50 border border-slate-200 rounded-lg p-2 font-medium focus:ring-2 focus:ring-amber-500"
           >
-            {classes.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}
-              </option>
-            ))}
+            {classes.length === 0 && arabicClasses.length === 0 && <option value="">{t('Aucune classe ne vous est affectée')}</option>}
+            {classes.length > 0 && <optgroup label={t('Classes de français')}>
+              {classes.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </optgroup>}
+            {arabicClasses.length > 0 && <optgroup label={t('Classes d’arabe')}>
+              {arabicClasses.map((c) => <option key={c.id} value={`ar:${c.id}`}>{c.name}</option>)}
+            </optgroup>}
           </select>
         </div>
 
-        <div>
+        {!arabicId && <div>
           <label className="font-semibold text-slate-600 block mb-1">{t("Trimestre :")}</label>
           <select
             value={selectedTerm}
@@ -366,9 +387,9 @@ export const GradesPage: React.FC = () => {
             <option value="TRIMESTRE_2">{t("Second term")}</option>
             <option value="TRIMESTRE_3">{t("Third term")}</option>
           </select>
-        </div>
+        </div>}
 
-        {activeTab === 'entry' && (
+        {!arabicId && activeTab === 'entry' && (
           <>
             <div>
               <label className="font-semibold text-slate-600 block mb-1">{t("Subject :")}</label>
@@ -411,11 +432,14 @@ export const GradesPage: React.FC = () => {
         )}
       </div>
 
+      {/* Arabic class: its own marks and report cards (written in Arabic) */}
+      {arabicId && <ArabicGradesPanel key={arabicId} classId={arabicId} tab={activeTab} />}
+
       {/* Tab 1: Grade Entry */}
-      {activeTab === 'entry' && (
+      {!arabicId && activeTab === 'entry' && (
         <div className="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
-          <div className="p-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
-            <div>
+          <div className="p-4 bg-slate-50 border-b border-slate-200 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="min-w-0">
               <h3 className="font-bold text-sm text-slate-800">
                 {t("Entering grades for:")}{classDetails?.name || t("Class")} • {currentSubject?.name || t("Subject")} • {examTypeLabel(examType)}
               </h3>
@@ -430,7 +454,7 @@ export const GradesPage: React.FC = () => {
                 </button>)}
               </div>}
             </div>
-            <div className="flex flex-wrap items-center justify-end gap-2">
+            <div className="flex flex-wrap items-center gap-2 sm:justify-end">
             {direction && selectedClass && <button type="button" onClick={() => void toggleLock()} disabled={lockBusy}
               className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-bold disabled:opacity-50 ${locked ? 'border-emerald-300 bg-white text-emerald-800 hover:bg-emerald-50' : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-100'}`}>
               {locked ? <LockOpen className="h-3.5 w-3.5" /> : <Lock className="h-3.5 w-3.5" />}{t(locked ? 'Déverrouiller les notes' : 'Verrouiller les notes')}
@@ -453,10 +477,10 @@ export const GradesPage: React.FC = () => {
             <table className="w-full text-left text-xs">
               <thead className="bg-slate-100/60 border-b border-slate-200 text-slate-600 font-semibold uppercase tracking-wider">
                 <tr>
-                  <th className="px-5 py-3">{t("N°")}</th>
-                  <th className="px-4 py-3">{t("Student ID & name")}</th>
-                  <th className="px-4 py-3 w-40">{t("Note sur {0}", [fmt(scale)])}</th>
-                  <th className="px-4 py-3">{t("Teacher comments")}</th>
+                  <th className="px-2 py-3 sm:px-5">{t("N°")}</th>
+                  <th className="px-2 py-3 sm:px-4">{t("Student ID & name")}</th>
+                  <th className="px-2 py-3 whitespace-nowrap sm:px-4 sm:w-40">{t("Note sur {0}", [fmt(scale)])}</th>
+                  <th className="hidden px-4 py-3 sm:table-cell">{t("Teacher comments")}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -473,17 +497,18 @@ export const GradesPage: React.FC = () => {
 
                     return (
                       <tr key={student.id} className="hover:bg-slate-50/80 transition">
-                        <td className="px-5 py-3 text-slate-400 font-mono">{idx + 1}</td>
-                        <td className="px-4 py-3 font-semibold text-slate-800">
+                        <td className="px-2 py-3 text-slate-400 font-mono sm:px-5">{idx + 1}</td>
+                        <td className="px-2 py-3 font-semibold text-slate-800 sm:px-4">
                           <div>
                             {student.firstName} {student.lastName}
                           </div>
                           <span className="text-[10px] text-slate-400 font-mono">{student.matricule}</span>
                         </td>
-                        <td className="px-4 py-3">
-                          <div className="flex items-center space-x-1">
+                        <td className="px-2 py-3 sm:px-4">
+                          <div className="flex items-center gap-1 whitespace-nowrap">
                             <input
                               type="number"
+                              inputMode="decimal"
                               min="0"
                               max={scale}
                               step="any"
@@ -491,12 +516,21 @@ export const GradesPage: React.FC = () => {
                               value={gradeVal}
                               disabled={locked}
                               onChange={(e) => handleScoreChange(student.id, e.target.value)}
-                              className="w-24 p-2 font-bold text-center border border-slate-200 rounded-lg focus:ring-2 focus:ring-amber-500 bg-white"
+                              className="w-16 p-2 font-bold text-center border border-slate-200 rounded-lg focus:ring-2 focus:ring-amber-500 bg-white sm:w-24"
                             />
                             <span className="text-slate-400 font-bold">/ {fmt(scale)}</span>
                           </div>
+                          {/* On a phone the comment goes under the mark (no fourth column). */}
+                          <input
+                            type="text"
+                            placeholder={t("Teacher comments")}
+                            value={remarksVal}
+                            disabled={locked}
+                            onChange={(e) => handleRemarksChange(student.id, e.target.value)}
+                            className="mt-1.5 w-full min-w-28 p-1.5 border border-slate-200 rounded-lg bg-white text-[11px] sm:hidden"
+                          />
                         </td>
-                        <td className="px-4 py-3">
+                        <td className="hidden px-4 py-3 sm:table-cell">
                           <input
                             type="text"
                             placeholder={t("Example: Careful work, good reasoning…")}
@@ -513,21 +547,28 @@ export const GradesPage: React.FC = () => {
               </tbody>
             </table>
           </div>
+          {/* Second save button at the foot of the list: no need to scroll back up on a phone. */}
+          {(classDetails?.enrollments?.length || 0) > 0 && <div className="flex justify-end border-t border-slate-200 bg-slate-50 p-3">
+            <button onClick={handleSaveGrades} disabled={!currentSubject || locked}
+              className="disabled:opacity-50 inline-flex items-center gap-1.5 px-4 py-2.5 bg-amber-600 hover:bg-amber-700 text-white rounded-xl text-sm font-bold shadow-md transition">
+              <Save className="w-4 h-4" /><span>{t("Save Grades")}</span>
+            </button>
+          </div>}
         </div>
       )}
 
       {/* Tab 2: Bulletins Trimestriels */}
-      {activeTab === 'report_cards' && (
+      {!arabicId && activeTab === 'report_cards' && (
         <div className="space-y-4">
-          <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs flex items-center justify-between">
-            <div>
+          <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="min-w-0">
               <h3 className="font-bold text-sm text-slate-800">
                 {t("Class report cards:")}{classDetails?.name} ({selectedTerm})
               </h3>
               <p className="text-[11px] text-slate-500">
                 {t("Automatically calculate ranks, class averages, and official comments")}</p>
             </div>
-            <div className="flex flex-wrap items-center justify-end gap-2">
+            <div className="flex flex-wrap items-center gap-2 sm:justify-end">
             {bulkProgress && <span className="text-[11px] text-slate-500">{bulkProgress}</span>}
             <button onClick={() => void handleBulk('print')} disabled={!!bulkBusy || !classReportCards.length}
               className="inline-flex items-center gap-1.5 px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-bold shadow-md transition disabled:opacity-50">
@@ -547,8 +588,8 @@ export const GradesPage: React.FC = () => {
             </div>
           </div>
 
-          <div className="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
-            <table className="w-full text-left text-xs">
+          <div className="bg-white rounded-xl border border-slate-200 shadow-xs overflow-x-auto">
+            <table className="w-full min-w-[560px] text-left text-xs">
               <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold uppercase tracking-wider">
                 <tr>
                   <th className="px-5 py-3">{t("Rang")}</th>
@@ -641,8 +682,8 @@ export const GradesPage: React.FC = () => {
               </div>
 
               {/* Grades Table: compositions only */}
-              <div className="border border-slate-200 rounded-xl overflow-hidden text-xs">
-                <table className="w-full text-left">
+              <div className="border border-slate-200 rounded-xl overflow-x-auto text-xs">
+                <table className="w-full min-w-[480px] text-left">
                   <thead className="bg-slate-100 border-b border-slate-200 text-slate-700 font-bold uppercase text-[11px]">
                     <tr>
                       <th className="px-4 py-2.5">{t("Subject")}</th>

@@ -22,25 +22,25 @@ export class ClassesController {
   constructor(private readonly classesService: ClassesService, private readonly permissions: PermissionsService, private readonly groups: ClassGroupsService) {}
 
   @Get()
-  @Roles('ADMIN', 'DIRECTEUR', 'COMPTABLE', 'ENSEIGNANT', 'CONTROLEUR_PRESENCE')
+  @Roles('ADMIN', 'DIRECTEUR', 'COMPTABLE', 'ENSEIGNANT', 'OUSTAZ', 'CONTROLEUR_PRESENCE')
   @ApiOperation({ summary: 'Liste des classes avec effectifs' })
   async findAll(@CurrentUser() user: any) {
     return this.classesService.findAll(user);
   }
 
   @Get('current-year')
-  @Roles('ADMIN', 'DIRECTEUR', 'COMPTABLE', 'ENSEIGNANT', 'CONTROLEUR_PRESENCE', 'PARENT')
+  @Roles('ADMIN', 'DIRECTEUR', 'COMPTABLE', 'ENSEIGNANT', 'OUSTAZ', 'CONTROLEUR_PRESENCE', 'PARENT')
   currentYear() { return this.classesService.currentYear(); }
 
   @Get('academic-years')
-  @Roles('ADMIN', 'DIRECTEUR', 'COMPTABLE', 'ENSEIGNANT')
+  @Roles('ADMIN', 'DIRECTEUR', 'COMPTABLE', 'ENSEIGNANT', 'OUSTAZ')
   @ApiOperation({ summary: 'Liste des années académiques' })
   async getAcademicYears() {
     return this.classesService.getAcademicYears();
   }
 
   @Get('subjects')
-  @Roles('ADMIN', 'DIRECTEUR', 'COMPTABLE', 'ENSEIGNANT')
+  @Roles('ADMIN', 'DIRECTEUR', 'COMPTABLE', 'ENSEIGNANT', 'OUSTAZ')
   @ApiOperation({ summary: 'Liste des matières enseignées' })
   async getSubjects() {
     return this.classesService.getSubjects();
@@ -112,7 +112,7 @@ export class ClassesController {
   }
 
   @Get(':id')
-  @Roles('ADMIN', 'DIRECTEUR', 'COMPTABLE', 'ENSEIGNANT')
+  @Roles('ADMIN', 'DIRECTEUR', 'COMPTABLE', 'ENSEIGNANT', 'OUSTAZ')
   @ApiOperation({ summary: 'Détails d\'une classe avec élèves inscrits' })
   async findOne(@Param('id') id: string, @CurrentUser() user: any) {
     return this.classesService.findOne(id, user);

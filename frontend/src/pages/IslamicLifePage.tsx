@@ -83,7 +83,7 @@ export function IslamicLifePage() {
       <div className={`${card} xl:sticky xl:top-4 xl:col-span-3`}>
         <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
           <div><h2 className="font-semibold capitalize text-stone-900">Horaires de prière — {monthTitle(month)}</h2><p className="text-xs text-stone-500">Calculés pour {timetable?.location.city || 'Dakar'} (Ligue islamique mondiale, Asr malikite)</p></div>
-          <div className="flex gap-2">
+          <div className="flex min-w-0 flex-wrap gap-2">
             <input type="month" aria-label="Mois" value={month} onChange={event => event.target.value && setMonth(event.target.value)} className="rounded-lg border border-stone-200 px-2 py-1.5 text-sm" />
             <button type="button" onClick={printTimetable} className="inline-flex items-center gap-1.5 rounded-lg border border-[#d9cba3] px-3 py-1.5 text-sm font-semibold text-[#30331f] hover:bg-[#fbf7ec]"><Printer className="h-4 w-4" />Imprimer</button>
           </div>

@@ -6,7 +6,8 @@ import { t } from '../i18n';
 import { EXAM_KINDS, examTypeLabel } from '../utils/grading';
 import { schoolMarks } from '../utils/schoolMarks';
 import { downloadSchoolDocuments, printSchoolDocumentsLater } from '../utils/schoolDocuments';
-import { REPORT_CSS, reportCardHtml } from './GradesPage';
+import { REPORT_CSS } from '../utils/reportCss';
+import { ARABIC_CARD_TITLE, ARABIC_REPORT_CSS, arabicAppreciation, arabicReportCardHtml } from '../utils/arabicReportCard';
 
 type ArabicClass = { id: string; name: string; level: string; teacherId: string | null; teacherName: string | null; pupils: number };
 type Pupil = { id: string; firstName: string; lastName: string; matricule: string; frenchClass: string | null; groupName?: string | null };
@@ -267,36 +268,73 @@ function CardsTab({ classId, className, direction, run, busy }: { classId: strin
     const list = [...cards].filter(c => !only || c.studentId === only).sort((a, b) => `${a.student.lastName} ${a.student.firstName}`.localeCompare(`${b.student.lastName} ${b.student.firstName}`, 'fr'));
     const out: string[] = [];
     for (const [index, card] of list.entries()) {
-      out.push(reportCardHtml((await api.get(`/arabic-classes/${classId}/report-cards/${card.studentId}`, { params: { term } })).data, null, marks));
+      out.push(arabicReportCardHtml((await api.get(`/arabic-classes/${classId}/report-cards/${card.studentId}`, { params: { term } })).data, marks));
       setProgress(t('{0} / {1} bulletins', [index + 1, list.length]));
     }
     setProgress('');
     return out;
   };
-  const title = t('BULLETIN D’ARABE');
+  const title = ARABIC_CARD_TITLE;
+  const css = REPORT_CSS + ARABIC_REPORT_CSS;
   return <section className="rounded-2xl bg-white p-4 shadow-sm">
     <div className="flex flex-wrap items-end justify-between gap-3">
       <label className="text-sm">{t('Trimestre')}<select value={term} onChange={e => setTerm(e.target.value)} className="mt-1 block rounded-lg border border-slate-200 bg-white p-2">{TERMS.map(x => <option key={x.value} value={x.value}>{t(x.label)}</option>)}</select></label>
       <div className="flex flex-wrap items-center gap-2">
         {progress && <span className="text-xs text-slate-500">{progress}</span>}
-        <button disabled={!cards.length || busy} onClick={() => void run(() => printSchoolDocumentsLater(title, () => pages(), year(), REPORT_CSS))} className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3 py-2 text-xs font-bold text-white disabled:opacity-50"><Printer className="h-3.5 w-3.5" />{t('Imprimer tous les bulletins')}</button>
-        <button disabled={!cards.length || busy} onClick={() => void run(async () => downloadSchoolDocuments(title, await pages(), `bulletins-arabe-${className.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9-]+/g, '-')}-${term}.pdf`, year(), REPORT_CSS))} className="inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-bold disabled:opacity-50"><FileText className="h-3.5 w-3.5" />{t('Tous les bulletins en PDF')}</button>
+        <button disabled={!cards.length || busy} onClick={() => void run(() => printSchoolDocumentsLater(title, () => pages(), year(), css))} className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3 py-2 text-xs font-bold text-white disabled:opacity-50"><Printer className="h-3.5 w-3.5" />{t('Imprimer tous les bulletins')}</button>
+        <button disabled={!cards.length || busy} onClick={() => void run(async () => downloadSchoolDocuments(title, await pages(), `bulletins-arabe-${className.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9-]+/g, '-')}-${term}.pdf`, year(), css))} className="inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-bold disabled:opacity-50"><FileText className="h-3.5 w-3.5" />{t('Tous les bulletins en PDF')}</button>
         {direction && <button disabled={busy} onClick={() => void generate()} className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-700 px-3 py-2 text-xs font-bold text-white disabled:opacity-50"><Sparkles className="h-3.5 w-3.5" />{t('Générer / recalculer les bulletins')}</button>}
       </div>
     </div>
     <p className="mt-2 text-xs text-slate-500">{t('Le bulletin d’arabe se calcule sur les compositions des matières d’arabe ; le rang est donné dans la classe d’arabe.')}</p>
-    <table className="mt-3 w-full text-left text-sm">
+    <div className="mt-3 overflow-x-auto">
+    <table className="w-full min-w-[520px] text-left text-sm">
       <thead className="border-b text-xs uppercase text-slate-500"><tr><th className="py-2">{t('Rang')}</th><th>{t('Élève')}</th><th>{t('Moyenne')}</th><th>{t('Appréciation')}</th><th /></tr></thead>
       <tbody className="divide-y divide-slate-100">
         {cards.map(card => <tr key={card.id}>
           <td className="py-2 font-bold">{card.rank ?? '—'}</td>
           <td>{card.student.lastName} {card.student.firstName}</td>
           <td className="font-semibold">{card.overallAverage} / 10</td>
-          <td className="text-xs text-slate-600">{t(card.appreciation || '')}</td>
-          <td className="text-right"><button onClick={() => void run(() => printSchoolDocumentsLater(title, () => pages(card.studentId), year(), REPORT_CSS))} className="inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-xs"><Printer className="h-3 w-3" />{t('Imprimer')}</button></td>
+          <td className="text-xs text-slate-600" dir="rtl" lang="ar">{arabicAppreciation(card.appreciation)}</td>
+          <td className="text-right"><button onClick={() => void run(() => printSchoolDocumentsLater(title, () => pages(card.studentId), year(), css))} className="inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-xs"><Printer className="h-3 w-3" />{t('Imprimer')}</button></td>
         </tr>)}
         {!cards.length && <tr><td colSpan={5} className="py-4 text-center text-slate-500">{t('Aucun bulletin d’arabe pour ce trimestre.')}</td></tr>}
       </tbody>
     </table>
+    </div>
   </section>;
+}
+
+/**
+ * Marks and report cards of one Arabic class, shown in the « Notes & bulletins » page when an Arabic class is
+ * chosen there (as for a French class): the teacher of the class, or of a group of it, marks only their pupils.
+ */
+export function ArabicGradesPanel({ classId, tab }: { classId: string; tab: 'entry' | 'report_cards' }) {
+  const { user } = useAuth();
+  const direction = (user?.roles || []).some((role: string) => ['ADMIN', 'DIRECTEUR'].includes(role));
+  const [detail, setDetail] = useState<{ name: string; students: Pupil[]; groups?: { id: string; name: string }[]; groupOnly?: boolean } | null>(null);
+  const [error, setError] = useState(''), [message, setMessage] = useState(''), [busy, setBusy] = useState(false);
+  useEffect(() => {
+    let active = true;
+    setDetail(null); setError(''); setMessage('');
+    api.get(`/arabic-classes/${classId}`).then(r => { if (active) setDetail(r.data); }).catch(e => { if (active) setError(errorText(e)); });
+    return () => { active = false; };
+  }, [classId]);
+  const run: RunFn = async (action, done) => {
+    setBusy(true); setError(''); setMessage('');
+    try { const result = await action(); if (done || result?.message) setMessage(done || result.message); return result; }
+    catch (e) { setError(errorText(e)); return null; }
+    finally { setBusy(false); }
+  };
+  return <div className="space-y-3">
+    {error && <p role="alert" className="rounded-lg bg-rose-50 p-3 text-sm text-rose-700">{error}</p>}
+    {message && <p role="status" className="rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800">{message}</p>}
+    {detail?.groupOnly && detail.groups?.length ? <p className="rounded-lg bg-violet-50 p-3 text-sm text-violet-900">{t('Vous voyez votre groupe :')} <b>{detail.groups.map(g => g.name).join(', ')}</b></p> : null}
+    {!detail && !error && <p className="text-sm text-slate-500">{t('Chargement…')}</p>}
+    {detail && (detail.students.length === 0
+      ? <section className="rounded-2xl bg-white p-4 text-sm text-slate-600 shadow-sm">{t('Aucun élève dans cette classe d’arabe.')}</section>
+      : tab === 'entry'
+        ? <MarksTab classId={classId} pupils={detail.students} direction={direction} run={run} busy={busy} />
+        : <CardsTab classId={classId} className={detail.name} direction={direction} run={run} busy={busy} />)}
+  </div>;
 }

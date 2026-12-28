@@ -16,7 +16,7 @@ import { Term } from '@prisma/client';
 export class GradesController {
   constructor(private readonly gradesService: GradesService) {}
 
-  @Roles('ADMIN', 'DIRECTEUR', 'ENSEIGNANT')
+  @Roles('ADMIN', 'DIRECTEUR', 'ENSEIGNANT', 'OUSTAZ')
   @Get()
   @ApiOperation({ summary: 'Consulter les notes par classe, matière ou trimestre' })
   @ApiQuery({ name: 'classroomId', required: false })
@@ -37,7 +37,7 @@ export class GradesController {
     return this.gradesService.getGrades({ classroomId, subjectId, term, studentId, academicYearId, examType }, user);
   }
 
-  @Roles('ADMIN', 'DIRECTEUR', 'ENSEIGNANT')
+  @Roles('ADMIN', 'DIRECTEUR', 'ENSEIGNANT', 'OUSTAZ')
   @Get('evaluations')
   @ApiOperation({ summary: 'Évaluations déjà saisies pour une classe, une matière et un trimestre' })
   async evaluations(
@@ -51,14 +51,14 @@ export class GradesController {
   }
 
   @Post()
-  @Roles('ADMIN', 'DIRECTEUR', 'ENSEIGNANT')
+  @Roles('ADMIN', 'DIRECTEUR', 'ENSEIGNANT', 'OUSTAZ')
   @ApiOperation({ summary: 'Enregistrer une note individuelle' })
   async recordGrade(@Body() body: any, @CurrentUser() user?: any) {
     return this.gradesService.recordGrade(body, user);
   }
 
   @Get('lock')
-  @Roles('ADMIN', 'DIRECTEUR', 'ENSEIGNANT')
+  @Roles('ADMIN', 'DIRECTEUR', 'ENSEIGNANT', 'OUSTAZ')
   @ApiOperation({ summary: 'Notes d’une classe verrouillées ou non pour un trimestre' })
   async lockState(@Query('classroomId') classroomId: string, @Query('term') term: Term, @CurrentUser() user?: any) {
     return this.gradesService.lockState({ classroomId, term }, user);
@@ -72,14 +72,14 @@ export class GradesController {
   }
 
   @Post('batch')
-  @Roles('ADMIN', 'DIRECTEUR', 'ENSEIGNANT')
+  @Roles('ADMIN', 'DIRECTEUR', 'ENSEIGNANT', 'OUSTAZ')
   @ApiOperation({ summary: 'Saisie rapide collective des notes pour toute une classe' })
   async recordBatchGrades(@Body() body: any, @CurrentUser() user?: any) {
     return this.gradesService.recordBatchGrades(body, user);
   }
 
   @Post('report-cards/generate')
-  @Roles('ADMIN', 'DIRECTEUR', 'ENSEIGNANT')
+  @Roles('ADMIN', 'DIRECTEUR', 'ENSEIGNANT', 'OUSTAZ')
   @ApiOperation({ summary: 'Calculer et générer le bulletin d\'un élève' })
   async generateReportCard(
     @Body()
@@ -108,7 +108,7 @@ export class GradesController {
     return this.gradesService.generateClassReportCards(body.classroomId, body.term, body.academicYearId);
   }
 
-  @Roles('ADMIN', 'DIRECTEUR', 'ENSEIGNANT')
+  @Roles('ADMIN', 'DIRECTEUR', 'ENSEIGNANT', 'OUSTAZ')
   @Get('report-cards/details')
   @ApiOperation({ summary: 'Détails imprimables du bulletin scolaire d\'un élève' })
   @ApiQuery({ name: 'studentId' })
@@ -125,7 +125,7 @@ export class GradesController {
     return this.gradesService.getReportCardDetails(studentId, classroomId, term, academicYearId, user);
   }
 
-  @Roles('ADMIN', 'DIRECTEUR', 'ENSEIGNANT')
+  @Roles('ADMIN', 'DIRECTEUR', 'ENSEIGNANT', 'OUSTAZ')
   @Get('report-cards/class')
   @ApiOperation({ summary: 'Liste de tous les bulletins générés pour une classe et trimestre' })
   @ApiQuery({ name: 'classroomId' })

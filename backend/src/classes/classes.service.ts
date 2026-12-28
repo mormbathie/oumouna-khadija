@@ -1,4 +1,4 @@
-import { pupilsTaughtBy, seesFamilies, seesWholeSchool, taughtBy, teaches } from '../auth/teacher-scope';
+import { pupilsTaughtBy, seesFamilies, seesWholeSchool, taughtBy, teacherAccountWhere, teaches, teachesClasses } from '../auth/teacher-scope';
 import { PROGRAMS, LEVELS, schoolFees, optionTariffs } from '../school/school-options';
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
@@ -22,7 +22,7 @@ export class ClassesService {
     const roles: string[] = requester?.roles || [];
     // Roles add up: the accountant sees every class even when he also teaches.
     const managesAll = seesWholeSchool(roles);
-    const teacher = roles.includes('ENSEIGNANT') && !managesAll;
+    const teacher = teachesClasses(roles) && !managesAll;
     if (roles.includes('CONTROLEUR_PRESENCE') && !managesAll) {
       // The attendance officer sees every class (name and size); when he also teaches, his own classes in full.
       const all = await this.prisma.classroom.findMany({
@@ -84,7 +84,7 @@ export class ClassesService {
 
   async findOne(id: string, requester?: any) {
     const roles: string[] = requester?.roles || [];
-    const isTeacher = roles.includes('ENSEIGNANT') && !seesWholeSchool(roles);
+    const isTeacher = teachesClasses(roles) && !seesWholeSchool(roles);
     const classroom = await this.prisma.classroom.findUnique({
       where: { id },
       include: {
@@ -124,11 +124,11 @@ export class ClassesService {
     // Sync existing Keycloak accounts so teachers can be assigned immediately.
     const keycloakUsers = await this.users.findAll();
     const activeTeacherEmails = keycloakUsers
-      .filter((user) => user.enabled && user.roles.includes('ENSEIGNANT') && user.email)
+      .filter((user) => user.enabled && (user.roles.includes('ENSEIGNANT') || user.roles.includes('OUSTAZ')) && user.email)
       .map((user) => user.email.toLowerCase());
     if (activeTeacherEmails.length === 0) return [];
     return this.prisma.user.findMany({
-      where: { OR: [{ role: 'ENSEIGNANT' }, { roles: { has: 'ENSEIGNANT' } }], email: { in: activeTeacherEmails } },
+      where: { ...teacherAccountWhere, email: { in: activeTeacherEmails } },
       select: { id: true, username: true, firstName: true, lastName: true, email: true },
       orderBy: [{ lastName: 'asc' }, { firstName: 'asc' }],
     });
@@ -258,7 +258,7 @@ export class ClassesService {
     }
     if (data.teacherId !== undefined) {
       if (data.teacherId) {
-        const teacher = await this.prisma.user.findFirst({ where: { id: data.teacherId, OR: [{ role: 'ENSEIGNANT' }, { roles: { has: 'ENSEIGNANT' } }] }, select: { id: true } });
+        const teacher = await this.prisma.user.findFirst({ where: { id: data.teacherId, ...teacherAccountWhere }, select: { id: true } });
         if (!teacher) throw new BadRequestException('Enseignant introuvable.');
       }
       update.teacherId = data.teacherId || null;
@@ -268,7 +268,7 @@ export class ClassesService {
         throw new BadRequestException('Liste des professeurs invalide.');
       }
       const ids = [...new Set<string>(data.coTeacherIds)];
-      const found = await this.prisma.user.count({ where: { id: { in: ids }, OR: [{ role: 'ENSEIGNANT' }, { roles: { has: 'ENSEIGNANT' } }] } });
+      const found = await this.prisma.user.count({ where: { id: { in: ids }, ...teacherAccountWhere } });
       if (found !== ids.length) throw new BadRequestException('Un des professeurs est introuvable.');
       return this.prisma.$transaction(async tx => {
         await tx.classroomTeacher.deleteMany({ where: { classroomId: id, userId: { notIn: ids } } });

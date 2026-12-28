@@ -1,4 +1,4 @@
-import { pupilsTaughtBy, taughtBy, teacherEmails, teaches } from '../auth/teacher-scope';
+import { pupilsTaughtBy, taughtBy, teacherEmails, teaches, teachesClasses } from '../auth/teacher-scope';
 import { ForbiddenException, Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { ActingUser, actorStamp } from '../audit/actor';
@@ -13,7 +13,7 @@ export class GradesService {
 
   private async assignedClassIds(requester: any): Promise<string[] | null> {
     const roles: string[] = requester?.roles || [];
-    if (!roles.includes('ENSEIGNANT') || roles.includes('ADMIN') || roles.includes('DIRECTEUR')) return null;
+    if (!teachesClasses(roles) || roles.includes('ADMIN') || roles.includes('DIRECTEUR')) return null;
     if (!requester?.email) return [];
     const classes = await this.prisma.classroom.findMany({
       where: taughtBy(requester.email), select: { id: true },
@@ -24,7 +24,7 @@ export class GradesService {
   /** Enrollments a teacher may mark: in a class shared by groups (girls / boys…), only their own group. */
   private static pupilFilter(requester: any): Prisma.EnrollmentWhereInput {
     const roles: string[] = requester?.roles || [];
-    if (!roles.includes('ENSEIGNANT') || roles.includes('ADMIN') || roles.includes('DIRECTEUR')) return {};
+    if (!teachesClasses(roles) || roles.includes('ADMIN') || roles.includes('DIRECTEUR')) return {};
     return pupilsTaughtBy(requester?.email);
   }
 
