@@ -6928,5 +6928,70 @@
     "fr": "Chaque enseignant d’un groupe ne voit que les élèves de son groupe : liste, appel, notes et bulletins d’arabe (classés dans le groupe). Tout enseignant ou oustaz peut mener un groupe.",
     "en": "Each group's teacher sees only the pupils of their group: list, roll call, Arabic marks and report cards (ranked within the group). Any teacher or oustaz can lead a group.",
     "ar": "لا يرى معلم كل فوج إلا تلاميذ فوجه: القائمة والحضور ونقاط وكشوف العربية (الترتيب داخل الفوج). يمكن لأي معلم أو أستاذ أن يقود فوجا."
+  },
+  "ex aequo": {
+    "fr": "ex aequo",
+    "en": "tied",
+    "ar": "مكرر"
+  },
+  "Année scolaire": {
+    "fr": "Année scolaire",
+    "en": "School year",
+    "ar": "السنة الدراسية"
+  },
+  "Matricule": {
+    "fr": "Matricule",
+    "en": "Student number",
+    "ar": "رقم التسجيل"
+  },
+  "Bulletins de la classe": {
+    "fr": "Bulletins de la classe",
+    "en": "Class report cards",
+    "ar": "كشوف نقاط القسم"
+  },
+  "Préparation des bulletins…": {
+    "fr": "Préparation des bulletins…",
+    "en": "Preparing the report cards…",
+    "ar": "جارٍ إعداد الكشوف…"
+  },
+  "Aucune matière d’arabe pour ce niveau": {
+    "fr": "Aucune matière d’arabe pour ce niveau",
+    "en": "No Arabic subject for this level",
+    "ar": "لا توجد مادة عربية لهذا المستوى"
+  },
+  "Vous voyez votre groupe :": {
+    "fr": "Vous voyez votre groupe :",
+    "en": "You see your group:",
+    "ar": "ترى مجموعتك:"
+  },
+  "Notes verrouillées pour ce trimestre par {0} le {1} : elles ne peuvent plus être modifiées.": {
+    "fr": "Notes verrouillées pour ce trimestre par {0} le {1} : elles ne peuvent plus être modifiées.",
+    "en": "Marks locked for this term by {0} on {1}: they can no longer be changed.",
+    "ar": "النقاط مقفلة لهذا الفصل من طرف {0} بتاريخ {1}: لا يمكن تعديلها."
+  },
+  "Notes ouvertes : les professeurs peuvent encore les saisir et les modifier.": {
+    "fr": "Notes ouvertes : les professeurs peuvent encore les saisir et les modifier.",
+    "en": "Marks open: teachers can still enter and change them.",
+    "ar": "النقاط مفتوحة: يمكن للمعلمين إدخالها وتعديلها."
+  },
+  "Verrouiller les notes du trimestre": {
+    "fr": "Verrouiller les notes du trimestre",
+    "en": "Lock the term’s marks",
+    "ar": "قفل نقاط الفصل"
+  },
+  "Exercices, devoirs et interrogations du trimestre (ne comptent pas dans la moyenne)": {
+    "fr": "Exercices, devoirs et interrogations du trimestre (ne comptent pas dans la moyenne)",
+    "en": "Exercises, homework tests and quizzes of the term (not counted in the average)",
+    "ar": "تمارين وفروض واستجوابات الفصل (لا تُحتسب في المعدل)"
+  },
+  "Français": {
+    "fr": "Français",
+    "en": "French",
+    "ar": "الفرنسية"
+  },
+  "Télécharger en PDF": {
+    "fr": "Télécharger en PDF",
+    "en": "Download as PDF",
+    "ar": "تحميل PDF"
   }
 }

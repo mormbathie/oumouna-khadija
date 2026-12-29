@@ -1,4 +1,4 @@
-import { appreciationOn10, classStatistics, computeReport, examLabel, examTypeFromText, isComposition, parseExamType } from './grading';
+import { appreciationOn10, classStatistics, exAequoIds, computeReport, examLabel, examTypeFromText, isComposition, parseExamType } from './grading';
 
 describe('grading', () => {
   const subjects = [
@@ -55,5 +55,14 @@ describe('grading', () => {
     expect([stats.ranks.get('a'), stats.ranks.get('b'), stats.ranks.get('c')]).toEqual([1, 2, 2]);
     expect(stats.maxAverage).toBe(7.57);
     expect(stats.minAverage).toBe(5);
+  });
+
+  it('ranks ex aequo the averages equal as printed', () => {
+    const stats = classStatistics([{ id: 'a', average: 22 / 3 }, { id: 'b', average: 7.33 }, { id: 'c', average: 9 }, { id: 'd', average: 6 }]);
+    expect(['c', 'a', 'b', 'd'].map(id => stats.ranks.get(id))).toEqual([1, 2, 2, 4]);
+    const tied = exAequoIds(['a', 'b', 'c', 'd'].map(id => ({ id, rank: stats.ranks.get(id)!, pool: '' })));
+    expect([...tied].sort()).toEqual(['a', 'b']);
+    // Ranks of two groups of one class are apart: rank 1 in each group is no tie.
+    expect(exAequoIds([{ id: 'x', rank: 1, pool: 'girls' }, { id: 'y', rank: 1, pool: 'boys' }]).size).toBe(0);
   });
 });

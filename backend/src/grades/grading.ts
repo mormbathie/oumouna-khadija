@@ -91,13 +91,17 @@ export function computeReport(grades: GradeRow[], subjects: SubjectRow[]) {
   return { lines, totalScore, totalMaxScore, totalCoeff, average, overallAverage: round2(average), appreciation: appreciationOn10(average) };
 }
 
-/** Ranks (ex aequo share a rank), class average, best and lowest — from exact averages. */
+/**
+ * Ranks, class average, best and lowest. Pupils whose averages are equal as printed (2 decimals) are ex aequo:
+ * they share the rank and the next one is skipped (1, 2, 2, 4).
+ */
 export function classStatistics<T extends { id: string; average: number }>(cards: T[]) {
-  const sorted = [...cards].sort((a, b) => b.average - a.average);
+  const shown = (card: T) => round2(card.average);
+  const sorted = [...cards].sort((a, b) => shown(b) - shown(a));
   const ranks = new Map<string, number>();
   sorted.forEach((card, index) => {
     const previous = sorted[index - 1];
-    ranks.set(card.id, previous && Math.abs(previous.average - card.average) < 1e-9 ? ranks.get(previous.id)! : index + 1);
+    ranks.set(card.id, previous && shown(previous) === shown(card) ? ranks.get(previous.id)! : index + 1);
   });
   const averages = cards.map(card => card.average);
   return {
@@ -106,4 +110,12 @@ export function classStatistics<T extends { id: string; average: number }>(cards
     maxAverage: averages.length ? round2(Math.max(...averages)) : 0,
     minAverage: averages.length ? round2(Math.min(...averages)) : 0,
   };
+}
+
+/** Ids of the report cards sharing their rank with another card of the same pool (class, or group of the class). */
+export function exAequoIds(cards: { id: string; rank: number | null; pool: string }[]) {
+  const count = new Map<string, number>();
+  const key = (card: { rank: number | null; pool: string }) => `${card.pool}|${card.rank}`;
+  for (const card of cards) if (card.rank) count.set(key(card), (count.get(key(card)) || 0) + 1);
+  return new Set(cards.filter(card => card.rank && (count.get(key(card)) || 0) > 1).map(card => card.id));
 }

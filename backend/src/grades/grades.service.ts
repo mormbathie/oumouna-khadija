@@ -3,7 +3,7 @@ import { ForbiddenException, Injectable, NotFoundException, BadRequestException 
 import { PrismaService } from '../prisma/prisma.service';
 import { ActingUser, actorStamp } from '../audit/actor';
 import { Prisma, Term } from '@prisma/client';
-import { MAX_EXAM_NUMBER, classStatistics, computeReport, examLabel, isComposition, parseExamType, round2 } from './grading';
+import { MAX_EXAM_NUMBER, classStatistics, computeReport, exAequoIds, examLabel, isComposition, parseExamType, round2 } from './grading';
 
 const TERMS: Term[] = ['TRIMESTRE_1', 'TRIMESTRE_2', 'TRIMESTRE_3'] as Term[];
 
@@ -387,10 +387,22 @@ export class GradesService {
 
     return {
       ...reportCard,
+      track: 'FR',
+      exAequo: (await this.exAequo(classroomId, term, yrId!)).has(reportCard.id),
       averageScale: 10,
       subjectBreakdown,
       otherEvaluations,
     };
+  }
+
+  /** Cards of the class and term that share their rank (within the class, or within each group of the class). */
+  private async exAequo(classroomId: string, term: Term, academicYearId: string) {
+    const [cards, groups] = await Promise.all([
+      this.prisma.reportCard.findMany({ where: { classroomId, term, academicYearId }, select: { id: true, studentId: true, rank: true } }),
+      this.prisma.enrollment.findMany({ where: { classroomId, academicYearId, classGroupId: { not: null } }, select: { studentId: true, classGroupId: true } }),
+    ]);
+    const groupOf = new Map(groups.map(row => [row.studentId, row.classGroupId!]));
+    return exAequoIds(cards.map(card => ({ id: card.id, rank: card.rank, pool: groupOf.get(card.studentId) || '' })));
   }
 
   async getClassReportCards(classroomId: string, term: Term, academicYearId?: string, requester?: any) {
@@ -401,7 +413,7 @@ export class GradesService {
       yrId = yr?.id;
     }
 
-    return this.prisma.reportCard.findMany({
+    const cards = await this.prisma.reportCard.findMany({
       where: { classroomId, term, academicYearId: yrId, ...(Object.keys(GradesService.pupilFilter(requester)).length ? { student: { enrollments: { some: { classroomId, ...GradesService.pupilFilter(requester) } } } } : {}) },
       include: {
         student: true,
@@ -409,5 +421,7 @@ export class GradesService {
       },
       orderBy: { rank: 'asc' },
     });
+    const tied = yrId ? await this.exAequo(classroomId, term, yrId) : new Set<string>();
+    return cards.map((card) => ({ ...card, exAequo: tied.has(card.id) }));
   }
 }

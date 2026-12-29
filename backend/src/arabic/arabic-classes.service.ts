@@ -3,7 +3,7 @@ import { AttendanceStatus, Prisma, Term } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { ActingUser, actorStamp } from '../audit/actor';
 import { placeInArabicGroup } from './arabic-class-groups.service';
-import { MAX_EXAM_NUMBER, classStatistics, computeReport, examLabel, isComposition, parseExamType, round2 } from '../grades/grading';
+import { MAX_EXAM_NUMBER, classStatistics, computeReport, exAequoIds, examLabel, isComposition, parseExamType, round2 } from '../grades/grading';
 
 export type ArabicClassInput = { name?: string; level?: string; teacherId?: string | null };
 type Tx = Prisma.TransactionClient | PrismaService;
@@ -399,11 +399,19 @@ export class ArabicClassesService {
   async reportCards(id: string, termValue: string, requester: any) {
     const { groupIds } = await this.access(id, requester);
     const term = this.checkTerm(termValue), academicYearId = await this.yearOf(id);
-    return this.prisma.arabicReportCard.findMany({
+    const cards = await this.prisma.arabicReportCard.findMany({
       where: { arabicClassId: id, academicYearId, term, ...(groupIds ? { student: { arabicGroupId: { in: groupIds } } } : {}) },
       include: { student: { select: { id: true, firstName: true, lastName: true, matricule: true } }, academicYear: { select: { name: true } } },
       orderBy: [{ rank: 'asc' }],
     });
+    const tied = await this.exAequo(id, term, academicYearId);
+    return cards.map(card => ({ ...card, exAequo: tied.has(card.id) }));
+  }
+
+  /** Cards of the Arabic class and term that share their rank (within the class, or within each of its groups). */
+  private async exAequo(id: string, term: Term, academicYearId: string) {
+    const cards = await this.prisma.arabicReportCard.findMany({ where: { arabicClassId: id, academicYearId, term }, select: { id: true, rank: true, student: { select: { arabicGroupId: true } } } });
+    return exAequoIds(cards.map(card => ({ id: card.id, rank: card.rank, pool: card.student.arabicGroupId || '' })));
   }
 
   /** One pupil's Arabic report card, in the shape of the French one (so it prints the same way). */
@@ -418,7 +426,8 @@ export class ArabicClassesService {
     if (!card) throw new NotFoundException('Bulletin d’arabe non encore généré pour cet élève.');
     const { grades, report } = await this.computeFor(studentId, id, term, academicYearId);
     return {
-      ...card, classroom: { name: room.name }, averageScale: 10,
+      ...card, track: 'AR', exAequo: (await this.exAequo(id, term, academicYearId)).has(card.id),
+      classroom: { name: room.name, teacher: room.teacher ? { firstName: room.teacher.firstName, lastName: room.teacher.lastName } : null }, averageScale: 10,
       subjectBreakdown: (report?.lines || []).map(line => ({ subjectName: line.subjectName, domain: line.domain, maxScore: line.maxScore, coefficient: line.coefficient, score: line.score, compositions: line.compositions, appreciation: line.appreciation })),
       otherEvaluations: grades.filter(grade => !isComposition(grade.examType))
         .sort((a, b) => (a.subject.sortOrder - b.subject.sortOrder) || a.subject.name.localeCompare(b.subject.name, 'fr') || a.examType.localeCompare(b.examType, 'fr', { numeric: true }))
