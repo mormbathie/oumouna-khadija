@@ -75,6 +75,17 @@ export async function auditEvent(db: Db, audit: Audit): Promise<InboxEvent | nul
   if (action === 'INVOICE_CANCELLED' && details.advanceMonth) return null;
 
   switch (action) {
+    // Marks entered by a teacher, an oustaz or the direction, and report cards made: the direction is told.
+    case 'GRADES_RECORDED': {
+      const counts = [details.saved ? `${details.saved} note(s) enregistrée(s)${details.replaced ? ` dont ${details.replaced} corrigée(s)` : ''}` : '', details.deleted ? `${details.deleted} supprimée(s)` : ''].filter(Boolean).join(', ');
+      return { ...base, category: 'notes', title: details.arabicClassId ? 'Notes d’arabe saisies' : 'Notes saisies',
+        body: `${[details.className, details.subject, details.exam].filter(Boolean).join(' · ')}${details.term ? ` (${details.term})` : ''} : ${counts}${by}.`, link: '/grades' };
+    }
+    case 'REPORT_CARDS_GENERATED': {
+      const what = details.student ? `bulletin de ${details.student}` : `${details.count} bulletin(s)${details.withoutComposition ? ` ; ${details.withoutComposition} élève(s) sans composition` : ''}`;
+      return { ...base, category: 'notes', title: details.arabicClassId ? 'Bulletins d’arabe générés' : 'Bulletins générés',
+        body: `${details.className || 'Classe'}${details.term ? ` (${details.term})` : ''} : ${what}${by}.`, link: '/grades' };
+    }
     case 'STUDENT_CREATED': {
       if (details.imported) return null; // announced once for the whole import
       const student = await pupil(db, audit.entityId);

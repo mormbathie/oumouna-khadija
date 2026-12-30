@@ -64,6 +64,13 @@ const{TimetableService}=require('../dist/src/timetable/timetable.service');const
 
   // Report cards ranked within the Arabic class (Bineta 9 / Amadou 6.67 / Cheikh 6 on 10).
   const made=await arabic.generateReportCards(ci.id,'TRIMESTRE_1',director);assert.equal(made.count,3);
+  // The direction is told: marks entered by the oustaz, report cards made.
+  const{auditEvent}=require('../dist/src/inbox/audit-events');
+  const told=await db.businessAudit.findMany({where:{entityId:ci.id,action:{in:['GRADES_RECORDED','REPORT_CARDS_GENERATED']}},orderBy:{createdAt:'asc'}});
+  assert.deepEqual(told.map(r=>r.action),['GRADES_RECORDED','GRADES_RECORDED','GRADES_RECORDED','GRADES_RECORDED','REPORT_CARDS_GENERATED']);
+  const lastMark=await auditEvent(db,told[0]);assert.deepEqual([lastMark.category,lastMark.title,lastMark.link],['notes','Notes d’arabe saisies','/grades']);
+  assert.match(lastMark.body,/Coran \S+ · Composition 1 \(1er trimestre\) : 3 note\(s\) enregistrée\(s\) — par Oustaz/);
+  const madeEvent=await auditEvent(db,told[4]);assert.equal(madeEvent.title,'Bulletins d’arabe générés');assert.match(madeEvent.body,/3 bulletin\(s\) — par QA Directeur\./);
   const cards=await arabic.reportCards(ci.id,'TRIMESTRE_1',asOustaz);
   assert.deepEqual(cards.map(c=>[c.student.firstName,c.rank]),[['Bineta',1],['Amadou',2],['Cheikh',3]]);
   const card=await arabic.reportCardDetails(ci.id,bineta.id,'TRIMESTRE_1',asOustaz);

@@ -104,8 +104,9 @@ export class GradesController {
       term: Term;
       academicYearId?: string;
     },
+    @CurrentUser() user?: any,
   ) {
-    return this.gradesService.generateClassReportCards(body.classroomId, body.term, body.academicYearId);
+    return this.gradesService.generateClassReportCards(body.classroomId, body.term, body.academicYearId, user);
   }
 
   @Roles('ADMIN', 'DIRECTEUR', 'ENSEIGNANT', 'OUSTAZ')

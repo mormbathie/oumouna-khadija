@@ -353,6 +353,8 @@ export class ArabicClassesService {
         saved++;
       }
       const deleted = cleared.length ? (await tx.arabicGrade.deleteMany({ where: { ...evaluation, studentId: { in: cleared } } })).count : 0;
+      // The direction is told (notification « Notes et bulletins »).
+      if (saved + deleted) await this.audit(tx, 'GRADES_RECORDED', id, actor, { arabicClassId: id, className: room.name, subject: subject.name, exam: examLabel(examType), term: TERM_NAMES[term], saved, deleted });
       return { saved, deleted };
     });
     return { message: `${examLabel(examType)} — ${subject.name} (sur ${subject.maxScore}) : ${result.saved} note(s) enregistrée(s)${result.deleted ? `, ${result.deleted} supprimée(s)` : ''}.`, ...result };
@@ -393,6 +395,8 @@ export class ArabicClassesService {
     await this.prisma.$transaction(updates);
     if (!made) throw new BadRequestException('Aucune composition saisie dans cette classe d’arabe ce trimestre : aucun bulletin ne peut être généré.');
     const missing = pupils.length - made;
+    const room = await this.prisma.arabicClass.findUnique({ where: { id }, select: { name: true } });
+    await this.audit(this.prisma as unknown as Tx, 'REPORT_CARDS_GENERATED', id, actor, { arabicClassId: id, className: room?.name, term: TERM_NAMES[term], count: made, withoutComposition: missing });
     return { message: `${made} bulletin(s) d’arabe généré(s)${missing ? ` ; ${missing} élève(s) sans composition` : ''}.`, count: made, withoutComposition: missing };
   }
 

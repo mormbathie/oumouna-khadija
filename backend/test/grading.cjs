@@ -127,9 +127,20 @@ const { GradesService } = require('../dist/src/grades/grades.service');
     assert.equal((await grades.setLock({ ...term2, locked: false }, head)).locked, false);
     await grades.recordBatchGrades({ ...term2, subjectId: resources.id, examType: 'COMPOSITION_1', grades: [{ studentId: awa.id, score: 12 }] }, director);
     assert.deepEqual((await db.businessAudit.findMany({ where: { action: { in: ['GRADES_LOCKED', 'GRADES_UNLOCKED'] }, entityId: { contains: room.id } }, orderBy: { createdAt: 'asc' } })).map(row => row.action), ['GRADES_LOCKED', 'GRADES_LOCKED', 'GRADES_UNLOCKED']);
+    // Marks entered and report cards made are told to the direction (notification « Notes et bulletins »).
+    const { auditEvent } = require('../dist/src/inbox/audit-events');
+    await grades.recordBatchGrades({ ...term2, subjectId: skills.id, examType: 'DEVOIR_3', grades: [{ studentId: awa.id, score: 11 }] }, admin);
+    await grades.generateClassReportCards(room.id, 'TRIMESTRE_2', year.id, admin);
+    const told = await db.businessAudit.findMany({ where: { action: { in: ['GRADES_RECORDED', 'REPORT_CARDS_GENERATED'] }, entityId: room.id }, orderBy: { createdAt: 'asc' } });
+    assert.deepEqual(told.map(row => row.action), ['GRADES_RECORDED', 'REPORT_CARDS_GENERATED']);
+    const events = await Promise.all(told.map(row => auditEvent(db, row)));
+    assert.deepEqual(events.map(event => [event.category, event.title, event.link, event.actorId]), [['notes', 'Notes saisies', '/grades', admin.userId], ['notes', 'Bulletins générés', '/grades', admin.userId]]);
+    assert.match(events[0].body, /CE1 · Mathématiques compétences · Devoir 3 \(2e trimestre\) : 1 note\(s\) enregistrée\(s\) — par Admin QA\./);
+    assert.match(events[1].body, /CE1 \(2e trimestre\) : 1 bulletin\(s\) ; 2 élève\(s\) sans composition — par Admin QA\./);
     console.log('grading: OK');
   } finally {
     await db.businessAudit.deleteMany({ where: { action: 'SUBJECT_DELETED', entityId: { in: ids.subjects } } });
+    await db.businessAudit.deleteMany({ where: { action: { in: ['GRADES_RECORDED', 'REPORT_CARDS_GENERATED'] }, entityId: { in: ids.classes } } });
     await db.businessAudit.deleteMany({ where: { action: { in: ['GRADES_LOCKED', 'GRADES_UNLOCKED'] }, OR: ids.classes.map(id => ({ entityId: { contains: id } })) } });
     await db.gradeLock.deleteMany({ where: { classroomId: { in: ids.classes } } });
     await db.reportCard.deleteMany({ where: { classroomId: { in: ids.classes } } });

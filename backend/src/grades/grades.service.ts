@@ -78,6 +78,16 @@ export class GradesService {
     return this.lockState(input, actor);
   }
 
+  /**
+   * Marks entered or report cards made: written in the audit log, so that the direction is told
+   * (notification « Notes et bulletins »). Skipped when the author is unknown (internal calls).
+   */
+  private async auditGrades(tx: Prisma.TransactionClient | PrismaService, action: string, entityId: string, actor: any, details: object) {
+    if (!actor?.userId || !actor?.username) return;
+    const author = actorStamp(actor);
+    await tx.businessAudit.create({ data: { action, entityId, actorId: author.id, actorName: author.name, actorRole: author.role, details: JSON.stringify(details) } });
+  }
+
   /** The year of a class (its own), or the given one. */
   private async classYear(classroomId: string, academicYearId?: string) {
     if (academicYearId) return academicYearId;
@@ -134,13 +144,13 @@ export class GradesService {
     const subject = await this.prisma.subject.findUnique({ where: { id: data.subjectId } });
     if (!subject) throw new BadRequestException('Matière introuvable.');
     if (subject.track === 'AR') throw new BadRequestException(`${subject.name} est une matière d’arabe : elle se note dans la classe d’arabe de l’élève.`);
-    const classroom = await this.prisma.classroom.findUnique({ where: { id: data.classroomId }, select: { id: true, level: true, academicYearId: true } });
+    const classroom = await this.prisma.classroom.findUnique({ where: { id: data.classroomId }, select: { id: true, name: true, level: true, academicYearId: true } });
     if (!classroom) throw new BadRequestException('Classe introuvable.');
     if (subject.level && classroom.level && subject.level.trim().toUpperCase() !== classroom.level.trim().toUpperCase()) {
       throw new BadRequestException(`La matière ${subject.name} est réservée au niveau ${subject.level} : elle ne peut pas être notée en ${classroom.level}.`);
     }
     const academicYearId = data.academicYearId || classroom.academicYearId || await this.yearId();
-    return { examType, subject, academicYearId };
+    return { examType, subject, academicYearId, className: classroom.name };
   }
 
   private checkScore(raw: unknown, subject: { name: string; maxScore: number }) {
@@ -182,13 +192,17 @@ export class GradesService {
     });
     if (!enrolled) throw new BadRequestException('Cet élève n’est pas inscrit dans cette classe.');
     await this.assertSeesPupils([data.studentId], data.classroomId, requester);
-    const { examType, subject, academicYearId } = await this.entryContext(data);
+    const { examType, subject, academicYearId, className } = await this.entryContext(data);
     const score = this.checkScore(data.score, subject);
     const key = { studentId: data.studentId, subjectId: subject.id, classroomId: data.classroomId, academicYearId, term: data.term, examType };
     const { grade } = await this.prisma.$transaction(async (tx) => {
       await this.lockEvaluation(tx, key);
       await this.assertUnlocked(tx, data.classroomId, academicYearId, data.term);
-      return this.putGrade(tx, key, { score, maxScore: subject.maxScore, coefficient: subject.coefficient || 1, remarks: data.remarks || null, date: data.date ? new Date(data.date) : new Date() });
+      const saved = await this.putGrade(tx, key, { score, maxScore: subject.maxScore, coefficient: subject.coefficient || 1, remarks: data.remarks || null, date: data.date ? new Date(data.date) : new Date() });
+      await this.auditGrades(tx, 'GRADES_RECORDED', data.classroomId, requester, {
+        classroomId: data.classroomId, className, subject: subject.name, exam: examLabel(examType), term: GradesService.TERM_NAMES[data.term], saved: 1, replaced: saved.replaced ? 1 : 0, deleted: 0,
+      });
+      return saved;
     });
     return this.prisma.grade.findUnique({ where: { id: grade.id }, include: { student: true, subject: true } });
   }
@@ -209,7 +223,7 @@ export class GradesService {
     await this.assertCanTeachClass(data.classroomId, requester);
     if (!TERMS.includes(data.term)) throw new BadRequestException('Trimestre invalide.');
     if (!Array.isArray(data.grades)) throw new BadRequestException('Liste des notes manquante.');
-    const { examType, subject, academicYearId } = await this.entryContext(data);
+    const { examType, subject, academicYearId, className } = await this.entryContext(data);
     const empty = (value: unknown) => value === null || value === undefined || String(value).trim() === '';
     const filled = data.grades.filter((row) => !empty(row.score)).map((row) => ({ ...row, score: this.checkScore(row.score, subject) }));
     const cleared = [...new Set(data.grades.filter((row) => empty(row.score)).map((row) => row.studentId))];
@@ -234,6 +248,9 @@ export class GradesService {
         if (saved.replaced) replaced++; else created++;
       }
       const deleted = cleared.length ? (await tx.grade.deleteMany({ where: { ...evaluation, studentId: { in: cleared } } })).count : 0;
+      if (created + replaced + deleted) await this.auditGrades(tx, 'GRADES_RECORDED', data.classroomId, requester, {
+        classroomId: data.classroomId, className, subject: subject.name, exam: examLabel(examType), term: GradesService.TERM_NAMES[data.term], saved: created + replaced, replaced, deleted,
+      });
       return { created, replaced, deleted };
     });
 
@@ -277,6 +294,13 @@ export class GradesService {
     const saved = await this.saveReportCard(studentId, classroomId, term, yrId);
     await this.updateClassRankings(classroomId, term, yrId);
     if (!saved) throw new BadRequestException('Aucune composition saisie pour cet élève ce trimestre : le bulletin ne peut pas être généré. Seules les compositions comptent dans la moyenne (les devoirs, exercices et interrogations n’y entrent pas).');
+    const [classroom, student] = await Promise.all([
+      this.prisma.classroom.findUnique({ where: { id: classroomId }, select: { name: true } }),
+      this.prisma.student.findUnique({ where: { id: studentId }, select: { firstName: true, lastName: true } }),
+    ]);
+    await this.auditGrades(this.prisma, 'REPORT_CARDS_GENERATED', classroomId, requester, {
+      classroomId, className: classroom?.name, term: GradesService.TERM_NAMES[term], count: 1, student: student ? `${student.firstName} ${student.lastName}` : undefined,
+    });
     return this.getReportCardDetails(studentId, classroomId, term, yrId, requester);
   }
 
@@ -302,7 +326,7 @@ export class GradesService {
     });
   }
 
-  async generateClassReportCards(classroomId: string, term: Term, academicYearId?: string) {
+  async generateClassReportCards(classroomId: string, term: Term, academicYearId?: string, requester?: any) {
     const yrId = await this.yearId(academicYearId);
     const enrollments = await this.prisma.enrollment.findMany({
       where: { classroomId, academicYearId: yrId, status: 'REGISTERED' },
@@ -315,6 +339,10 @@ export class GradesService {
     await this.updateClassRankings(classroomId, term, yrId);
     if (!successCount) throw new BadRequestException('Aucune composition saisie dans cette classe ce trimestre : aucun bulletin ne peut être généré. Seules les compositions comptent dans la moyenne.');
     const missing = enrollments.length - successCount;
+    const classroom = await this.prisma.classroom.findUnique({ where: { id: classroomId }, select: { name: true } });
+    await this.auditGrades(this.prisma, 'REPORT_CARDS_GENERATED', classroomId, requester, {
+      classroomId, className: classroom?.name, term: GradesService.TERM_NAMES[term], count: successCount, withoutComposition: missing,
+    });
     return {
       message: `${successCount} bulletin(s) généré(s) avec succès${missing ? ` ; ${missing} élève(s) sans composition, sans bulletin` : ''}.`,
       count: successCount,
