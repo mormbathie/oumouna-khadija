@@ -20,6 +20,13 @@ export class ParentsController {
     return this.parentsService.findAll(search);
   }
 
+  @Get('stats')
+  @Roles('ADMIN', 'DIRECTEUR', 'COMPTABLE')
+  @ApiOperation({ summary: 'Nombre de parents (un parent par élève), parents d’internes et d’externes' })
+  async stats() {
+    return this.parentsService.stats();
+  }
+
   @Get(':id')
   @Roles('ADMIN', 'DIRECTEUR', 'COMPTABLE')
   @ApiOperation({ summary: 'Détails d\'un parent avec dossier des enfants' })

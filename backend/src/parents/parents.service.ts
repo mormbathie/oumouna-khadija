@@ -67,6 +67,35 @@ export class ParentsService {
     }).then(parents => parents.map(withAllChildren));
   }
 
+  /**
+   * How many parents the school has: the parent of each active pupil enrolled this year (one per pupil, the
+   * second parent and guardians not counted), each counted once even with several children. A parent with
+   * at least one boarder counts among the parents of boarders, the others among the parents of day pupils.
+   */
+  async stats() {
+    const pupils = await this.prisma.student.findMany({
+      where: { status: 'ACTIVE', enrollments: { some: { status: 'REGISTERED', academicYear: { isCurrent: true } } } },
+      select: { parentId: true, isBoarder: true },
+    });
+    const families = new Map<string, { boarder: boolean; day: boolean }>();
+    for (const pupil of pupils) {
+      if (!pupil.parentId) continue;
+      const family = families.get(pupil.parentId) || { boarder: false, day: false };
+      if (pupil.isBoarder) family.boarder = true; else family.day = true;
+      families.set(pupil.parentId, family);
+    }
+    const list = [...families.values()];
+    return {
+      pupils: pupils.length,
+      boarders: pupils.filter(pupil => pupil.isBoarder).length,
+      withoutParent: pupils.filter(pupil => !pupil.parentId).length,
+      parents: list.length,
+      boarderParents: list.filter(family => family.boarder).length,
+      dayParents: list.filter(family => !family.boarder).length,
+      mixedParents: list.filter(family => family.boarder && family.day).length,
+    };
+  }
+
   async findOne(id: string) {
     const parent = await this.prisma.parent.findUnique({
       where: { id },

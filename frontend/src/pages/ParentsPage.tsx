@@ -59,6 +59,8 @@ const ParentWhatsApp: React.FC<{ parent: any; onSaved: () => void }> = ({ parent
 export const ParentsPage: React.FC = () => {
   const { isEnabled } = useFeatures();
   const [parents, setParents] = useState<any[]>([]);
+  // How many parents: one per pupil (second parent not counted), each counted once; boarders' and day pupils' parents.
+  const [stats, setStats] = useState<Awaited<ReturnType<typeof parentsApi.stats>> | null>(null);
   const [familyParentId, setFamilyParentId] = useState<string | null>(null);
   const { hasRole } = useAuth();
   const canBill = hasRole(['ADMIN', 'DIRECTEUR', 'COMPTABLE']);
@@ -79,6 +81,7 @@ export const ParentsPage: React.FC = () => {
   const loadParents = async (background = false) => {
     try {
       if (!background) setLoading(true);
+      parentsApi.stats().then(setStats).catch(() => setStats(null));
       const res = await parentsApi.getAll(search);
       setParents(res);
     } catch (err) {
@@ -135,6 +138,25 @@ export const ParentsPage: React.FC = () => {
           <span>{t("Add a Parent")}</span>
         </button>
       </div>
+
+      {/* How many parents (this year's active pupils): total, parents of boarders, parents of day pupils */}
+      {stats && <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <div className="rounded-xl border border-amber-200 bg-amber-50 p-4">
+          <p className="text-xs font-semibold uppercase text-amber-800">{t('Parents')}</p>
+          <p className="mt-1 text-3xl font-black text-amber-900">{stats.parents}</p>
+          <p className="mt-1 text-[11px] text-amber-800">{t('Un parent par élève, compté une fois même avec plusieurs enfants ({0} élèves)', [stats.pupils])}</p>
+        </div>
+        <div className="rounded-xl border border-indigo-200 bg-indigo-50 p-4">
+          <p className="text-xs font-semibold uppercase text-indigo-800">{t('Parents d’internes')}</p>
+          <p className="mt-1 text-3xl font-black text-indigo-900">{stats.boarderParents}</p>
+          <p className="mt-1 text-[11px] text-indigo-800">{t('{0} élèves internes', [stats.boarders])}{stats.mixedParents ? ` · ${t('dont {0} avec aussi un enfant externe', [stats.mixedParents])}` : ''}</p>
+        </div>
+        <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4">
+          <p className="text-xs font-semibold uppercase text-emerald-800">{t('Parents d’externes')}</p>
+          <p className="mt-1 text-3xl font-black text-emerald-900">{stats.dayParents}</p>
+          <p className="mt-1 text-[11px] text-emerald-800">{t('{0} élèves externes', [stats.pupils - stats.boarders])}{stats.withoutParent ? ` · ${t('{0} élève(s) sans parent rattaché', [stats.withoutParent])}` : ''}</p>
+        </div>
+      </div>}
 
       {/* Search Bar */}
       <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs flex items-center justify-between">

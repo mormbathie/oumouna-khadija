@@ -379,6 +379,7 @@ export const studentsApi = {
 
 export const parentsApi = {
   getAll: (search?: string) => api.get('/parents', { params: { search } }).then((r) => r.data),
+  stats: () => api.get('/parents/stats').then((r) => r.data as { pupils: number; boarders: number; withoutParent: number; parents: number; boarderParents: number; dayParents: number; mixedParents: number }),
   getOne: (id: string) => api.get(`/parents/${id}`).then((r) => r.data),
   create: (data: any) => api.post('/parents', data).then((r) => r.data),
   update: (id: string, data: any) => api.put(`/parents/${id}`, data).then((r) => r.data),

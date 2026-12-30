@@ -6993,5 +6993,40 @@
     "fr": "Télécharger en PDF",
     "en": "Download as PDF",
     "ar": "تحميل PDF"
+  },
+  "Un parent par élève, compté une fois même avec plusieurs enfants ({0} élèves)": {
+    "fr": "Un parent par élève, compté une fois même avec plusieurs enfants ({0} élèves)",
+    "en": "One parent per pupil, counted once even with several children ({0} pupils)",
+    "ar": "وليّ واحد لكل تلميذ، يُحسب مرة واحدة حتى مع عدة أبناء ({0} تلميذ)"
+  },
+  "Parents d’internes": {
+    "fr": "Parents d’internes",
+    "en": "Parents of boarders",
+    "ar": "أولياء الداخليين"
+  },
+  "Parents d’externes": {
+    "fr": "Parents d’externes",
+    "en": "Parents of day pupils",
+    "ar": "أولياء الخارجيين"
+  },
+  "{0} élèves internes": {
+    "fr": "{0} élèves internes",
+    "en": "{0} boarders",
+    "ar": "{0} تلميذ داخلي"
+  },
+  "{0} élèves externes": {
+    "fr": "{0} élèves externes",
+    "en": "{0} day pupils",
+    "ar": "{0} تلميذ خارجي"
+  },
+  "dont {0} avec aussi un enfant externe": {
+    "fr": "dont {0} avec aussi un enfant externe",
+    "en": "{0} also with a day pupil",
+    "ar": "منهم {0} لديهم أيضا تلميذ خارجي"
+  },
+  "{0} élève(s) sans parent rattaché": {
+    "fr": "{0} élève(s) sans parent rattaché",
+    "en": "{0} pupil(s) without a parent",
+    "ar": "{0} تلميذ بدون وليّ"
   }
 }
