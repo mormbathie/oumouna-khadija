@@ -134,7 +134,7 @@ const { GradesService } = require('../dist/src/grades/grades.service');
     const told = await db.businessAudit.findMany({ where: { action: { in: ['GRADES_RECORDED', 'REPORT_CARDS_GENERATED'] }, entityId: room.id }, orderBy: { createdAt: 'asc' } });
     assert.deepEqual(told.map(row => row.action), ['GRADES_RECORDED', 'REPORT_CARDS_GENERATED']);
     const events = await Promise.all(told.map(row => auditEvent(db, row)));
-    assert.deepEqual(events.map(event => [event.category, event.title, event.link, event.actorId]), [['notes', 'Notes saisies', '/grades', admin.userId], ['notes', 'Bulletins générés', '/grades', admin.userId]]);
+    assert.deepEqual(events.map(event => [event.category, event.title, event.link, event.actorId]), [['notes', 'Notes saisies', '/grades', admin.userId], ['notes', 'Bulletins disponibles', '/grades', admin.userId]]);
     assert.match(events[0].body, /CE1 · Mathématiques compétences · Devoir 3 \(2e trimestre\) : 1 note\(s\) enregistrée\(s\) — par Admin QA\./);
     assert.match(events[1].body, /CE1 \(2e trimestre\) : 1 bulletin\(s\) ; 2 élève\(s\) sans composition — par Admin QA\./);
     console.log('grading: OK');

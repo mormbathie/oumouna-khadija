@@ -28,6 +28,16 @@ async function teachers(db: Db, classroomId?: string | null) {
   return [classroom?.teacherId, ...(classroom?.coTeachers || []).map((row: { userId: string }) => row.userId)].filter(Boolean) as string[];
 }
 
+/** Everyone who teaches a class whose report cards are made: main and other teachers, teachers of its groups. */
+async function reportCardTeachers(db: Db, details: Record<string, any>) {
+  if (details.arabicClassId) {
+    const room = await db.arabicClass.findUnique({ where: { id: details.arabicClassId }, select: { teacherId: true, groups: { select: { teacherId: true } } } });
+    return [...new Set([room?.teacherId, ...(room?.groups || []).map((group: { teacherId: string | null }) => group.teacherId)].filter(Boolean))] as string[];
+  }
+  const groups = details.classroomId ? await db.classGroup.findMany({ where: { classroomId: details.classroomId }, select: { teacherId: true } }) : [];
+  return [...new Set([...(await teachers(db, details.classroomId)), ...groups.map((group: { teacherId: string | null }) => group.teacherId)].filter(Boolean))] as string[];
+}
+
 async function oustaz(db: Db, circles: (string | null | undefined)[]) {
   const names = circles.filter(Boolean) as string[];
   if (!names.length) return [];
@@ -83,8 +93,9 @@ export async function auditEvent(db: Db, audit: Audit): Promise<InboxEvent | nul
     }
     case 'REPORT_CARDS_GENERATED': {
       const what = details.student ? `bulletin de ${details.student}` : `${details.count} bulletin(s)${details.withoutComposition ? ` ; ${details.withoutComposition} élève(s) sans composition` : ''}`;
-      return { ...base, category: 'notes', title: details.arabicClassId ? 'Bulletins d’arabe générés' : 'Bulletins générés',
-        body: `${details.className || 'Classe'}${details.term ? ` (${details.term})` : ''} : ${what}${by}.`, link: '/grades' };
+      // The teachers of the class are told too: the report cards are available on the grades page.
+      return { ...base, category: 'notes', title: details.arabicClassId ? 'Bulletins d’arabe disponibles' : 'Bulletins disponibles',
+        body: `${details.className || 'Classe'}${details.term ? ` (${details.term})` : ''} : ${what}${by}.`, link: '/grades', userIds: await reportCardTeachers(db, details) };
     }
     case 'STUDENT_CREATED': {
       if (details.imported) return null; // announced once for the whole import

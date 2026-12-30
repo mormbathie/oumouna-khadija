@@ -70,7 +70,7 @@ const{TimetableService}=require('../dist/src/timetable/timetable.service');const
   assert.deepEqual(told.map(r=>r.action),['GRADES_RECORDED','GRADES_RECORDED','GRADES_RECORDED','GRADES_RECORDED','REPORT_CARDS_GENERATED']);
   const lastMark=await auditEvent(db,told[0]);assert.deepEqual([lastMark.category,lastMark.title,lastMark.link],['notes','Notes d’arabe saisies','/grades']);
   assert.match(lastMark.body,/Coran \S+ · Composition 1 \(1er trimestre\) : 3 note\(s\) enregistrée\(s\) — par Oustaz/);
-  const madeEvent=await auditEvent(db,told[4]);assert.equal(madeEvent.title,'Bulletins d’arabe générés');assert.match(madeEvent.body,/3 bulletin\(s\) — par QA Directeur\./);
+  const madeEvent=await auditEvent(db,told[4]);assert.equal(madeEvent.title,'Bulletins d’arabe disponibles');assert.deepEqual(madeEvent.userIds,[oustaz.id],'the class teacher is told');assert.match(madeEvent.body,/3 bulletin\(s\) — par QA Directeur\./);
   const cards=await arabic.reportCards(ci.id,'TRIMESTRE_1',asOustaz);
   assert.deepEqual(cards.map(c=>[c.student.firstName,c.rank]),[['Bineta',1],['Amadou',2],['Cheikh',3]]);
   const card=await arabic.reportCardDetails(ci.id,bineta.id,'TRIMESTRE_1',asOustaz);
