@@ -417,7 +417,7 @@ export class GradesService {
     return {
       ...reportCard,
       track: 'FR',
-      // Rank printed only up to the rank chosen by the direction (1st to 3rd by default).
+      // Rank printed only up to the rank chosen by the direction (1st to 5th by default).
       rankShown: rankShown(reportCard.rank, (await schoolSettings(this.prisma)).rankShownUpTo),
       exAequo: (await this.exAequo(classroomId, term, yrId!)).has(reportCard.id),
       averageScale: 10,

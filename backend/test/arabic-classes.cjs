@@ -75,7 +75,7 @@ const{TimetableService}=require('../dist/src/timetable/timetable.service');const
   assert.deepEqual(cards.map(c=>[c.student.firstName,c.rank]),[['Bineta',1],['Amadou',2],['Cheikh',3]]);
   const card=await arabic.reportCardDetails(ci.id,bineta.id,'TRIMESTRE_1',asOustaz);
   assert.equal(card.classroom.name,ci.name);assert.equal(card.overallAverage,9);assert.equal(card.subjectBreakdown.length,2);
-  // School settings: rank printed up to the chosen rank (3 by default), Arabic subjects in the chosen order.
+  // School settings: rank printed up to the chosen rank (5 by default), Arabic subjects in the chosen order.
   assert.equal(card.rankShown,true);
   const savedSettings=await db.appSetting.findMany({where:{key:{in:['reportCards.rankShownUpTo','reportCards.arabicOrder']}}});
   try{

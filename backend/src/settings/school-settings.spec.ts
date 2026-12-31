@@ -4,6 +4,7 @@ describe('school settings', () => {
   it('shows the rank up to the chosen rank, every rank with 0', () => {
     expect([1, 2, 3, 4].map(rank => rankShown(rank, 3))).toEqual([true, true, true, false]);
     expect(rankShown(25, 0)).toBe(true);
+    expect([5, 6].map(rank => rankShown(rank, DEFAULT_SCHOOL_SETTINGS.rankShownUpTo))).toEqual([true, false]);
     expect(rankShown(null, 0)).toBe(false);
   });
 

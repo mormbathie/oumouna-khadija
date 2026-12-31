@@ -2,7 +2,7 @@ import { BadRequestException } from '@nestjs/common';
 
 /**
  * School settings chosen by the direction (Renseignements de l'école → Réglages):
- *  - rankShownUpTo: report cards show the pupil's rank only up to this rank (3: 1st to 3rd; 0: every rank);
+ *  - rankShownUpTo: report cards show the pupil's rank only up to this rank (5: 1st to 5th; 0: every rank);
  *  - arabicOrder: order of the Arabic subjects on the Arabic report cards (Islamic studies first), one
  *    entry per line, alternative names separated by « / » (e.g. « العقيدة / التوحيد »); subjects not
  *    listed come after, in their usual order;
@@ -11,7 +11,7 @@ import { BadRequestException } from '@nestjs/common';
 export type SchoolSettings = { rankShownUpTo: number; arabicOrder: string[]; apeBoardersOnly: boolean };
 
 export const DEFAULT_SCHOOL_SETTINGS: SchoolSettings = {
-  rankShownUpTo: 3,
+  rankShownUpTo: 5,
   arabicOrder: ['القرآن', 'العقيدة / التوحيد', 'الحديث', 'العبادات / الفقه', 'السيرة'],
   apeBoardersOnly: true,
 };

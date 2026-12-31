@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { CheckCircle2, Loader2, Settings2 } from 'lucide-react';
 import { schoolSettingsApi, type SchoolSettings } from '../services/api';
 
-const RANKS = [{ value: 3, label: 'Du 1er au 3e' }, { value: 5, label: 'Du 1er au 5e' }, { value: 10, label: 'Du 1er au 10e' }, { value: 0, label: 'Tous les rangs' }];
+const RANKS = [{ value: 5, label: 'Du 1er au 5e' }, { value: 3, label: 'Du 1er au 3e' }, { value: 10, label: 'Du 1er au 10e' }, { value: 0, label: 'Tous les rangs' }];
 
 /** Report card and parents' association rules chosen by the direction. */
 export function SchoolSettingsPanel() {
