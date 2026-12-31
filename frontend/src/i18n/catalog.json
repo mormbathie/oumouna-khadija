@@ -7028,5 +7028,30 @@
     "fr": "{0} élève(s) sans parent rattaché",
     "en": "{0} pupil(s) without a parent",
     "ar": "{0} تلميذ بدون وليّ"
+  },
+  "Installez l’application Oumouna Khadija": {
+    "fr": "Installez l’application Oumouna Khadija",
+    "en": "Install the Oumouna Khadija app",
+    "ar": "ثبّت تطبيق Oumouna Khadija"
+  },
+  "Plus rapide, en plein écran, ouverte d’un geste depuis l’écran d’accueil de votre téléphone.": {
+    "fr": "Plus rapide, en plein écran, ouverte d’un geste depuis l’écran d’accueil de votre téléphone.",
+    "en": "Faster, full screen, opened in one tap from your phone’s home screen.",
+    "ar": "أسرع، بملء الشاشة، ويُفتح بلمسة واحدة من الشاشة الرئيسية لهاتفك."
+  },
+  "Touchez le menu ⋮ de votre navigateur, puis « Installer l’application » ou « Ajouter à l’écran d’accueil ».": {
+    "fr": "Touchez le menu ⋮ de votre navigateur, puis « Installer l’application » ou « Ajouter à l’écran d’accueil ».",
+    "en": "Tap your browser’s ⋮ menu, then “Install app” or “Add to Home screen”.",
+    "ar": "المس قائمة ⋮ في المتصفح، ثم «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية»."
+  },
+  "Plus tard": {
+    "fr": "Plus tard",
+    "en": "Later",
+    "ar": "لاحقاً"
+  },
+  "Installer": {
+    "fr": "Installer",
+    "en": "Install",
+    "ar": "تثبيت"
   }
 }
