@@ -91,7 +91,7 @@ header img{width:26mm;height:25mm;object-fit:contain}header h1{font-size:1.35em;
 table{width:100%;border-collapse:collapse}th,td{padding:.42em .6em;border:1px solid #d1ddd5;text-align:start}th{background:#ecfdf5}
 .num{text-align:center;width:15%}tr.total th{background:#ecfdf5}tr.domain td{background:#f8fafc;font-weight:bold;font-size:.9em;text-transform:uppercase;color:#475569}
 .coef{font-size:.85em;color:#64748b}
-.results{display:grid;grid-template-columns:repeat(5,1fr);gap:.6em;margin-top:.9em}
+.results{display:grid;grid-template-columns:repeat(5,1fr);gap:.6em;margin-top:.9em}.results.no-rank{grid-template-columns:repeat(4,1fr)}
 .results div{border:1px solid #d1ddd5;border-radius:6px;padding:.5em .6em}.results .label{display:block;font-size:.8em;color:#586a60;text-transform:uppercase}.results strong{font-size:1.15em}
 .results .main{background:#ecfdf5;border-color:#86efac}
 .appreciation{margin:.7em 0 0}
@@ -144,7 +144,7 @@ function reportCardParts(card: any, marks: ReceiptStamp | null) {
 <div class="body"><div class="title"><h2>${escape(L.title)} — ${escape(L.term)}</h2><span>${escape(L.year)} ${figure(year)}</span></div>
 <div class="pupil"><b dir="auto">${escape(card.student?.firstName)} ${escape(card.student?.lastName)}</b><span>${escape(L.matricule)} : ${figure(card.student?.matricule || '—')} · ${escape(L.className)} : <span dir="auto">${escape(card.classroom?.name)}</span>${teacher ? ` · ${escape(L.teacher)} : <span dir="auto">${escape(teacher)}</span>` : ''}</span></div>
 <table><thead><tr><th>${escape(L.subject)}</th><th class="num">${escape(L.note)}</th><th class="num">${escape(L.scale)}</th><th>${escape(L.appreciation)}</th></tr></thead><tbody>${rows}<tr class="total"><th>${escape(L.total)}</th><th class="num">${figure(fmt(card.totalScore))}</th><th class="num">${figure(fmt(card.totalMaxScore))}</th><th></th></tr></tbody></table>
-<div class="results"><div class="main"><span class="label">${escape(L.average)}</span><strong>${stat(card.overallAverage)}</strong></div><div class="main"><span class="label">${escape(L.rank)}</span><strong>${figure(rankLabel({ ...card, track: ar ? 'AR' : 'FR' }))}</strong></div><div><span class="label">${escape(L.classAverage)}</span><strong>${stat(card.classAverage)}</strong></div><div><span class="label">${escape(L.best)}</span><strong>${stat(card.maxAverage)}</strong></div><div><span class="label">${escape(L.lowest)}</span><strong>${stat(card.minAverage)}</strong></div></div>
+<div class="results${card.rankShown === false ? ' no-rank' : ''}"><div class="main"><span class="label">${escape(L.average)}</span><strong>${stat(card.overallAverage)}</strong></div>${card.rankShown === false ? '' : `<div class="main"><span class="label">${escape(L.rank)}</span><strong>${figure(rankLabel({ ...card, track: ar ? 'AR' : 'FR' }))}</strong></div>`}<div><span class="label">${escape(L.classAverage)}</span><strong>${stat(card.classAverage)}</strong></div><div><span class="label">${escape(L.best)}</span><strong>${stat(card.maxAverage)}</strong></div><div><span class="label">${escape(L.lowest)}</span><strong>${stat(card.minAverage)}</strong></div></div>
 <p class="appreciation"><b>${escape(L.appreciation)} :</b> ${escape(appreciation(card.appreciation))}</p>
 ${others}${ar ? '' : quranBulletinSection(card.quranSheet)}</div>
 <div class="foot"><div class="signatures"><div>${escape(L.teacherSign)}</div><div>${escape(L.director)}${marksHtml(marks)}</div><div>${escape(L.parent)}</div></div>

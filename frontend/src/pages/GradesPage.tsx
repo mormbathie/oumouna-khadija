@@ -744,8 +744,9 @@ function ReportCardView({ card, marks }: { card: any; marks: ReceiptStamp | null
         <p className="mt-1">{card.quranSheet.summary.memorized} sourate(s) mémorisée(s) · {card.quranSheet.summary.ayahsMemorized} versets · Juz’ Amma {card.quranSheet.summary.juzAmma}/{card.quranSheet.summary.juzAmmaTotal} · {card.quranSheet.summary.learning} en cours · {card.quranSheet.summary.review} à revoir</p>
       </div>}
 
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-slate-50 p-4 rounded-xl border border-slate-200 text-xs text-center">
-        <div><span className="text-[10px] text-slate-400 uppercase font-bold block">{L(t("Student Rank"), 'الرتبة')}</span><span className="text-xl font-black text-amber-700">{rankLabel(card)}</span></div>
+      {/* The rank is printed only up to the rank chosen by the direction (1st to 3rd by default). */}
+      <div className={`grid grid-cols-2 ${card.rankShown === false ? 'sm:grid-cols-3' : 'sm:grid-cols-4'} gap-3 bg-slate-50 p-4 rounded-xl border border-slate-200 text-xs text-center`}>
+        {card.rankShown !== false && <div><span className="text-[10px] text-slate-400 uppercase font-bold block">{L(t("Student Rank"), 'الرتبة')}</span><span className="text-xl font-black text-amber-700">{rankLabel(card)}</span></div>}
         <div><span className="text-[10px] text-slate-400 uppercase font-bold block">{L(t("Class Average"), 'معدل القسم')}</span><span className="text-base font-bold text-slate-700">{stat(card.classAverage)}</span></div>
         <div><span className="text-[10px] text-slate-400 uppercase font-bold block">{L(t("Plus Forte Moyenne"), 'أعلى معدل')}</span><span className="text-base font-bold text-amber-600">{stat(card.maxAverage)}</span></div>
         <div><span className="text-[10px] text-slate-400 uppercase font-bold block">{L(t("Plus Faible Moyenne"), 'أدنى معدل')}</span><span className="text-base font-bold text-rose-500">{stat(card.minAverage)}</span></div>

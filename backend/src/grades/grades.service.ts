@@ -3,6 +3,7 @@ import { ForbiddenException, Injectable, NotFoundException, BadRequestException 
 import { PrismaService } from '../prisma/prisma.service';
 import { ActingUser, actorStamp } from '../audit/actor';
 import { Prisma, Term } from '@prisma/client';
+import { rankShown, schoolSettings } from '../settings/school-settings';
 import { MAX_EXAM_NUMBER, classStatistics, computeReport, exAequoIds, examLabel, isComposition, parseExamType, round2 } from './grading';
 
 const TERMS: Term[] = ['TRIMESTRE_1', 'TRIMESTRE_2', 'TRIMESTRE_3'] as Term[];
@@ -416,6 +417,8 @@ export class GradesService {
     return {
       ...reportCard,
       track: 'FR',
+      // Rank printed only up to the rank chosen by the direction (1st to 3rd by default).
+      rankShown: rankShown(reportCard.rank, (await schoolSettings(this.prisma)).rankShownUpTo),
       exAequo: (await this.exAequo(classroomId, term, yrId!)).has(reportCard.id),
       averageScale: 10,
       subjectBreakdown,

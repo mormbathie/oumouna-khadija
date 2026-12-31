@@ -176,7 +176,7 @@ export function ApePage() {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0 flex-1"><p className="text-xs font-semibold uppercase tracking-wider text-violet-200">Association des parents d’élèves</p>
           <h2 className="mt-1 flex items-center gap-2 text-lg font-bold sm:text-2xl"><HandHeart className="h-6 w-6 shrink-0"/>Cotisations et caisse de l’APE</h2>
-          <p className="mt-1 max-w-2xl text-sm text-white/80">Deux cotisations chaque mois, depuis {monthName(data.startMonth)} : le lait de corps et gel douche pour chaque élève interne, et la caisse de l’APE une fois par parent (tous les parents). Cet argent appartient à l’association : il est séparé des finances de l’école.</p>
+          <p className="mt-1 max-w-2xl text-sm text-white/80">Deux cotisations chaque mois, depuis {monthName(data.startMonth)} : le lait de corps et gel douche pour chaque élève interne, et la caisse de l’APE une fois par parent ({data.boardersOnly === false ? 'tous les parents' : 'parents d’internes seulement'}). Cet argent appartient à l’association : il est séparé des finances de l’école.</p>
           {!canWrite && <p className="mt-2 inline-flex items-center gap-1.5 rounded-lg bg-white/15 px-2.5 py-1 text-xs font-semibold"><Eye className="h-3.5 w-3.5"/>Consultation seule</p>}</div>
         <select aria-label="Année scolaire" value={yearId} onChange={e => void load(e.target.value, '')} className="w-full rounded-lg border border-white/20 bg-white/10 px-3 py-2 text-sm text-white sm:w-auto">{data.years.map((year: any) => <option key={year.id} value={year.id} className="text-stone-900">{year.name}{year.isCurrent ? ' (en cours)' : ''}</option>)}</select>
       </div>

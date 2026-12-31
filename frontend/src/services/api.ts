@@ -377,6 +377,12 @@ export const studentsApi = {
     api.post('/students/enroll', data).then((r) => r.data),
 };
 
+export type SchoolSettings = { rankShownUpTo: number; arabicOrder: string[]; apeBoardersOnly: boolean };
+export const schoolSettingsApi = {
+  get: () => api.get('/school-settings').then((r) => r.data as SchoolSettings & { defaults: SchoolSettings }),
+  save: (data: Partial<SchoolSettings>) => api.put('/school-settings', data).then((r) => r.data as SchoolSettings & { defaults: SchoolSettings }),
+};
+
 export const parentsApi = {
   getAll: (search?: string) => api.get('/parents', { params: { search } }).then((r) => r.data),
   stats: () => api.get('/parents/stats').then((r) => r.data as { pupils: number; boarders: number; withoutParent: number; parents: number; boarderParents: number; dayParents: number; mixedParents: number }),

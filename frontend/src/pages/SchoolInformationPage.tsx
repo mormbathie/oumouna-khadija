@@ -6,6 +6,7 @@ import { printSchoolInformation, schoolNotes } from '../utils/schoolDocuments';
 import { includedTotal, linesFor, loadFeeGrid, FEE_KIND_LABELS } from '../config/feeGrid';
 import type { FeeLine } from '../services/api';
 import { ReceiptStampSettings } from '../components/ReceiptStampSettings';
+import { SchoolSettingsPanel } from '../components/SchoolSettingsPanel';
 import { useAuth } from '../auth/AuthContext';
 
 const KINDS: FeeLine['kind'][] = ['REGISTRATION', 'RENEWAL', 'MONTHLY'];
@@ -16,7 +17,7 @@ export function SchoolInformationPage() {
   useEffect(() => { loadFeeGrid().then(setGrid).catch(() => setGrid([])); }, []);
   const { hasRole } = useAuth();
   return <div className="mx-auto max-w-6xl space-y-6">
-    {hasRole(['ADMIN', 'DIRECTEUR']) && <ReceiptStampSettings />}
+    {hasRole(['ADMIN', 'DIRECTEUR']) && <><SchoolSettingsPanel /><ReceiptStampSettings /></>}
     <div className="rounded-2xl border border-stone-200 bg-white p-5 sm:p-8"><SchoolHeader title={t('School information and fees')} year="2026/2027"/><div className="mt-5 flex justify-end"><button onClick={() => void printSchoolInformation()} className="rounded-lg bg-amber-700 px-4 py-2.5 text-sm font-semibold text-white">{t('Print school information')}</button></div></div>
     <div className="grid gap-4 lg:grid-cols-2">{programs.map(p => {
       const has = linesFor(grid, p.id).length > 0;

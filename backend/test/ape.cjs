@@ -11,7 +11,7 @@ const { ApeService } = require('../dist/src/ape/ape.service');
   const tag = 'QA-APE-' + randomUUID().slice(0, 8);
   const actor = { userId: 'qa-ape', username: 'qa-ape', firstName: 'Trésorière', lastName: 'APE', roles: ['ASSOCIATION_PARENTS'] };
   const ids = { students: [], parents: [], classes: [], years: [] };
-  let yearId, previousFee, previousFund, previousStart;
+  let yearId, previousFee, previousFund, previousStart, previousBoardersOnly;
   try {
     const year = await db.academicYear.findFirst({ where: { isCurrent: true } }) || await db.academicYear.create({ data: { name: tag, startDate: new Date('2026-09-01'), endDate: new Date('2027-06-30') } });
     if (year.name === tag) ids.years.push(year.id);
@@ -42,6 +42,9 @@ const { ApeService } = require('../dist/src/ape/ape.service');
     previousFund = await db.appSetting.findUnique({ where: { key: `ape.fund.${year.id}` } });
     previousStart = await db.appSetting.findUnique({ where: { key: `ape.startMonth.${year.id}` } });
     await db.appSetting.deleteMany({ where: { key: { in: [`ape.contribution.${year.id}`, `ape.fund.${year.id}`, `ape.startMonth.${year.id}`] } } });
+    // Every parent contributes in this first part (the school's setting « parents d'internes seulement » is checked at the end).
+    previousBoardersOnly = await db.appSetting.findUnique({ where: { key: 'ape.boardersOnly' } });
+    await db.appSetting.upsert({ where: { key: 'ape.boardersOnly' }, create: { key: 'ape.boardersOnly', value: 'false' }, update: { value: 'false' } });
     let data = await service.summary(year.id);
     const first = `${year.startDate.getUTCFullYear()}-${String(year.startDate.getUTCMonth() + 1).padStart(2, '0')}`;
     const last = `${year.endDate.getUTCFullYear()}-${String(year.endDate.getUTCMonth() + 1).padStart(2, '0')}`;
@@ -248,8 +251,23 @@ const { ApeService } = require('../dist/src/ape/ape.service');
     if (flag3) await db.appSetting.upsert({ where: { key: flag3.key }, create: { key: flag3.key, value: flag3.value }, update: { value: flag3.value } });
     if (flag2) await db.appSetting.upsert({ where: { key: flag2.key }, create: { key: flag2.key, value: flag2.value }, update: { value: flag2.value } });
     if (flag) await db.appSetting.upsert({ where: { key: flag.key }, create: { key: flag.key, value: flag.value }, update: { value: flag.value } });
+    // Only the parents of boarders contribute (the school's setting, on by default): a family of day pupils
+    // leaves the lists and the distribution, cannot pay, owes nothing; what it already paid stays.
+    await db.appSetting.deleteMany({ where: { key: 'ape.boardersOnly' } });
+    data = await service.summary(year.id, m1);
+    assert.equal(data.boardersOnly, true, 'parents of boarders only by default');
+    assert.deepEqual(mine().map(f => f.name).sort(), [`Diop ${tag}`, `Fall ${tag}`], 'the family of day pupils is not listed');
+    await assert.rejects(service.createContribution({ academicYearId: year.id, paidOn: '2026-11-05', parentId: ndiaye.id, studentIds: [], includeFund: true, months: [m1] }, actor), /seuls les parents d’internes/);
+    const ndiayeAccount = await db.user.create({ data: { keycloakId: `${tag}-n`, username: `${tag}-n`, email: `${tag}-n@qa.test`, firstName: 'Ndiaye', lastName: tag, role: 'PARENT', roles: ['PARENT'], parentId: ndiaye.id } });
+    ids.users.push(ndiayeAccount.id);
+    const ndiayeView = await service.forParent({ userId: ndiayeAccount.keycloakId, roles: ['PARENT'] });
+    assert.deepEqual([ndiayeView.fund.amount, ndiayeView.fund.remaining], [0, 0], 'a parent of day pupils owes nothing');
+    assert.ok(ndiayeView.fund.receipts.length >= 1, 'the fund already paid is kept');
+    assert.ok(await db.apeContribution.count({ where: { parentId: ndiaye.id, cancelledAt: null } }) >= 1, 'no payment cancelled');
     console.log('PASS: APE monthly contributions: body lotion and shower gel per boarder (day pupils never claimed, their old receipts cancelled once) and fund for every parent (1 000 F each per month by default), several months on one receipt, older rows count for the first month, already paid child refused, parent sees only his children, cancellation, separate cash, Excel');
   } finally {
+    if (previousBoardersOnly) await db.appSetting.upsert({ where: { key: previousBoardersOnly.key }, create: { key: previousBoardersOnly.key, value: previousBoardersOnly.value }, update: { value: previousBoardersOnly.value } });
+    else await db.appSetting.deleteMany({ where: { key: 'ape.boardersOnly' } });
     await db.apeContribution.deleteMany({ where: { OR: [{ parentId: { in: ids.parents } }, { academicYearId: { in: ids.years } }] } });
     await db.apeAssignment.deleteMany({ where: { parentId: { in: ids.parents } } });
     if (ids.users) await db.user.deleteMany({ where: { id: { in: ids.users } } });

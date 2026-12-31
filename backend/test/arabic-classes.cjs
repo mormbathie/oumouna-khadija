@@ -75,6 +75,23 @@ const{TimetableService}=require('../dist/src/timetable/timetable.service');const
   assert.deepEqual(cards.map(c=>[c.student.firstName,c.rank]),[['Bineta',1],['Amadou',2],['Cheikh',3]]);
   const card=await arabic.reportCardDetails(ci.id,bineta.id,'TRIMESTRE_1',asOustaz);
   assert.equal(card.classroom.name,ci.name);assert.equal(card.overallAverage,9);assert.equal(card.subjectBreakdown.length,2);
+  // School settings: rank printed up to the chosen rank (3 by default), Arabic subjects in the chosen order.
+  assert.equal(card.rankShown,true);
+  const savedSettings=await db.appSetting.findMany({where:{key:{in:['reportCards.rankShownUpTo','reportCards.arabicOrder']}}});
+  try{
+    const{saveSchoolSettings}=require('../dist/src/settings/school-settings');
+    await saveSchoolSettings(db,{rankShownUpTo:2,arabicOrder:'Lecture arabe\nCoran / القرآن'},'QA');
+    assert.equal((await arabic.reportCardDetails(ci.id,cheikh.id,'TRIMESTRE_1',asOustaz)).rankShown,false,'3rd: rank hidden when shown up to 2');
+    assert.equal((await arabic.reportCardDetails(ci.id,amadou.id,'TRIMESTRE_1',asOustaz)).rankShown,true);
+    assert.deepEqual((await arabic.subjects(ci.id,asOustaz)).map(s=>s.code),[`LAR-${tag}`,`COR-${tag}`],'subjects in the chosen order');
+    assert.deepEqual((await arabic.reportCardDetails(ci.id,bineta.id,'TRIMESTRE_1',asOustaz)).subjectBreakdown.map(l=>l.subjectName),['Lecture arabe '+tag,'Coran '+tag]);
+    await saveSchoolSettings(db,{arabicOrder:'Coran\nLecture'},'QA');
+    assert.deepEqual((await arabic.reportCardDetails(ci.id,bineta.id,'TRIMESTRE_1',asOustaz)).subjectBreakdown.map(l=>l.subjectName),['Coran '+tag,'Lecture arabe '+tag]);
+    await assert.rejects(saveSchoolSettings(db,{rankShownUpTo:-1},'QA'),/Rang affiché/);
+  }finally{
+    await db.appSetting.deleteMany({where:{key:{in:['reportCards.rankShownUpTo','reportCards.arabicOrder']}}});
+    for(const row of savedSettings)await db.appSetting.create({data:{key:row.key,value:row.value,updatedByName:row.updatedByName}});
+  }
 
   // The direction locks the term: no more marks until unlocked.
   await arabic.setLock(ci.id,'TRIMESTRE_1',true,director);

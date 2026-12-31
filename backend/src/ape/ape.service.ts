@@ -7,6 +7,7 @@ import { parentStudentScope } from '../auth/parent-scope';
 import { ActingUser, actorStamp } from '../audit/actor';
 import { banner, schoolLogo } from '../data-transfer/export-design';
 import { PAYMENT_METHODS } from '../cashbook/cashbook.service';
+import { schoolSettings } from '../settings/school-settings';
 
 // Parents' association (APE). Its money is kept apart from the school's: contributions and
 // movements live in their own tables and never appear in invoices, cash closings or school stats.
@@ -87,6 +88,15 @@ export class ApeService implements OnModuleInit {
     }
   }
 
+  /**
+   * The families who contribute this year: parents with a child enrolled — only the parents of a boarder
+   * when the direction chose so (Réglages de l'école, on by default).
+   */
+  private async familyWhere(academicYearId: string): Promise<Prisma.ParentWhereInput> {
+    const { apeBoardersOnly } = await schoolSettings(this.prisma);
+    return { students: { some: { status: 'ACTIVE', departure: { is: null }, enrollments: { some: { academicYearId, status: 'REGISTERED' } }, ...(apeBoardersOnly ? { isBoarder: true } : {}) } } };
+  }
+
   private async year(academicYearId?: string) {
     const year = academicYearId
       ? await this.prisma.academicYear.findUnique({ where: { id: String(academicYearId) } })
@@ -137,12 +147,12 @@ export class ApeService implements OnModuleInit {
     const year = await this.year(academicYearId);
     const calendar = await this.calendar(year);
     const month = this.chosenMonth(calendar, requestedMonth);
-    const [amount, fundAmount, years, parents, contributions, entries, assignments, collectors] = await Promise.all([
+    const [amount, fundAmount, years, parents, contributions, entries, assignments, collectors, settings] = await Promise.all([
       this.fee(year.id),
       this.fundFee(year.id),
       this.prisma.academicYear.findMany({ orderBy: { startDate: 'desc' }, select: { id: true, name: true, isCurrent: true } }),
       this.prisma.parent.findMany({
-        where: { students: { some: { status: 'ACTIVE', departure: { is: null }, enrollments: { some: { academicYearId: year.id, status: 'REGISTERED' } } } } },
+        where: await this.familyWhere(year.id),
         orderBy: [{ lastName: 'asc' }, { firstName: 'asc' }],
         select: { id: true, firstName: true, lastName: true, phone: true, whatsappPhone: true,
           students: { where: { status: 'ACTIVE', isBoarder: true, departure: { is: null }, enrollments: { some: { academicYearId: year.id, status: 'REGISTERED' } } }, orderBy: [{ firstName: 'asc' }, { lastName: 'asc' }],
@@ -152,6 +162,7 @@ export class ApeService implements OnModuleInit {
       this.prisma.apeEntry.findMany({ where: { date: { gte: year.startDate, lte: new Date(year.endDate.getTime() + 24 * 3600 * 1000 - 1) } }, orderBy: [{ date: 'desc' }, { createdAt: 'desc' }] }),
       this.prisma.apeAssignment.findMany({ select: { parentId: true, collectorId: true, collectorName: true } }),
       this.collectors(),
+      schoolSettings(this.prisma),
     ]);
     const assignmentOf = new Map(assignments.map(row => [row.parentId, row]));
     const collectorNames = new Map(collectors.map(row => [row.id, row.name]));
@@ -199,7 +210,7 @@ export class ApeService implements OnModuleInit {
     const expenses = liveEntries.filter(entry => entry.direction === 'OUT').reduce((sum, entry) => sum + entry.amount, 0);
     const monthlyDue = amount * pupils.length + fundAmount * families.length;
     return {
-      year: { id: year.id, name: year.name }, years, amount, fundAmount, contributions: rows, entries, families,
+      year: { id: year.id, name: year.name }, years, amount, fundAmount, contributions: rows, entries, families, boardersOnly: settings.apeBoardersOnly,
       collectors, me: requester?.userId ? String(requester.userId) : null,
       month, monthLabel: monthLabel(month), startMonth: calendar.start,
       months: calendar.months.map(key => ({ key, label: monthLabel(key), due: calendar.due.includes(key) })),
@@ -256,16 +267,16 @@ export class ApeService implements OnModuleInit {
    * Records, inside a transaction, what one family still owes for the chosen months: the chosen
    * children and/or the parent's fund. Returns null when nothing is due (allowEmpty), otherwise throws.
    */
-  private async contributeIn(tx: Prisma.TransactionClient, ctx: { year: { id: string; name: string }; calendar: { start: string }; fee: number; fundFee: number; months: string[];
+  private async contributeIn(tx: Prisma.TransactionClient, ctx: { year: { id: string; name: string }; calendar: { start: string }; fee: number; fundFee: number; months: string[]; families: Prisma.ParentWhereInput; boardersOnly: boolean;
     paidOn: Date; paymentMethod: string; note: string | null; author: { id: string; name: string; role: string } },
     family: { parentId: string; studentIds: string[] | 'ALL'; includeFund: boolean }, allowEmpty = false) {
     const { year, calendar, fee, fundFee, months, author } = ctx;
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`APE:${year.id}:${family.parentId}`}))`;
     const enrolled = { status: 'ACTIVE' as const, departure: { is: null }, enrollments: { some: { academicYearId: year.id, status: 'REGISTERED' as const } } };
     const studentIds = family.studentIds === 'ALL' ? undefined : family.studentIds;
-    const parent = await tx.parent.findFirst({ where: { id: family.parentId, students: { some: enrolled } },
+    const parent = await tx.parent.findFirst({ where: { id: family.parentId, ...ctx.families },
       include: { students: { where: { ...(studentIds ? { id: { in: studentIds } } : {}), ...enrolled, isBoarder: true }, orderBy: [{ firstName: 'asc' }, { lastName: 'asc' }], select: { id: true, firstName: true, lastName: true } } } });
-    if (!parent) throw new BadRequestException('Famille introuvable pour cette année scolaire.');
+    if (!parent) throw new BadRequestException(ctx.boardersOnly ? 'Cette famille n’a pas d’élève interne cette année : seuls les parents d’internes cotisent à l’APE.' : 'Famille introuvable pour cette année scolaire.');
     if (studentIds && parent.students.length !== studentIds.length) throw new BadRequestException('Un des enfants choisis n’est pas un élève interne inscrit de cette famille : le lait de corps et gel douche concernent seulement les internes.');
     const children = parent.students.map(student => student.id);
     const previous = await tx.apeContribution.findMany({ where: { academicYearId: year.id, cancelledAt: null, OR: [{ studentId: { in: children } }, { parentId: parent.id, studentId: null }] },
@@ -314,8 +325,8 @@ export class ApeService implements OnModuleInit {
     const paidOn = dayOf(body.paidOn), paymentMethod = methodOf(body.paymentMethod);
     const note = clean(body.note, 300, 'La note');
     const months = this.checkMonths(calendar, body.months, body.month);
-    const [fee, fundFee] = await Promise.all([this.fee(year.id), this.fundFee(year.id)]);
-    return { year, calendar, fee, fundFee, months, paidOn, paymentMethod, note, author };
+    const [fee, fundFee, families, settings] = await Promise.all([this.fee(year.id), this.fundFee(year.id), this.familyWhere(year.id), schoolSettings(this.prisma)]);
+    return { year, calendar, fee, fundFee, months, paidOn, paymentMethod, note, author, families, boardersOnly: settings.apeBoardersOnly };
   }
 
   /**
@@ -398,7 +409,7 @@ export class ApeService implements OnModuleInit {
     const collectors = all.filter(row => wanted.includes(row.id));
     if (!collectors.length) throw new BadRequestException('Aucun membre du bureau de l’APE : donnez d’abord un compte « bureau de l’APE » aux personnes qui encaissent.');
     const parents = await this.prisma.parent.findMany({
-      where: { students: { some: { status: 'ACTIVE', departure: { is: null }, enrollments: { some: { academicYearId: year.id, status: 'REGISTERED' } } } } },
+      where: await this.familyWhere(year.id),
       orderBy: [{ lastName: 'asc' }, { firstName: 'asc' }], select: { id: true, firstName: true, lastName: true },
     });
     const assigned = new Set((await this.prisma.apeAssignment.findMany({ select: { parentId: true } })).map(row => row.parentId));
@@ -485,8 +496,11 @@ export class ApeService implements OnModuleInit {
     const parentId = (account?.parentId && students.some(student => student.parentId === account.parentId) ? account.parentId : students.find(student => student.parentId)?.parentId) || null;
     const payer = parentId ? await this.prisma.parent.findUnique({ where: { id: parentId }, select: { firstName: true, lastName: true } }) : null;
     students = students.filter(student => student.parentId === parentId);
-    // Body lotion and shower gel: boarders only. The parent's fund is due even without a boarder.
+    // Body lotion and shower gel: boarders only. The parent's fund: every parent, or only the parents
+    // of a boarder when the direction chose so (then a parent of day pupils owes nothing).
     const boarders = students.filter(student => student.isBoarder);
+    const { apeBoardersOnly } = await schoolSettings(this.prisma);
+    if (apeBoardersOnly && !boarders.length) fundFee = 0;
     const select = { id: true, number: true, studentId: true, month: true, amount: true, paidOn: true, paymentMethod: true, actorName: true };
     const withMonth = <T extends { month: string | null }>(row: T) => ({ ...row, month: row.month || calendar.start, monthLabel: monthLabel(row.month || calendar.start) });
     const fundRows = (parentId ? await this.prisma.apeContribution.findMany({ where: { academicYearId: year.id, parentId, studentId: null, cancelledAt: null }, orderBy: { paidOn: 'desc' }, select }) : []).map(withMonth);

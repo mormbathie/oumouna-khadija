@@ -3,6 +3,7 @@ import { AttendanceStatus, Prisma, Term } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { ActingUser, actorStamp } from '../audit/actor';
 import { placeInArabicGroup } from './arabic-class-groups.service';
+import { rankShown, schoolSettings, sortArabic } from '../settings/school-settings';
 import { MAX_EXAM_NUMBER, classStatistics, computeReport, exAequoIds, examLabel, isComposition, parseExamType, round2 } from '../grades/grading';
 
 export type ArabicClassInput = { name?: string; level?: string; teacherId?: string | null };
@@ -261,10 +262,12 @@ export class ArabicClassesService {
   /** Arabic subjects (track AR) of the class's level, or of every level. */
   async subjects(id: string, requester: any) {
     const room = await this.assertCanTeach(id, requester);
-    return this.prisma.subject.findMany({
+    const [subjects, settings] = await Promise.all([this.prisma.subject.findMany({
       where: { track: 'AR', OR: [{ level: null }, { level: '' }, { level: { equals: room.level, mode: 'insensitive' } }] },
       orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
-    });
+    }), schoolSettings(this.prisma)]);
+    // Islamic studies first (القرآن، العقيدة، الحديث…), in the order chosen by the direction.
+    return sortArabic(subjects, subject => subject.name, settings.arabicOrder);
   }
 
   private async yearOf(id: string, academicYearId?: string) {
@@ -428,11 +431,11 @@ export class ArabicClassesService {
       include: { student: { select: { id: true, firstName: true, lastName: true, matricule: true } }, academicYear: { select: { name: true } } },
     });
     if (!card) throw new NotFoundException('Bulletin d’arabe non encore généré pour cet élève.');
-    const { grades, report } = await this.computeFor(studentId, id, term, academicYearId);
+    const [{ grades, report }, settings] = await Promise.all([this.computeFor(studentId, id, term, academicYearId), schoolSettings(this.prisma)]);
     return {
-      ...card, track: 'AR', exAequo: (await this.exAequo(id, term, academicYearId)).has(card.id),
+      ...card, track: 'AR', rankShown: rankShown(card.rank, settings.rankShownUpTo), exAequo: (await this.exAequo(id, term, academicYearId)).has(card.id),
       classroom: { name: room.name, teacher: room.teacher ? { firstName: room.teacher.firstName, lastName: room.teacher.lastName } : null }, averageScale: 10,
-      subjectBreakdown: (report?.lines || []).map(line => ({ subjectName: line.subjectName, domain: line.domain, maxScore: line.maxScore, coefficient: line.coefficient, score: line.score, compositions: line.compositions, appreciation: line.appreciation })),
+      subjectBreakdown: sortArabic(report?.lines || [], line => line.subjectName, settings.arabicOrder).map(line => ({ subjectName: line.subjectName, domain: line.domain, maxScore: line.maxScore, coefficient: line.coefficient, score: line.score, compositions: line.compositions, appreciation: line.appreciation })),
       otherEvaluations: grades.filter(grade => !isComposition(grade.examType))
         .sort((a, b) => (a.subject.sortOrder - b.subject.sortOrder) || a.subject.name.localeCompare(b.subject.name, 'fr') || a.examType.localeCompare(b.examType, 'fr', { numeric: true }))
         .map(grade => ({ subjectName: grade.subject.name, examType: grade.examType, label: examLabel(grade.examType), score: grade.score, maxScore: grade.maxScore })),

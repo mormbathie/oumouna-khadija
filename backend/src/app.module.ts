@@ -26,6 +26,7 @@ import { MonthlyReportModule } from './monthly-report/monthly-report.module';
 import { FeeGridModule } from './fee-grid/fee-grid.module';
 import { CashbookModule } from './cashbook/cashbook.module';
 import { ApeModule } from './ape/ape.module';
+import { SchoolSettingsModule } from './settings/school-settings.module';
 import { PreschoolModule } from './preschool/preschool.module';
 import { IslamicModule } from './islamic/islamic.module';
 import { InboxModule } from './inbox/inbox.module';
@@ -70,6 +71,7 @@ import { AppService } from './app.service';
     MonthlyReportModule,
     CashbookModule,
     ApeModule,
+    SchoolSettingsModule,
     PreschoolModule,
     IslamicModule,
     InboxModule,

@@ -1,3 +1,4 @@
+import { rankShown, schoolSettings } from '../settings/school-settings';
 import { oustazCircles, oustazOnly } from '../auth/halkha-scope';
 import { pupilTeacherEmails, pupilsTaughtBy, seesFamilies, seesWholeSchool, taughtBy, teacherEmails, teachesPupil, withoutFamily } from '../auth/teacher-scope';
 import { placeInGroup } from '../classes/class-groups.service';
@@ -178,6 +179,10 @@ export class StudentsService {
     }
     if ((isTeacher || isOustaz) && !(await this.staffReaches(student, roles, isOustaz, requester))) {
       throw new NotFoundException(`Élève avec l'ID ${id} non trouvé`);
+    }
+    if (isParent) {
+      const { rankShownUpTo } = await schoolSettings(this.prisma);
+      for (const card of student.reportCards) if (!rankShown(card.rank, rankShownUpTo)) card.rank = null;
     }
     if (roles.includes('COMPTABLE') && !isManager) {
       delete (student as any).documents;

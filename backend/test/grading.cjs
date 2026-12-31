@@ -82,6 +82,7 @@ const { GradesService } = require('../dist/src/grades/grades.service');
     const card = await grades.getReportCardDetails(awa.id, room.id, 'TRIMESTRE_1', year.id, director);
     assert.deepEqual([card.totalScore, card.totalMaxScore, card.overallAverage, card.appreciation, card.rank], [53, 70, 7.57, 'Bien', 1]);
     assert.deepEqual([card.classAverage, card.maxAverage, card.minAverage], [6.29, 7.57, 5]);
+    assert.equal(card.rankShown, true, '1st: rank printed (shown up to the 3rd by default)');
     assert.deepEqual(card.subjectBreakdown.map(line => [line.subjectName, line.score, line.maxScore]), [['Mathématiques ressources', 30, 40], ['Mathématiques compétences', 15, 20], ['EPS', 8, 10]]);
     assert.deepEqual(card.otherEvaluations.map(item => [item.subjectName, item.label, item.score]), [['Mathématiques ressources', 'Devoir 1', 16], ['EPS', 'Exercice 2', 1]], 'shown apart, not counted');
     const second = await db.reportCard.findFirst({ where: { studentId: binta.id, classroomId: room.id } });
