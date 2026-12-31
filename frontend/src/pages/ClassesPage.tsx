@@ -269,7 +269,7 @@ export const ClassesPage: React.FC = () => {
                 {canManageGroups && <button type="button" onClick={() => setGroupsOf(c.id)} className="inline-flex items-center gap-1.5 rounded-lg border border-violet-200 px-3 py-2 text-xs font-semibold text-violet-800 hover:bg-violet-50"><Users className="h-3.5 w-3.5" />{t('Groupes')}{c.groups?.length ? ` (${c.groups.length})` : ''}</button>}
               </div>}
 
-              {canAssignTeachers && <label className="block text-xs font-medium text-slate-600">{t("Assign a teacher")}<select value={c.teacherId || ''} onChange={(event) => void handleAssignTeacher(c.id, event.target.value)} className="mt-1 w-full rounded-lg border border-slate-200 bg-white p-2 text-xs"><option value="">{t("No teacher")}</option>{teachers.map((teacher) => <option key={teacher.id} value={teacher.id}>{teacher.firstName} {teacher.lastName} · {teacher.email}</option>)}</select></label>}
+              {canAssignTeachers && <label className="block text-xs font-medium text-slate-600">{t("Assign a teacher")}<select value={c.teacherId || ''} onChange={(event) => void handleAssignTeacher(c.id, event.target.value)} className="mt-1 w-full rounded-lg border border-slate-200 bg-white p-2 text-xs"><option value="">{t("No teacher")}</option>{teachers.map((teacher) => <option key={teacher.id} value={teacher.id}>{teacher.firstName} {teacher.lastName} · {teacher.email || teacher.username}</option>)}</select></label>}
               {canAssignTeachers && teachers.length > 0 && <details className="rounded-lg border border-slate-200 p-2 text-xs"><summary className="cursor-pointer font-medium text-slate-600">Autres professeurs de la classe ({c.coTeachers?.length || 0}) — arabe, Coran, sport…</summary>
                 <div className="mt-2 grid gap-1">{teachers.filter((teacher) => teacher.id !== c.teacherId).map((teacher) => <label key={teacher.id} className="flex min-h-9 items-center gap-2"><input type="checkbox" className="h-4 w-4 accent-amber-600" checked={(c.coTeachers || []).some((row: any) => row.userId === teacher.id)} onChange={() => void toggleCoTeacher(c, teacher.id)} />{teacher.firstName} {teacher.lastName}</label>)}</div>
                 <p className="mt-1 text-[11px] text-slate-500">Chaque professeur coché voit les élèves de la classe et peut faire l’appel et saisir les notes.</p></details>}
@@ -393,7 +393,7 @@ export const ClassesPage: React.FC = () => {
                   <label className="font-medium text-slate-700 block mb-1">{t("Enseignant responsable")}</label>
                   <select value={classForm.teacherId} onChange={(e) => setClassForm((prev) => ({ ...prev, teacherId: e.target.value }))} className="w-full rounded-lg border border-slate-200 bg-white p-2.5 focus:ring-2 focus:ring-amber-500">
                     <option value="">{t("Affecter plus tard")}</option>
-                    {teachers.map((teacher) => <option key={teacher.id} value={teacher.id}>{teacher.firstName} {teacher.lastName} · {teacher.email}</option>)}
+                    {teachers.map((teacher) => <option key={teacher.id} value={teacher.id}>{teacher.firstName} {teacher.lastName} · {teacher.email || teacher.username}</option>)}
                   </select>
                   {teachers.length === 0 && <p className="mt-1 text-[11px] text-slate-400">{t("Create a user with the Teacher role in User Management.")}</p>}
                 </div>}

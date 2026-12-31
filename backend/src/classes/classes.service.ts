@@ -121,17 +121,20 @@ export class ClassesService {
   }
 
   async getTeachers() {
-    // Sync existing Keycloak accounts so teachers can be assigned immediately.
+    // Sync existing Keycloak accounts so teachers can be assigned immediately. Matched on the account
+    // itself, not on the e-mail: a teacher created without an e-mail (placeholder address) is listed too.
     const keycloakUsers = await this.users.findAll();
-    const activeTeacherEmails = keycloakUsers
-      .filter((user) => user.enabled && (user.roles.includes('ENSEIGNANT') || user.roles.includes('OUSTAZ')) && user.email)
-      .map((user) => user.email.toLowerCase());
-    if (activeTeacherEmails.length === 0) return [];
-    return this.prisma.user.findMany({
-      where: { ...teacherAccountWhere, email: { in: activeTeacherEmails } },
-      select: { id: true, username: true, firstName: true, lastName: true, email: true },
+    const activeTeachers = new Map(keycloakUsers
+      .filter((user) => user.enabled && (user.roles.includes('ENSEIGNANT') || user.roles.includes('OUSTAZ')))
+      .map((user) => [user.id, user.email || ''] as const));
+    if (activeTeachers.size === 0) return [];
+    const teachers = await this.prisma.user.findMany({
+      where: { ...teacherAccountWhere, keycloakId: { in: [...activeTeachers.keys()] } },
+      select: { id: true, keycloakId: true, username: true, firstName: true, lastName: true },
       orderBy: [{ lastName: 'asc' }, { firstName: 'asc' }],
     });
+    // Real e-mail only (empty for a placeholder): the list then shows the username instead.
+    return teachers.map(({ keycloakId, ...teacher }) => ({ ...teacher, email: activeTeachers.get(keycloakId) || '' }));
   }
 
   async updateFees(rows: Array<{ id: string; registrationFee: number; reenrollmentFee: number; monthlyTuition: number }>) {
