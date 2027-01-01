@@ -334,6 +334,11 @@ export class ClassesService {
     }
     if (creating || data.level !== undefined) out.level = String(data.level ?? '').trim() || null;
     if (creating || data.domain !== undefined) out.domain = String(data.domain ?? '').trim() || null;
+    if (creating || data.nameFr !== undefined) {
+      const nameFr = String(data.nameFr ?? '').trim().replace(/\s+/g, ' ');
+      if (nameFr.length > 120) throw new BadRequestException('Nom en français trop long (120 caractères au plus).');
+      out.nameFr = nameFr || null;
+    }
     if (creating || data.track !== undefined) {
       const track = String(data.track ?? 'FR').trim().toUpperCase() || 'FR';
       if (!['FR', 'AR'].includes(track)) throw new BadRequestException('Type de matière invalide : français (FR) ou arabe (AR).');
@@ -395,6 +400,8 @@ export class ClassesService {
 export interface SubjectInput {
   name?: string; code?: string; coefficient?: number; level?: string | null;
   maxScore?: number | null; domain?: string | null; sortOrder?: number;
+  /** French name shown next to the Arabic name on the Arabic report cards (empty: usual translation). */
+  nameFr?: string | null;
   /** FR (French class) or AR (marked in the pupil's Arabic class). */
   track?: string;
 }

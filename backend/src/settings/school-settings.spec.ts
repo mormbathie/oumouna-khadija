@@ -1,4 +1,4 @@
-import { arabicPosition, rankShown, sortArabic, DEFAULT_SCHOOL_SETTINGS } from './school-settings';
+import { arabicPosition, frenchSubjectName, rankShown, sortArabic, DEFAULT_SCHOOL_SETTINGS } from './school-settings';
 
 describe('school settings', () => {
   it('shows the rank up to the chosen rank, every rank with 0', () => {
@@ -20,5 +20,14 @@ describe('school settings', () => {
     expect(arabicPosition('العقيدة الإسلامية', order)).toBe(1);
     expect(arabicPosition('الفقه', order)).toBe(3);
     expect(arabicPosition('القراءة', order)).toBe(order.length);
+  });
+
+  it('gives the usual French name of every Arabic subject of the school, or the one chosen for it', () => {
+    const names = ['الانتاج الكتابي', 'الانتاجالكتابي', 'التوحيد', 'الحديث', 'الحديث الشريف', 'الخط', 'السيرة', 'العبادات', 'العقيدة', 'القراءة', 'القران الكريم', 'القواعد', 'الكفاية', 'المفردات'];
+    expect(names.map(name => frenchSubjectName(name))).toEqual(['Production écrite', 'Production écrite', 'Unicité de Dieu (Tawhid)', 'Hadith', 'Hadith', 'Écriture', 'Vie du Prophète (Sira)', 'Adorations (Ibadat)', 'Croyance (Aqida)', 'Lecture', 'Coran', 'Grammaire', 'Compétence', 'Vocabulaire']);
+    expect(frenchSubjectName('القران الكريم', ' Saint Coran ')).toBe('Saint Coran');
+    expect(frenchSubjectName('Coran')).toBeNull();
+    expect(frenchSubjectName('مادة جديدة')).toBeNull();
+    expect(DEFAULT_SCHOOL_SETTINGS.arabicShowFrench).toBe(false);
   });
 });

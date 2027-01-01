@@ -536,6 +536,9 @@ model Subject {
   sortOrder   Int      @default(0) // ordre d'affichage sur le bulletin
   // FR: French subject, marked in the French class. AR: Arabic subject, marked in the pupil's Arabic class.
   track       String   @default("FR")
+  // French name shown next to the Arabic name on the Arabic report cards (when the direction turns it on);
+  // empty: the usual translation (القرآن → Coran…).
+  nameFr      String?
   createdAt   DateTime @default(now())
 
   grades       Grade[]

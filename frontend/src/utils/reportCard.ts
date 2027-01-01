@@ -40,6 +40,9 @@ const arabicExam = (examType: string) => { const [kind, number] = String(examTyp
 const figure = (value: unknown) => `<span dir="ltr">${escape(value)}</span>`;
 
 /** Rank as printed: "1er", "3e ex aequo"; in Arabic "3 مكرر". */
+/** French name of an Arabic subject, next to its Arabic name (when the direction turned it on). */
+const frName = (name?: string | null) => name ? `<span class="fr" dir="ltr">${escape(name)}</span>` : '';
+
 export function rankLabel(card: { rank?: number | null; exAequo?: boolean; track?: string }) {
   if (!card.rank) return '—';
   if (card.track === 'AR') return `${card.rank}${card.exAequo ? ` ${ARABIC.exAequo}` : ''}`;
@@ -89,7 +92,7 @@ header img{width:26mm;height:25mm;object-fit:contain}header h1{font-size:1.35em;
 .pupil{display:flex;justify-content:space-between;gap:.4em 1em;flex-wrap:wrap;border:1px solid #d1ddd5;border-radius:6px;padding:.6em .8em;margin-bottom:.9em}
 .pupil b{font-size:1.1em;text-transform:uppercase}
 table{width:100%;border-collapse:collapse}th,td{padding:.42em .6em;border:1px solid #d1ddd5;text-align:start}th{background:#ecfdf5}
-.num{text-align:center;width:15%}tr.total th{background:#ecfdf5}tr.domain td{background:#f8fafc;font-weight:bold;font-size:.9em;text-transform:uppercase;color:#475569}
+.num{text-align:center;width:15%}.fr{margin:0 .6em;font-size:.82em;font-weight:normal;color:#64748b}tr.total th{background:#ecfdf5}tr.domain td{background:#f8fafc;font-weight:bold;font-size:.9em;text-transform:uppercase;color:#475569}
 .coef{font-size:.85em;color:#64748b}
 .results{display:grid;grid-template-columns:repeat(5,1fr);gap:.6em;margin-top:.9em}.results.no-rank{grid-template-columns:repeat(4,1fr)}
 .results div{border:1px solid #d1ddd5;border-radius:6px;padding:.5em .6em}.results .label{display:block;font-size:.8em;color:#586a60;text-transform:uppercase}.results strong{font-size:1.15em}
@@ -129,14 +132,14 @@ function reportCardParts(card: any, marks: ReceiptStamp | null) {
     const domain = line.domain && line.domain !== previousDomain ? `<tr class="domain"><td colspan="4" dir="auto">${escape(line.domain)}</td></tr>` : '';
     previousDomain = line.domain || '';
     const coefficient = Number(line.coefficient) && Number(line.coefficient) !== 1 ? ` <span class="coef">(${escape(L.coefficient)} ${figure(fmt(line.coefficient))})</span>` : '';
-    return `${domain}<tr><td dir="auto">${escape(line.subjectName)}${coefficient}</td><td class="num"><b>${figure(fmt(line.score))}</b></td><td class="num">${figure(fmt(line.maxScore))}</td><td dir="auto">${escape(line.remarks || appreciation(line.appreciation))}</td></tr>`;
+    return `${domain}<tr><td dir="auto">${escape(line.subjectName)}${frName(line.subjectNameFr)}${coefficient}</td><td class="num"><b>${figure(fmt(line.score))}</b></td><td class="num">${figure(fmt(line.maxScore))}</td><td dir="auto">${escape(line.remarks || appreciation(line.appreciation))}</td></tr>`;
   }).join('');
   // Exercises, homework and quizzes: one line per subject (they do not count in the average).
   const bySubject = new Map<string, any[]>();
   for (const row of card.otherEvaluations || []) bySubject.set(row.subjectName, [...(bySubject.get(row.subjectName) || []), row]);
   const others = bySubject.size
     ? `<h4>${escape(L.others)} — <i>${escape(L.othersNote)}</i></h4><table class="others"><thead><tr><th class="subject">${escape(L.subject)}</th><th>${escape(L.evaluation)}</th></tr></thead><tbody>${[...bySubject.entries()]
-      .map(([subject, rows]) => `<tr><td dir="auto">${escape(subject)}</td><td>${rows.map(row => `<span class="eval">${escape(ar ? arabicExam(row.examType) : examTypeLabel(row.examType))} : <b>${figure(`${fmt(row.score)}/${fmt(row.maxScore)}`)}</b></span>`).join(' · ')}</td></tr>`).join('')}</tbody></table>`
+      .map(([subject, rows]) => `<tr><td dir="auto">${escape(subject)}${frName(rows[0]?.subjectNameFr)}</td><td>${rows.map(row => `<span class="eval">${escape(ar ? arabicExam(row.examType) : examTypeLabel(row.examType))} : <b>${figure(`${fmt(row.score)}/${fmt(row.maxScore)}`)}</b></span>`).join(' · ')}</td></tr>`).join('')}</tbody></table>`
     : '';
   const stat = (value: unknown) => value != null ? figure(`${fmt(value)} / 10`) : '—';
   const sheet = `<div class="sheet" lang="${ar ? 'ar' : lang}" dir="${rtl ? 'rtl' : 'ltr'}">

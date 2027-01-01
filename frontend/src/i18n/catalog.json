@@ -7053,5 +7053,20 @@
     "fr": "Installer",
     "en": "Install",
     "ar": "تثبيت"
+  },
+  "Nom en français": {
+    "fr": "Nom en français",
+    "en": "French name",
+    "ar": "الاسم بالفرنسية"
+  },
+  "Vide : traduction habituelle (ex. Coran)": {
+    "fr": "Vide : traduction habituelle (ex. Coran)",
+    "en": "Empty: usual translation (e.g. Coran)",
+    "ar": "فارغ: الترجمة المعتادة (مثلاً Coran)"
+  },
+  "Affiché à côté du nom arabe sur les bulletins d’arabe, si la direction l’a activé.": {
+    "fr": "Affiché à côté du nom arabe sur les bulletins d’arabe, si la direction l’a activé.",
+    "en": "Shown next to the Arabic name on the Arabic report cards, if the direction turned it on.",
+    "ar": "يظهر بجانب الاسم العربي في كشوف النقاط العربية إذا فعّلته الإدارة."
   }
 }

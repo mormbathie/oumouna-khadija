@@ -22,7 +22,7 @@ export function SchoolSettingsPanel() {
     if (!value) return;
     setSaving(true); setError(''); setMessage('');
     try {
-      load(await schoolSettingsApi.save({ rankShownUpTo: value.rankShownUpTo, apeBoardersOnly: value.apeBoardersOnly, arabicOrder: order.split('\n').map(line => line.trim()).filter(Boolean) }));
+      load(await schoolSettingsApi.save({ rankShownUpTo: value.rankShownUpTo, apeBoardersOnly: value.apeBoardersOnly, arabicShowFrench: value.arabicShowFrench, arabicOrder: order.split('\n').map(line => line.trim()).filter(Boolean) }));
       setMessage('Réglages enregistrés : ils s’appliquent aux prochains bulletins affichés ou imprimés et à la cotisation APE.');
     } catch (e: any) { setError(e?.response?.data?.message || 'Enregistrement impossible.'); }
     finally { setSaving(false); }
@@ -44,6 +44,10 @@ export function SchoolSettingsPanel() {
           <span className="mt-1 block text-xs text-stone-500">Une matière par ligne, de haut en bas sur le bulletin d’arabe. Plusieurs noms possibles séparés par « / ». Les matières non listées viennent ensuite.</span>
           <textarea dir="rtl" rows={6} className="mt-3 w-full rounded-lg border border-stone-300 px-3 py-2 text-sm" value={order} onChange={e => setOrder(e.target.value)} />
           {defaults && <button type="button" className="mt-1 text-xs font-semibold text-blue-800" onClick={() => setOrder(defaults.arabicOrder.join('\n'))}>Ordre par défaut (القرآن، العقيدة، الحديث…)</button>}
+          <span className="mt-3 flex items-start gap-2 border-t border-stone-100 pt-3 text-sm text-stone-800">
+            <input type="checkbox" className="mt-0.5 h-4 w-4 accent-blue-800" checked={value.arabicShowFrench} onChange={e => setValue({ ...value, arabicShowFrench: e.target.checked })} />
+            <span>Afficher aussi le nom français des matières<span className="block text-xs text-stone-500">À côté du nom arabe sur les bulletins d’arabe (ex. القرآن الكريم Coran). Nom modifiable dans chaque matière (Classes → Matières).</span></span>
+          </span>
         </label>
         <div className="rounded-xl border border-stone-200 p-4">
           <p className="text-sm font-semibold text-stone-800">Qui cotise à l’APE</p>

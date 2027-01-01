@@ -3,7 +3,7 @@ import { AttendanceStatus, Prisma, Term } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { ActingUser, actorStamp } from '../audit/actor';
 import { placeInArabicGroup } from './arabic-class-groups.service';
-import { rankShown, schoolSettings, sortArabic } from '../settings/school-settings';
+import { frenchSubjectName, rankShown, schoolSettings, sortArabic } from '../settings/school-settings';
 import { MAX_EXAM_NUMBER, classStatistics, computeReport, exAequoIds, examLabel, isComposition, parseExamType, round2 } from '../grades/grading';
 
 export type ArabicClassInput = { name?: string; level?: string; teacherId?: string | null };
@@ -432,13 +432,16 @@ export class ArabicClassesService {
     });
     if (!card) throw new NotFoundException('Bulletin d’arabe non encore généré pour cet élève.');
     const [{ grades, report }, settings] = await Promise.all([this.computeFor(studentId, id, term, academicYearId), schoolSettings(this.prisma)]);
+    // French name next to the Arabic one, when the direction turned it on (Réglages de l'école).
+    const subjectsByName = new Map(grades.map(grade => [grade.subject.name, grade.subject]));
+    const french = (name: string) => settings.arabicShowFrench ? frenchSubjectName(name, (subjectsByName.get(name) as { nameFr?: string | null } | undefined)?.nameFr) : null;
     return {
       ...card, track: 'AR', rankShown: rankShown(card.rank, settings.rankShownUpTo), exAequo: (await this.exAequo(id, term, academicYearId)).has(card.id),
       classroom: { name: room.name, teacher: room.teacher ? { firstName: room.teacher.firstName, lastName: room.teacher.lastName } : null }, averageScale: 10,
-      subjectBreakdown: sortArabic(report?.lines || [], line => line.subjectName, settings.arabicOrder).map(line => ({ subjectName: line.subjectName, domain: line.domain, maxScore: line.maxScore, coefficient: line.coefficient, score: line.score, compositions: line.compositions, appreciation: line.appreciation })),
+      subjectBreakdown: sortArabic(report?.lines || [], line => line.subjectName, settings.arabicOrder).map(line => ({ subjectName: line.subjectName, subjectNameFr: french(line.subjectName), domain: line.domain, maxScore: line.maxScore, coefficient: line.coefficient, score: line.score, compositions: line.compositions, appreciation: line.appreciation })),
       otherEvaluations: grades.filter(grade => !isComposition(grade.examType))
         .sort((a, b) => (a.subject.sortOrder - b.subject.sortOrder) || a.subject.name.localeCompare(b.subject.name, 'fr') || a.examType.localeCompare(b.examType, 'fr', { numeric: true }))
-        .map(grade => ({ subjectName: grade.subject.name, examType: grade.examType, label: examLabel(grade.examType), score: grade.score, maxScore: grade.maxScore })),
+        .map(grade => ({ subjectName: grade.subject.name, subjectNameFr: french(grade.subject.name), examType: grade.examType, label: examLabel(grade.examType), score: grade.score, maxScore: grade.maxScore })),
     };
   }
 }

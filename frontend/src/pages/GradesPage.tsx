@@ -707,7 +707,7 @@ function ReportCardView({ card, marks }: { card: any; marks: ReceiptStamp | null
               <React.Fragment key={i}>
                 {sub.domain && sub.domain !== all[i - 1]?.domain && <tr className="bg-slate-50"><td colSpan={4} dir="auto" className="px-4 py-1.5 text-start text-[11px] font-bold uppercase text-slate-500">{sub.domain}</td></tr>}
                 <tr className="hover:bg-slate-50">
-                  <td dir="auto" className="px-4 py-2.5 text-start font-semibold text-slate-800">{sub.subjectName}</td>
+                  <td dir="auto" className="px-4 py-2.5 text-start font-semibold text-slate-800">{sub.subjectName}{sub.subjectNameFr && <span dir="ltr" className="mx-2 text-xs font-normal text-slate-500">{sub.subjectNameFr}</span>}</td>
                   <td dir="ltr" className="px-3 py-2.5 text-center font-bold text-amber-700">{n(sub.score)}</td>
                   <td dir="ltr" className="px-3 py-2.5 text-center font-mono">{n(sub.maxScore)}{Number(sub.coefficient) !== 1 ? ` × ${n(sub.coefficient)}` : ''}</td>
                   <td className="px-4 py-2.5 text-start text-slate-600 italic text-[11px]">{sub.remarks || appreciation(sub.appreciation)}</td>
@@ -733,7 +733,7 @@ function ReportCardView({ card, marks }: { card: any; marks: ReceiptStamp | null
           <p className="mb-2 font-semibold text-slate-700">{L(t("Exercices, devoirs et interrogations du trimestre (ne comptent pas dans la moyenne)"), 'التمارين والفروض والاستجوابات (لا تحتسب في المعدل)')}</p>
           <div className="flex flex-wrap gap-1.5">
             {card.otherEvaluations.map((a: any, i: number) => (
-              <span key={i} className="rounded-lg bg-slate-50 px-2 py-1 text-slate-600">{a.subjectName} · {ar ? arabicExam(a.examType) : examTypeLabel(a.examType)} : <b dir="ltr">{n(a.score)}/{n(a.maxScore)}</b></span>
+              <span key={i} className="rounded-lg bg-slate-50 px-2 py-1 text-slate-600">{a.subjectName}{a.subjectNameFr ? ` (${a.subjectNameFr})` : ''} · {ar ? arabicExam(a.examType) : examTypeLabel(a.examType)} : <b dir="ltr">{n(a.score)}/{n(a.maxScore)}</b></span>
             ))}
           </div>
         </div>

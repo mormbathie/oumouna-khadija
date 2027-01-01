@@ -77,7 +77,7 @@ const{TimetableService}=require('../dist/src/timetable/timetable.service');const
   assert.equal(card.classroom.name,ci.name);assert.equal(card.overallAverage,9);assert.equal(card.subjectBreakdown.length,2);
   // School settings: rank printed up to the chosen rank (5 by default), Arabic subjects in the chosen order.
   assert.equal(card.rankShown,true);
-  const savedSettings=await db.appSetting.findMany({where:{key:{in:['reportCards.rankShownUpTo','reportCards.arabicOrder']}}});
+  const savedSettings=await db.appSetting.findMany({where:{key:{in:['reportCards.rankShownUpTo','reportCards.arabicOrder','reportCards.arabicShowFrench']}}});
   try{
     const{saveSchoolSettings}=require('../dist/src/settings/school-settings');
     await saveSchoolSettings(db,{rankShownUpTo:2,arabicOrder:'Lecture arabe\nCoran / القرآن'},'QA');
@@ -88,8 +88,14 @@ const{TimetableService}=require('../dist/src/timetable/timetable.service');const
     await saveSchoolSettings(db,{arabicOrder:'Coran\nLecture'},'QA');
     assert.deepEqual((await arabic.reportCardDetails(ci.id,bineta.id,'TRIMESTRE_1',asOustaz)).subjectBreakdown.map(l=>l.subjectName),['Coran '+tag,'Lecture arabe '+tag]);
     await assert.rejects(saveSchoolSettings(db,{rankShownUpTo:-1},'QA'),/Rang affiché/);
+    // French names next to the Arabic ones: off by default, then the name chosen for the subject.
+    assert.ok((await arabic.reportCardDetails(ci.id,bineta.id,'TRIMESTRE_1',asOustaz)).subjectBreakdown.every(l=>l.subjectNameFr===null),'off by default');
+    await classes.updateSubject(coran.id,{nameFr:'Saint Coran'});
+    await saveSchoolSettings(db,{arabicShowFrench:true},'QA');
+    const withFrench=await arabic.reportCardDetails(ci.id,bineta.id,'TRIMESTRE_1',asOustaz);
+    assert.deepEqual(withFrench.subjectBreakdown.map(l=>l.subjectNameFr),['Saint Coran',null],'chosen name; a Latin name has no translation');
   }finally{
-    await db.appSetting.deleteMany({where:{key:{in:['reportCards.rankShownUpTo','reportCards.arabicOrder']}}});
+    await db.appSetting.deleteMany({where:{key:{in:['reportCards.rankShownUpTo','reportCards.arabicOrder','reportCards.arabicShowFrench']}}});
     for(const row of savedSettings)await db.appSetting.create({data:{key:row.key,value:row.value,updatedByName:row.updatedByName}});
   }
 

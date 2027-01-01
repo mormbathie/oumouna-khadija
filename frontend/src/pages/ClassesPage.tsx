@@ -59,11 +59,12 @@ export const ClassesPage: React.FC = () => {
   const [subDomain, setSubDomain] = useState('');
   // FR: marked in the French class; AR: marked in the pupil's Arabic class.
   const [subTrack, setSubTrack] = useState('FR');
+  const [subNameFr, setSubNameFr] = useState('');
   const [subOrder, setSubOrder] = useState('0');
   const SCHOOL_LEVELS = ['PS', 'MS', 'GS', 'TAHFIZ', 'CI', 'CP', 'CE1', 'CE2', 'CM1', 'CM2'];
   const classLevels = [...new Set(classes.map((c) => String(c.level || '').trim()).filter(Boolean))]
     .sort((a, b) => (SCHOOL_LEVELS.indexOf(a) + 1 || 99) - (SCHOOL_LEVELS.indexOf(b) + 1 || 99) || a.localeCompare(b));
-  const resetSubjectForm = () => { setSubName(''); setSubCode(''); setSubCoeff(1.0); setSubMax('20'); setSubLevel(''); setSubDomain(''); setSubOrder('0'); setSubTrack('FR'); };
+  const resetSubjectForm = () => { setSubName(''); setSubCode(''); setSubCoeff(1.0); setSubMax('20'); setSubLevel(''); setSubDomain(''); setSubOrder('0'); setSubTrack('FR'); setSubNameFr(''); };
 
   const loadData = async (background = false) => {
     try {
@@ -117,6 +118,7 @@ export const ClassesPage: React.FC = () => {
         level: subLevel || null,
         domain: subDomain.trim() || null,
         track: subTrack,
+        ...(subTrack === 'AR' ? { nameFr: subNameFr.trim() || null } : {}),
         sortOrder: Number(subOrder || 0),
       };
       if (editingSubjectId) await classesApi.updateSubject(editingSubjectId, payload);
@@ -192,6 +194,7 @@ export const ClassesPage: React.FC = () => {
     setSubMax(String(subject.maxScore ?? 20));
     setSubLevel(subject.level || '');
     setSubTrack(subject.track || 'FR');
+    setSubNameFr(subject.nameFr || '');
     setSubDomain(subject.domain || '');
     setSubOrder(String(subject.sortOrder ?? 0));
     setShowSubjectModal(true);
@@ -504,6 +507,12 @@ export const ClassesPage: React.FC = () => {
                     <option value="AR">{t("La classe d’arabe")}</option>
                   </select>
                 </div>
+                {subTrack === 'AR' && <div>
+                  <label className="font-medium text-slate-700 block mb-1">{t("Nom en français")}</label>
+                  <input type="text" placeholder={t("Vide : traduction habituelle (ex. Coran)")} value={subNameFr} onChange={(e) => setSubNameFr(e.target.value)}
+                    className="w-full p-2.5 border border-slate-200 rounded-lg focus:ring-2 focus:ring-amber-500" />
+                  <p className="mt-1 text-[11px] text-slate-500">{t("Affiché à côté du nom arabe sur les bulletins d’arabe, si la direction l’a activé.")}</p>
+                </div>}
                 <div>
                   <label className="font-medium text-slate-700 block mb-1">{t("Domaine")}</label>
                   <input type="text" placeholder={t("Ex. Mathématiques")} value={subDomain} onChange={(e) => setSubDomain(e.target.value)}

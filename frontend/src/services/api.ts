@@ -377,7 +377,7 @@ export const studentsApi = {
     api.post('/students/enroll', data).then((r) => r.data),
 };
 
-export type SchoolSettings = { rankShownUpTo: number; arabicOrder: string[]; apeBoardersOnly: boolean };
+export type SchoolSettings = { rankShownUpTo: number; arabicOrder: string[]; apeBoardersOnly: boolean; arabicShowFrench: boolean };
 export const schoolSettingsApi = {
   get: () => api.get('/school-settings').then((r) => r.data as SchoolSettings & { defaults: SchoolSettings }),
   save: (data: Partial<SchoolSettings>) => api.put('/school-settings', data).then((r) => r.data as SchoolSettings & { defaults: SchoolSettings }),
